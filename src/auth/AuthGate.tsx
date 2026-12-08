@@ -84,7 +84,7 @@ export default function AuthGate() {
     const onDeleted=()=>{
       try{clearDeletedAccountStorage(localStorage,user.id);}catch{}
       setUser(null);setPhase('desconectado');
-      setMessage('Conta excluída. As cópias deste navegador foram removidas.');
+      setMessage('Conta excluída no servidor. Para eliminar qualquer cópia local restante, limpe os dados deste site nas configurações do navegador.');
       void supabase?.auth.signOut({scope:'local'});
     };
     const onStorage=(event:StorageEvent)=>{if(event.key===deletedAccountKey(user.id)&&event.newValue==='1')onDeleted();};
