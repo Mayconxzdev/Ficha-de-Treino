@@ -42,5 +42,7 @@ jobs:
           set -euo pipefail
           DIR="$(mktemp -d)"
           cp supabase/functions/account-delete/*.ts "$DIR/"
+          cp supabase/functions/training-share/index.ts "$DIR/training-share.ts"
+          cp supabase/functions/training-offer/index.ts "$DIR/training-offer.ts"
           cd "$DIR"
-          deno check --no-config --node-modules-dir=none index.ts
+          deno check --no-config --node-modules-dir=none index.ts training-share.ts training-offer.ts
