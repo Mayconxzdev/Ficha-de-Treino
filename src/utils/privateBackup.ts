@@ -88,7 +88,7 @@ export async function openPrivateBackup(file:Blob,password:string):Promise<Photo
   try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:header},key,bytes.slice(HEADER_SIZE));}
   catch{throw new Error('Senha incorreta ou backup alterado/corrompido. Nenhum dado foi importado.');}
   const payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)) as Record<string,unknown>;
-  if(payload.version!==1||typeof payload.ownerId!=='string'||!Array.isArray(payload.photos))throw new Error('Conteúdo do backup inválido.');
+  if(!payload||typeof payload!=='object'||payload.version!==1||typeof payload.ownerId!=='string'||!Array.isArray(payload.photos))throw new Error('Conteúdo do backup inválido.');
   const diary=parseDiaryBackup(JSON.stringify(payload.diary));
   const expected=references(diary,payload.ownerId);
   const photos:Photo[]=[];let size=0;
@@ -106,9 +106,11 @@ export async function openPrivateBackup(file:Blob,password:string):Promise<Photo
 
 /** Restore using immutable object paths. Never overwrite existing bytes; roll
  * back only files created by this attempt if an upload fails. */
-export async function restorePrivateBackup(archive:PhotoArchive, current:DiaryDocument, ownerId:string, store:PhotoStore):Promise<DiaryDocument>{
+export async function restorePrivateBackup(archive:PhotoArchive, current:DiaryDocument, ownerId:string, store:PhotoStore, assertCurrent:()=>void=()=>{}):Promise<DiaryDocument>{
   if(!uuid.test(ownerId))throw new Error('Conta inválida.');
   const expected=references(archive.diary,archive.ownerId);
+  references(current,ownerId);
+  assertCurrent();
   const paths=new Map<string,string>(),created:string[]=[];
   if(archive.photos.length!==expected.size)throw new Error('Backup incompleto.');
   for(const photo of archive.photos){
@@ -135,6 +137,7 @@ export async function restorePrivateBackup(archive:PhotoArchive, current:DiaryDo
       const target=paths.get(photo.path)!;
       if(await store.put(target,photo.jpeg)==='created')created.push(target);
     }
+    assertCurrent();
     return merged;
   }catch(error){
     if(created.length){
