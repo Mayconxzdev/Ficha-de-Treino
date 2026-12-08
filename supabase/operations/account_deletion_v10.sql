@@ -28,11 +28,11 @@ grant execute on function treinoficha_private.account_active() to authenticated;
 -- Service-only version for capability-link Edge Functions that bypass RLS.
 create or replace function public.treinoficha_account_is_active(p_user_id uuid)
 returns boolean language sql stable security definer set search_path = ''
-as $
+as $active$
  select p_user_id is not null
    and exists(select 1 from auth.users u where u.id=p_user_id)
    and not exists(select 1 from treinoficha_private.account_deletions d where d.user_id=p_user_id);
-$;
+$active$;
 revoke all on function public.treinoficha_account_is_active(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.treinoficha_account_is_active(uuid) to service_role;
 
