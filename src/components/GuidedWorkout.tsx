@@ -5,7 +5,7 @@ import type {LoggedExercise} from '../types/diary';
 import {compileWorkoutFlow,nextPendingStep,stepEntry,type FlowWork} from '../utils/workoutFlow';
 import {conditionLabel,STAGE_PURPOSE} from '../utils/trainingStructure';
 import {readField,fieldPatch,segmentPatch,fieldCaption,goalText,previousFieldValue,resolveStages} from '../utils/exerciseMetrics';
-import {stageEntry,updateStageEntry} from '../utils/stageProgress';
+import {stageEntry,updateStageEntry,stageCompletionPatch} from '../utils/stageProgress';
 import {getPrescription} from '../utils/trainingPrescription';
 import {formatRestTime,updateSetProgress} from '../utils/workoutLogic';
 import {metricInputClass} from './metricStyles';
@@ -31,9 +31,8 @@ export function GuidedWorkout({split,progress,onChange,previous,onClose}:Props){
   const entry=stepEntry(work,progress),stages=resolveStages(work.exercise,work.setIndex);
   let patch:Partial<SetEntry>;
   if(work.stage){
-   const segments=updateStageEntry(entry,work.stage,{...stageEntry(entry,work.stage),completed:true});
    const recordParent=work.exercise.prescription?.targets?.[work.setIndex]?.recordParent??work.exercise.prescription?.recordParent;
-   patch={segments,completed:!recordParent&&stages.every(s=>segments.some(v=>v.stageId===s.id&&v.completed))};
+   patch=stageCompletionPatch(entry,work.stage,stages,true,recordParent);
   }else patch={completed:true};
   onChange(work.exercise,work.setIndex,patch);
   advance(index+1,updateSetProgress(progress,work.exercise,work.setIndex,patch));

@@ -56,7 +56,7 @@ export function stepEntry(step:FlowWork,progress:ProgressMap):SetEntry{
 }
 export function stepDone(step:FlowWork,progress:ProgressMap):boolean{
  const entry=stepEntry(step,progress);
- if(step.stage)return Boolean(stageEntry(entry,step.stage).completed)||entry.completed;
+ if(step.stage)return Boolean(stageEntry(entry,step.stage).completed);
  return entry.completed;
 }
 export function nextPendingStep(steps:FlowStep[],progress:ProgressMap,start=0,includeRest=false):number{

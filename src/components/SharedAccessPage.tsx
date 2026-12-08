@@ -11,7 +11,7 @@ import {AddExerciseModal} from './AddExerciseModal';
 import {ExerciseDetailPanel} from './ExerciseDetailPanel';
 import {ExerciseRow} from './ExerciseRow';
 import {getExerciseProgress} from '../utils/workoutLogic';
-import {findLastExerciseSets} from '../utils/setTracking';
+import {findLastExerciseSets,getSetEntries} from '../utils/setTracking';
 import type {ProgressMap,ExerciseProgress} from '../types/workout';
 import {nextSplitCode} from '../utils/splitNaming';
 import {sharedPermissions} from '../utils/sharedPermissions';
@@ -193,7 +193,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
           <h1 className="text-2xl font-bold">Treinos e resultados</h1>
           {!canSeeSets?<div className={box}>O aluno não autorizou a visualização das cargas e sessões neste link.</div>:<>
             {data.progress&&<div className={box}><h2 className="font-semibold text-sm">Registros em andamento</h2><div className="space-y-3 mt-3">{data.plan.splits.flatMap(s=>s.exercises).filter(ex=>(data.progress?.[ex.id] as ExerciseProgress|undefined)?.setEntries?.some(x=>x.completed||hasCompletedStage(x)||Object.values(x.metrics??{}).some(Boolean)||x.loadKg||x.actualReps||x.durationSeconds||x.speedKmh||x.distanceKm||x.actualRounds||x.rpe||x.rir||x.notes||x.segments?.length)).map(ex=>{
-              const sets=(data.progress?.[ex.id] as ExerciseProgress).setEntries??[];
+              const sets=getSetEntries(getExerciseProgress((data.progress??{}) as ProgressMap,ex),ex);
               return <div key={ex.id} className="border-t border-stone-200 dark:border-zinc-800 pt-2 text-xs"><b>{ex.name}</b><MetricRows exercise={ex} entries={sets} showLoads/></div>;
             })}</div></div>}
             {data.sessions.map(s=><details key={s.id} className={box}><summary className="cursor-pointer"><b>{s.splitLabel}</b><span className="text-xs text-stone-500 dark:text-zinc-400 block mt-1">{humanDate(s.date)} · {s.completedSets}/{s.totalSets} séries</span></summary><div className="space-y-2 mt-3">{s.exercises.filter(ex=>ex.setsCompleted||ex.setEntries?.some(hasCompletedStage)).map(ex=><div key={ex.exerciseId} className="border-t border-stone-200 dark:border-zinc-800 pt-2"><b className="text-sm">{ex.name}</b><HistoricalMetricRows exercise={ex}/></div>)}</div></details>)}

@@ -10,7 +10,8 @@ export function updateStageEntry(entry:SetEntry,stage:ResolvedStage,next:SetSegm
  if(index<0)return [...existing,replacement];
  return existing.map((s,i)=>i===index?replacement:s);
 }
-export function stageCompletionPatch(entry:SetEntry,stage:ResolvedStage,stages:ResolvedStage[]):Partial<SetEntry>{
- const segments=updateStageEntry(entry,stage,{...stageEntry(entry,stage),completed:true});
- return {segments,completed:stages.every(s=>segments.some(v=>v.stageId===s.id&&v.completed))};
+export function allStagesDone(entry:SetEntry,stages:ResolvedStage[]):boolean{return stages.every(s=>entry.segments?.some(v=>v.stageId===s.id&&v.completed));}
+export function stageCompletionPatch(entry:SetEntry,stage:ResolvedStage,stages:ResolvedStage[],completed=true,recordParent=false):Partial<SetEntry>{
+ const segments=updateStageEntry(entry,stage,{...stageEntry(entry,stage),completed});
+ return {segments,completed:!recordParent&&allStagesDone({...entry,segments},stages)};
 }

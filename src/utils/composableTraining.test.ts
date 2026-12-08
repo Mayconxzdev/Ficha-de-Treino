@@ -14,6 +14,7 @@ import {encodeSharedPlan,decodeSharedPlan} from './shareLink';
 import {measurementGoals} from './measurementInference';
 import {parseWorkoutText} from './workoutParser';
 import {goalStatus} from './metricDefinitions';
+import {stageCompletionPatch,allStagesDone} from './stageProgress';
 const make=(partial:Partial<WorkoutExercise>={}):WorkoutExercise=>({id:'test',name:'Movimento novo',sets:2,reps:'',restSeconds:0,...partial});
 const splitOf=(...exercises:WorkoutExercise[]):WorkoutSplit=>({id:'s',code:'A',title:'Teste',focus:'',exercises});
 const planOf=(split:WorkoutSplit):WorkoutPlan=>({...DEFAULT_WORKOUT_PLAN,id:'composable-test',source:'custom',studentName:'QA',splits:[split]});
@@ -95,4 +96,13 @@ test('import distance intervals retain measurement fields rather than reps',()=>
  const ex=parseWorkoutText('Treino A\nCorrida 5x400 m 60s').plan.splits[0].exercises[0];
  assert.ok(ex);assert.equal(ex.sets,5);assert.ok(resolveFields(ex,0).some(f=>f.id==='distanceM'));
  assert.ok(!resolveFields(ex,0).some(f=>f.id==='actualReps'));
+});
+
+test('structured set cannot complete before its final stage; reopening stage clears parent',()=>{
+ const ex=make({prescription:{fields:[],stages:[{id:'a',name:'A',purpose:'work',endCondition:{type:'manual'}},{id:'b',name:'B',purpose:'recovery',endCondition:{type:'time',seconds:10}}]}});
+ const stages=resolveStages(ex,0);const first={...empty,...stageCompletionPatch(empty,stages[0],stages)};
+ assert.equal(first.completed,false);assert.equal(allStagesDone(first,stages),false);
+ const second={...first,...stageCompletionPatch(first,stages[1],stages)};assert.equal(second.completed,true);
+ assert.equal(stageCompletionPatch(second,stages[0],stages,false).completed,false);
+ assert.equal(stageCompletionPatch(first,stages[1],stages,true,true).completed,false);
 });

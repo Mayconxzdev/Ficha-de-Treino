@@ -178,6 +178,7 @@ try {
   offered.splits[0].title='Treino recebido';
   offered.splits[0].exercises[0].name='Exercício do personal QA';
   offered.splits[0].exercises.push(
+    {id:'qa-stages',name:'Etapas combinadas QA',sets:1,reps:'',restSeconds:0,phase:'warmup',prescription:{fields:[],stages:[{id:'traction',name:'Tração QA',purpose:'work',fields:[{id:'power'}],endCondition:{type:'manual'}},{id:'pause',name:'Recuperar QA',purpose:'recovery',endCondition:{type:'time',seconds:10}}]}},
     {id:'qa-composable',name:'Transporte e potência QA',sets:2,reps:'',restSeconds:0,phase:'workout',prescription:{fields:[{id:'power',goal:{min:'180',max:'220'}},{id:'custom-force'}],customFields:[{id:'custom-force',label:'Força de tração',unit:'N',kind:'decimal',aggregate:'max',direction:'higher'}],targets:[{}, {fields:[{id:'distanceM'}]}]}},
     {id:'qa-hiit',name:'Corrida HIIT QA',sets:4,reps:'1 min',restSeconds:180,equipment:'Esteira',trainingMethod:'interval',phase:'workout'},
     {id:'qa-tabata',name:'Abdominal remador QA',sets:8,reps:'20s',restSeconds:10,equipment:'Peso corporal',trainingMethod:'interval',prescription:{protocol:'tabata'},phase:'workout'},
@@ -237,8 +238,16 @@ try {
   await composed.getByText('Dentro da meta',{exact:true}).waitFor();
   await app.getByRole('button',{name:'Treino guiado',exact:true}).click();
   const guided=app.getByRole('dialog',{name:'Treino guiado'});
-  await guided.getByRole('button',{name:'Confirmar execução'}).waitFor();
+  await guided.getByRole('heading',{name:'Tração QA',exact:true}).waitFor();
+  await guided.getByRole('textbox',{name:'Guiado, Potência (W)'}).fill('180');
+  await guided.getByRole('button',{name:'Confirmar execução'}).click();
+  await guided.getByRole('heading',{name:'Recuperar QA',exact:true}).waitFor();
+  await guided.getByRole('button',{name:'Iniciar',exact:true}).click();
+  await guided.getByRole('button',{name:'Confirmar execução'}).click();
   await guided.getByRole('button',{name:'Voltar à ficha'}).click();
+  const stagesCard=card('Etapas combinadas QA');
+  await stagesCard.getByRole('button',{name:/1ª série concluída/}).waitFor();
+  assert.equal(await stagesCard.getByRole('textbox',{name:'Tração QA, Potência (W)'}).inputValue(),'180');
   await app.setViewportSize({width:320,height:700});
   await composed.scrollIntoViewIfNeeded();await snapshot(app,'17-composable-mobile');
   assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=322,'Protocols overflow narrow mobile');

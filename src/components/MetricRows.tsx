@@ -1,3 +1,4 @@
+import {allStagesDone} from '../utils/stageProgress';
 import {useMemo} from 'react';
 import {StructuredStageLog} from './StructuredStageLog';
 import {conditionLabel} from '../utils/trainingStructure';
@@ -23,7 +24,7 @@ export function MetricRows({exercise,entries,previous,showLoads=true,onSetChange
   {p.timed&&p.rows[i]?.recoverySeconds>0&&<span className="block text-[10px] text-stone-500">Rec.: {durationLabel(p.rows[i].recoverySeconds)}</span>}
   {showLoads&&previous&&<span className="block mt-1 text-[10px] text-teal-800 dark:text-teal-300 break-words" aria-label={(i+1)+'ª série anterior: '+previousSummary(previous,i,exercise)}>Últ.: {previousSummary(previous,i,exercise)}</span>}
  </div>;
- const check=(entry:SetEntry,i:number)=>onToggleSet?<button type="button" onClick={()=>onToggleSet(i)} aria-label={exercise.name+', '+(i+1)+'ª série '+(entry.completed?'concluída':'pendente')} aria-pressed={entry.completed} className={'h-11 w-11 shrink-0 rounded-xl flex justify-center items-center border '+(entry.completed?'bg-teal-700 text-white border-teal-700':'border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-900 text-stone-600')}>{entry.completed?<Check size={18}/>:<span className="text-xs">{i+1}</span>}</button>:<span className="text-center text-xs">{showLoads&&entry.completed?'✓':'—'}</span>;
+ const check=(entry:SetEntry,i:number)=>onToggleSet?<button type="button" onClick={()=>onToggleSet(i)} disabled={!entry.completed&&!allStagesDone(entry,stages[i])} title={!entry.completed&&!allStagesDone(entry,stages[i])?"Confirme as etapas da série primeiro":undefined} aria-label={exercise.name+', '+(i+1)+'ª série '+(entry.completed?'concluída':'pendente')} aria-pressed={entry.completed} className={'h-11 w-11 shrink-0 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex justify-center items-center border '+(entry.completed?'bg-teal-700 text-white border-teal-700':'border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-900 text-stone-600')}>{entry.completed?<Check size={18}/>:<span className="text-xs">{i+1}</span>}</button>:<span className="text-center text-xs">{showLoads&&entry.completed?'✓':'—'}</span>;
  const cell=(entry:SetEntry,i:number,f:ResolvedField,label:boolean)=>{
   const value=readField(entry,f),goal=goalText(f),status=showLoads?goalStatus(value,f.goal):undefined;
   return <div key={f.id} className="min-w-0 space-y-0.5">
@@ -41,7 +42,7 @@ export function MetricRows({exercise,entries,previous,showLoads=true,onSetChange
  </div>:entries.map((e,i)=><div key={i} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-2.5 space-y-2">
  <div className="flex items-center justify-between gap-2">{target(i)}{check(e,i)}</div>
  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{rowFields[i].map(f=>cell(e,i,f,true))}</div>
- {stages[i].length>0&&<StructuredStageLog exercise={exercise} stages={stages[i]} entry={e} showLoads={showLoads} onChange={onSetChange?patch=>onSetChange(i,patch):undefined}/>}
+ {stages[i].length>0&&<StructuredStageLog exercise={exercise} stages={stages[i]} entry={e} recordParent={exercise.prescription?.targets?.[i]?.recordParent??exercise.prescription?.recordParent??false} showLoads={showLoads} onChange={onSetChange?patch=>onSetChange(i,patch):undefined}/>}
  </div>)}
  </div>;
 }
