@@ -1,5 +1,6 @@
 import type { ExerciseTemplate } from '../types/workout';
 import { getGifPathForTemplate } from './exerciseGifs';
+import { cachedExtendedCatalog, savedExtendedExercise } from './extendedCatalog';
 
 export const FREE_EXERCISE_DB_BASE =
   'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
@@ -1785,6 +1786,13 @@ export const EXERCISE_CATALOG: ExerciseTemplate[] = RAW_EXERCISE_CATALOG.map((it
 
 export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefined {
   if (!id) return undefined;
-  return EXERCISE_CATALOG.find((item) => item.id === id);
+  return EXERCISE_CATALOG.find((item) => item.id === id) ?? cachedExtendedCatalog().find((item)=>item.id===id);
 }
 
+
+/** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
+export function resolveCatalogVisual(exercise: {templateId?:string;equipment?:string;name:string}) : ExerciseTemplate | null {
+  const selected=findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
+  if(!selected || (exercise.equipment && selected.equipment!==exercise.equipment)) return null;
+  return selected;
+}

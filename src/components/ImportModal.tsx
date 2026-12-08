@@ -7,7 +7,7 @@ import { parseWorkoutText } from '../utils/workoutParser';
 interface ImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onApplyPlan: (plan: WorkoutPlan) => void;
+  onApplyPlan: (plan: WorkoutPlan) => boolean;
   onResetDefault: () => void;
 }
 
@@ -80,7 +80,9 @@ export function ImportModal({
       setError('Nenhum exercício reconhecido. Use o formato "Nome do exercício 3x12 60s".');
       return;
     }
-    onApplyPlan(preview.plan);
+    const uncertain=preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId);
+    if (uncertain.length && !window.confirm(`${uncertain.length} exercícios não possuem correspondência visual exata. Eles serão importados sem animação; você poderá escolher a variação correta depois. Continuar?`)) return;
+    if (!onApplyPlan(preview.plan)) return;
     setRawText('');
     setFileName(undefined);
     setError(null);
@@ -105,7 +107,7 @@ export function ImportModal({
               Importar ficha do personal
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
-              Envie o PDF ou cole o texto — as demonstrações visuais são vinculadas automaticamente.
+              Envie um PDF com texto ou cole sua ficha. Associações visuais precisam ser conferidas.
             </p>
           </div>
           <button
@@ -200,13 +202,18 @@ export function ImportModal({
               <p className="text-xs font-semibold text-teal-900 dark:text-teal-200 tabular-nums">
                 Detectados {preview.plan.splits.length}{' '}
                 {preview.plan.splits.length === 1 ? 'treino' : 'treinos'} ·{' '}
-                {preview.totalExercises} exercícios · {preview.matchedVisuals} com demonstração visual
+                {preview.totalExercises} exercícios · {preview.matchedVisuals} correspondências de catálogo
               </p>
               <p className="text-xs text-teal-800/80 dark:text-teal-300/80 truncate">
                 {preview.plan.splits
                   .map((s) => `${s.code} (${s.exercises.length})`)
                   .join(' · ')}
               </p>
+              {preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length>0 &&
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">{preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length} exercícios precisam de revisão manual: sem demonstração automática para evitar movimento errado.</p>}
+              <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Conferir exercícios importados</summary>
+                <div className="mt-2 space-y-1 max-h-44 overflow-auto">{preview.plan.splits.flatMap(split=>split.exercises.map(ex=>({split:split.code,ex}))).map(({split,ex})=><div key={ex.id} className="flex justify-between gap-2"><span>{split} · {ex.name}</span><span className={ex.templateId?'text-teal-700 dark:text-teal-300':'text-amber-700 dark:text-amber-300'}>{ex.templateId?'Catálogo':'Revisar'}</span></div>)}</div>
+              </details>
             </div>
           )}
         </div>

@@ -3,6 +3,7 @@ import { Activity, ArrowDownToLine, Cloud, Database, Download, LockKeyhole, Rule
 import type { CloudDiary } from '../hooks/useCloudDiary';
 import type { BodyMeasurement, DiaryDocument, WorkoutSession } from '../types/diary';
 import { getExerciseProgress } from '../utils/workoutLogic';
+import { normalizeCount, normalizeLoad } from '../utils/setTracking';
 import { localDate, mergeDiaries, parseDiaryBackup, sortedMeasurements, summarizeSessions } from '../utils/diary';
 
 interface Props {
@@ -96,12 +97,19 @@ export function DiaryModal({ diary, cloud, onClose, onAddMeasurement, onDeleteMe
                 <label className="text-xs text-stone-500">Corrigir data do treino<input type="date" className={fieldClass+' mt-1'} value={s.date} onChange={e=>onUpdateSession(s.id,{date:e.target.value})}/></label>
                 <label className="text-xs text-stone-500">Observação da sessão<input className={fieldClass+' mt-1'} value={s.note ?? ''} maxLength={500} onChange={e=>onUpdateSession(s.id,{note:e.target.value})}/></label>
               </div>
-              <div className="mt-3 border-t border-stone-200 dark:border-zinc-800 divide-y divide-stone-100 dark:divide-zinc-800">{s.exercises.filter(x => x.setsCompleted > 0).map(x => <div key={x.exerciseId} className="py-2 text-xs flex items-center justify-between gap-3">
-                <span className="min-w-0">{x.name} <span className="text-stone-500 dark:text-zinc-400">({x.equipment ?? 'outro'})</span><span className="block text-stone-500">{x.setsCompleted}/{x.setsPlanned} séries</span></span>
-                <label className="shrink-0 flex flex-col items-end gap-1 text-[11px] text-stone-500">Carga registrada (kg)
-                  <input aria-label={`Corrigir carga de ${x.name}`} type="text" inputMode="decimal" maxLength={6} value={x.weightKg || ''} onChange={e => onUpdateSession(s.id,{exercises:s.exercises.map(item=>item.exerciseId===x.exerciseId ? {...item,weightKg:e.target.value.replace(/[^0-9.,]/g,'')} : item)})} className="w-20 rounded-lg border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-900 p-2 text-xs text-right"/>
-                </label>
-              </div>)}</div>
+              <div className="mt-3 border-t border-stone-200 dark:border-zinc-800 divide-y divide-stone-100 dark:divide-zinc-800">
+                {s.exercises.filter(x=>x.setsCompleted>0).map(x=><div key={x.exerciseId} className="py-3 text-xs space-y-2">
+                  <div className="font-semibold">{x.name} <span className="font-normal text-stone-500">· {x.setsCompleted}/{x.setsPlanned} séries · {x.trainingMethod??'normal'}</span></div>
+                  {x.setEntries?.length ? <div className="space-y-1">
+                    {x.setEntries.map((entry,i)=><div key={i} className="grid grid-cols-[34px_1fr_1fr] gap-2 items-center">
+                      <span className={entry.completed?'text-teal-700 dark:text-teal-300 font-semibold':'text-stone-500'}>{i+1}ª{entry.completed?' ✓':''}</span>
+                      <label className="text-[10px] text-stone-500">Carga (kg)<input type="text" inputMode="decimal" value={entry.loadKg} className={fieldClass+' mt-0.5'} aria-label={`Corrigir kg de ${x.name} na série ${i+1}`} onChange={e=>onUpdateSession(s.id,{exercises:s.exercises.map(item=>item.exerciseId===x.exerciseId?{...item,setEntries:item.setEntries?.map((set,k)=>k===i?{...set,loadKg:normalizeLoad(e.target.value)}:set)}:item)})}/></label>
+                      <label className="text-[10px] text-stone-500">Repetições<input type="text" inputMode="numeric" value={entry.actualReps} className={fieldClass+' mt-0.5'} aria-label={`Corrigir reps de ${x.name} na série ${i+1}`} onChange={e=>onUpdateSession(s.id,{exercises:s.exercises.map(item=>item.exerciseId===x.exerciseId?{...item,setEntries:item.setEntries?.map((set,k)=>k===i?{...set,actualReps:normalizeCount(e.target.value)}:set)}:item)})}/></label>
+                    </div>)}
+                    {x.setEntries.filter(row => Boolean(row.segments?.length)).map((entry,j) => <p key={j} className="text-[11px] text-stone-500 pl-8">Etapas adicionais: {entry.segments?.map(seg=>`${seg.loadKg||'—'} kg × ${seg.actualReps||'—'} reps`).join(' · ')}</p>)}
+                  </div> : <label className="text-[11px] text-stone-500">Carga antiga (kg)<input type="text" className={fieldClass+' mt-1'} aria-label={`Corrigir carga antiga de ${x.name}`} value={x.weightKg||''} onChange={e=>onUpdateSession(s.id,{exercises:s.exercises.map(item=>item.exerciseId===x.exerciseId?{...item,weightKg:normalizeLoad(e.target.value)}:item)})}/></label>}
+                </div>)}
+              </div>
               <button type="button" className="mt-3 min-h-10 text-xs text-red-600 dark:text-red-400 hover:underline" onClick={() => { if (window.confirm('Excluir permanentemente este registro de treino? Exporte um backup antes se tiver dúvidas.')) onDeleteSession(s.id); }}>Excluir este registro</button>
             </details>)}
           </div>}

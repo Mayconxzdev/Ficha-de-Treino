@@ -3,6 +3,8 @@ import { ArrowLeftRight, Check, Search, X } from 'lucide-react';
 import { EXERCISE_CATALOG, getExerciseImageUrls } from '../data/exerciseCatalog';
 import type { EquipmentType, ExerciseTemplate, WorkoutExercise } from '../types/workout';
 import { normalizeText } from '../utils/workoutParser';
+import { loadExtendedCatalog } from '../data/extendedCatalog';
+import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
 import { replaceExercisePreservingId } from '../utils/diary';
 
 const EQUIPMENT: EquipmentType[] = ['Barra', 'Halteres', 'Máquina', 'Polia', 'Peso corporal', 'Barra W', 'Barra H', 'Smith', 'Esteira', 'Bastão', 'Kettlebell', 'Cardio', 'Acessório'];
@@ -16,7 +18,9 @@ interface Props {
 export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   const [draft, setDraft] = useState<WorkoutExercise>({ ...exercise });
   const [query, setQuery] = useState('');
+  const [extra,setExtra]=useState<ExerciseTemplate[]>([]);
   const [showCatalog, setShowCatalog] = useState(false);
+  useEffect(()=>{if(!showCatalog)return;let alive=true;loadExtendedCatalog().then(v=>{if(alive)setExtra(v);}).catch(()=>{});return()=>{alive=false;};},[showCatalog]);
   const [advanced, setAdvanced] = useState(false);
   useEffect(() => { setDraft({ ...exercise }); setQuery(''); setShowCatalog(false); setAdvanced(false); }, [exercise.id]);
 
@@ -25,17 +29,18 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
     if (!term) {
       // When opening, suggest the current movement first, including variants by equipment.
       const words = normalizeText(exercise.name).split(' ').filter((w) => w.length >= 4);
-      return EXERCISE_CATALOG.filter((item) => words.some((word) => normalizeText(item.name).includes(word))).slice(0, 18);
+      return [...EXERCISE_CATALOG,...extra].filter((item) => words.some((word) => normalizeText(item.name).includes(word))).slice(0, 18);
     }
-    return EXERCISE_CATALOG.filter((item) =>
+    return [...EXERCISE_CATALOG,...extra].filter((item) =>
       normalizeText([item.name, item.englishName, item.equipment, ...item.aliases].join(' ')).includes(term)
     ).slice(0, 35);
-  }, [query, exercise.name]);
+  }, [query, exercise.name, extra]);
 
   const choose = (template: ExerciseTemplate) => {
     setDraft((current) => replaceExercisePreservingId(exercise, {
       ...current,
       templateId: template.id,
+      visualEquipment: template.equipment,
       name: template.name,
       equipment: template.equipment,
       primaryMuscles: template.primaryMuscles,
@@ -58,10 +63,16 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
     e.preventDefault();
     const name = draft.name.trim();
     if (!name || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()) return;
+    const matchedTemplate = [...EXERCISE_CATALOG,...extra].find(item=>item.id === draft.templateId);
+    const manualVariation = matchedTemplate && (matchedTemplate.equipment !== draft.equipment || (draft.name !== exercise.name && matchedTemplate.name !== name));
     const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps;
     const manuallyEditedLabel = draft.prescriptionLabel !== exercise.prescriptionLabel;
     const finalExercise: WorkoutExercise = {
       ...draft,
+      templateId: manualVariation ? undefined : draft.templateId,
+      visualEquipment: manualVariation ? undefined : draft.visualEquipment,
+      imagePaths: manualVariation ? undefined : draft.imagePaths,
+      gifPath: manualVariation ? undefined : draft.gifPath,
       id: exercise.id,
       name,
       reps: draft.reps.trim(),
@@ -114,6 +125,8 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
         <div><label className={label} htmlFor="edit-note">Orientações pessoais</label><textarea id="edit-note" rows={2} maxLength={1500} value={draft.notes ?? ''} onChange={(e) => update('notes', e.target.value)} className={field+' py-2'}/></div>
         <button type="button" onClick={() => setAdvanced(v => !v)} className="text-xs font-semibold text-teal-700 dark:text-teal-300">{advanced ? 'Ocultar' : 'Mostrar'} opções avançadas</button>
         {advanced && <div className="space-y-3 border-t border-stone-200 dark:border-zinc-800 pt-3">
+          <div><label className={label}>Método de treino</label><select className={field} value={draft.trainingMethod ?? inferTrainingMethod(draft)} onChange={e=>update('trainingMethod',e.target.value as WorkoutExercise['trainingMethod'])}>{Object.entries(TRAINING_METHODS).map(([id,v])=><option key={id} value={id}>{v.label}</option>)}</select><p className="text-[11px] mt-1 text-stone-500">Pirâmides, cluster, drop set, descanso fracionado ou séries tradicionais</p></div>
+          <div><label className={label}>Orientação do método</label><textarea className={field+' py-2'} rows={2} value={draft.methodNotes??''} onChange={e=>update('methodNotes',e.target.value)} placeholder="Ex.: aumentar carga a cada série, micropausa de 10 s" /></div>
           <div><label className={label}>Prescrição exibida</label><input className={field} value={draft.prescriptionLabel ?? ''} onChange={(e) => update('prescriptionLabel', e.target.value)} placeholder="Ex.: 4x5, 15-12-10" /></div>
           <div><label className={label}>Carga prescrita</label><input className={field} value={draft.prescribedLoad ?? ''} onChange={(e) => update('prescribedLoad', e.target.value)} /></div>
           <div><label className={label}>Dica de execução</label><textarea rows={2} className={field+' py-2'} value={draft.tip ?? ''} onChange={(e) => update('tip', e.target.value)} /></div>

@@ -1,6 +1,7 @@
 import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from '../types/diary';
 import type { ProgressMap, WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { getExerciseProgress, resetSplitProgress } from './workoutLogic';
+import { snapshotSets, inferTrainingMethod } from './setTracking';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 
 export const DIARY_STORAGE_KEY = 'ficha_diary_v3';
@@ -34,6 +35,8 @@ export function createWorkoutSession(
       setsPlanned: exercise.sets,
       setsCompleted: value.completedSets.filter(Boolean).length,
       completedSets: [...value.completedSets],
+      setEntries: snapshotSets(value, exercise),
+      trainingMethod: inferTrainingMethod(exercise),
       reps: exercise.prescriptionLabel ?? exercise.reps,
       weightKg: value.weightKg,
       notes: value.notes,
@@ -82,7 +85,7 @@ export function stableStringify(value: unknown): string {
 
 export function hasUserData(doc: DiaryDocument): boolean {
   return doc.sessions.length > 0 || doc.measurements.length > 0 || doc.archivedPlans.length > 0 ||
-    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim())) ||
+    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim()) || v.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length))) ||
     stableStringify(doc.plan) !== stableStringify(DEFAULT_WORKOUT_PLAN);
 }
 
@@ -156,7 +159,9 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     const server = progress[id];
     const localMarked = value.completedSets?.some(Boolean);
     const cloudMarked = server?.completedSets?.some(Boolean);
-    if (!server || localMarked || !cloudMarked) progress[id] = value;
+    const localEdited=value.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length));
+    const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length));
+    if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) progress[id] = value;
   }
   const remotePlanArchived = stableStringify(local.plan) !== stableStringify(remote.plan) ? [archivePlan(remote.plan)] : [];
   return {

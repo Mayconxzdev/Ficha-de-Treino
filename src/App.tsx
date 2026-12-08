@@ -8,6 +8,7 @@ import {
   Cloud,
   Plus,
   RotateCcw,
+  FolderPlus,
   Share2,
   Sun,
   Upload,
@@ -29,9 +30,12 @@ import { archivePlan, createWorkoutSession, DIARY_STORAGE_KEY, HISTORY_STORAGE_K
 import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from './types/diary';
 import type {
   ProgressMap,
+  SetEntry,
   WorkoutExercise,
   WorkoutPlan,
 } from './types/workout';
+import { findLastExerciseSets } from './utils/setTracking';
+import { hasUserData } from './utils/diary';
 import { parseShareHash } from './utils/shareLink';
 import {
   calculateSplitProgress,
@@ -39,6 +43,7 @@ import {
   resetSplitProgress,
   toggleSetCompletion,
   updateExerciseWeight,
+  updateSetProgress,
 } from './utils/workoutLogic';
 
 const STORAGE_KEYS = {
@@ -175,6 +180,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [onboardingOpen,setOnboardingOpen] = useState(() => !window.localStorage.getItem(userStorageKey(userId,'ficha_onboarding_v1')));
+  const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -199,6 +206,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   }, []);
 
   const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView);
+  useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
     if (isSharedView) return;
@@ -369,6 +377,11 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     [activeSplit, isSharedView]
   );
 
+  const handleSetChange = useCallback((exercise: WorkoutExercise, index: number, patch: Partial<SetEntry>) => {
+    if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
+    setProgressMap(prev=>updateSetProgress(prev,exercise,index,patch));
+  },[activeSplit,isSharedView]);
+
   const archiveCurrentMarks = useCallback((split = activeSplit, planSnapshot = plan) => {
     if (!split || isSharedView) return false;
     const session = createWorkoutSession(split, planSnapshot, progressMap, sessionDates[split.id] ?? localDate());
@@ -406,13 +419,14 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     ownPlan.splits.forEach(split => archiveCurrentMarks(split, ownPlan));
   }, [ownPlan, archiveCurrentMarks]);
 
-  const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan) => {
-    if (!window.confirm('Importar esta ficha? A anterior e as séries marcadas serão arquivadas.')) return;
+  const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan): boolean => {
+    if (!window.confirm('Importar esta ficha? A anterior e as séries marcadas serão arquivadas.')) return false;
     archiveBeforePlanChange(); setOwnPlan(newPlan); setProgressMap({}); setSessionDates({});
     setActiveSplitId(newPlan.splits[0]?.id ?? '');
     setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id ?? '');
     setRestTimer(null); window.scrollTo({top:0});
-  }, [archiveBeforePlanChange]);
+    setOnboardingOpen(false); window.localStorage.setItem(onboardingKey,'1'); return true;
+  }, [archiveBeforePlanChange,onboardingKey]);
 
   const handleResetDefaultPlan = useCallback(() => {
     if (!window.confirm('Voltar à ficha original? A atual ficará arquivada.')) return;
@@ -421,6 +435,37 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setSelectedExerciseId(DEFAULT_WORKOUT_PLAN.splits[0].exercises[0].id);
     setRestTimer(null); window.scrollTo({top:0});
   }, [archiveBeforePlanChange]);
+
+  const closeOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
+    window.localStorage.setItem(onboardingKey,'1');
+  },[onboardingKey]);
+
+  const startEmptyPlan = useCallback(() => {
+    if (hasUserData(diaryDocument) && !window.confirm('Criar uma ficha vazia? A ficha anterior será arquivada.')) return;
+    if(hasUserData(diaryDocument)) archiveBeforePlanChange();
+    const splitId=`split-${crypto.randomUUID()}`;
+    setOwnPlan({id:`plan-${crypto.randomUUID()}`,studentName:'Minha ficha',planTitle:'Ficha personalizada',goal:'',cycle:'',source:'custom',updatedAt:new Date().toISOString(),splits:[{id:splitId,code:'Treino A',title:'Treino personalizado',focus:'',exercises:[]}]});
+    setProgressMap({});setSessionDates({});setActiveSplitId(splitId);setSelectedExerciseId('');closeOnboarding();
+  },[diaryDocument,archiveBeforePlanChange,closeOnboarding]);
+
+  const addSplit = useCallback(() => {
+    if (isSharedView) return;
+    const name=window.prompt('Nome da nova divisão (por exemplo: Treino F, Full body, Pernas):',`Treino ${ownPlan.splits.length+1}`)?.trim();
+    if(!name) return;
+    const id=`split-${crypto.randomUUID()}`;
+    setOwnPlan(prev=>({...prev,source:'custom',updatedAt:new Date().toISOString(),splits:[...prev.splits,{id,code:name.slice(0,22),title:name.slice(0,60),focus:'',exercises:[]}]}));
+    setActiveSplitId(id);setSelectedExerciseId('');
+  },[isSharedView,ownPlan.splits.length]);
+
+  const removeSplit = useCallback(() => {
+    if(!activeSplit || ownPlan.splits.length<=1 || isSharedView) return;
+    if(!window.confirm(`Excluir ${activeSplit.code}? A versão anterior da ficha ficará arquivada.`)) return;
+    archiveBeforePlanChange();
+    const next=ownPlan.splits.filter(s=>s.id!==activeSplit.id);
+    setOwnPlan(prev=>({...prev,source:'custom',updatedAt:new Date().toISOString(),splits:next}));
+    setActiveSplitId(next[0]?.id??'');setSelectedExerciseId(next[0]?.exercises[0]?.id??'');
+  },[activeSplit,ownPlan,archiveBeforePlanChange,isSharedView]);
 
   const handleAddExerciseToActiveSplit = useCallback(
     (newExercise: WorkoutExercise) => {
@@ -441,11 +486,18 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
   const handleEditExercise = useCallback((updated: WorkoutExercise) => {
     if (!activeSplit || isSharedView) return;
+    const previous=activeSplit.exercises.find(ex=>ex.id===updated.id);
+    if (previous && (previous.templateId!==updated.templateId || previous.equipment!==updated.equipment || previous.name!==updated.name)) {
+      // Old workout is an immutable snapshot. A changed movement must not inherit its active series.
+      const current=getExerciseProgress(progressMap,previous);
+      if (current.completedSets.some(Boolean) && !window.confirm('Trocar exercício com séries marcadas? As marcações desse exercício serão reiniciadas; finalize o treino se quiser registrar o histórico antes.')) return;
+      setProgressMap(prev=>{const next={...prev};delete next[updated.id];return next;});
+    }
     setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s =>
       s.id === activeSplit.id ? {...s,exercises:s.exercises.map(ex => ex.id===updated.id ? updated : ex)} : s
     )}));
     setEditingExerciseId(null);
-  }, [activeSplit,isSharedView]);
+  }, [activeSplit,isSharedView,progressMap]);
 
   const handleMoveExercise = useCallback((id: string, delta: -1 | 1) => {
     if (!activeSplit || isSharedView) return;
@@ -561,6 +613,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                 </button>
               );
             })}
+            {!isSharedView && <button type="button" title="Nova divisão" aria-label="Adicionar divisão" onClick={addSplit} className="inline-flex min-h-10 min-w-10 justify-center items-center rounded-lg border border-stone-200 dark:border-zinc-700"><FolderPlus size={16}/></button>}
           </nav>
 
           {/* Zone 3: Primary Action (hidden in Shared Guest View) */}
@@ -620,6 +673,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
               </button>
             );
           })}
+          {!isSharedView && <button type="button" onClick={addSplit} className="min-h-11 px-3 rounded-xl border border-teal-400 text-teal-700 dark:text-teal-300 text-sm shrink-0">+ Treino</button>}
         </nav>
       </div>
 
@@ -628,6 +682,17 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         id="treino"
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24"
       >
+        {!isSharedView && onboardingOpen && plan.source==='template' && (
+          <div role="dialog" aria-modal="true" aria-label="Como deseja começar sua ficha?" className="mb-5 rounded-2xl border-2 border-teal-500 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-md">
+            <div><h2 className="text-lg font-bold">Bem-vindo à sua ficha de treino</h2><p className="text-sm text-stone-600 dark:text-zinc-400">Suas alterações serão salvas automaticamente nesta conta. Escolha como começar:</p></div>
+            <div className="grid sm:grid-cols-3 gap-2">
+              <button type="button" onClick={()=>{closeOnboarding();setImportOpen(true);}} className="min-h-14 rounded-xl bg-teal-700 text-white font-semibold px-3">Importar PDF ou texto</button>
+              <button type="button" onClick={startEmptyPlan} className="min-h-14 rounded-xl border border-stone-300 dark:border-zinc-700 font-semibold px-3">Criar ficha do zero</button>
+              <button type="button" onClick={closeOnboarding} className="min-h-14 rounded-xl border border-stone-300 dark:border-zinc-700 text-sm px-3">Explorar ficha modelo</button>
+            </div>
+            <p className="text-xs text-stone-500 dark:text-zinc-400">PDF escaneado sem texto deve ser transcrito ou copiado manualmente. Confira a associação de exercícios e imagens após importar.</p>
+          </div>
+        )}
         {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Evolução → Nuvem e backup e exporte um backup agora.</button>}
         {/* Quiet Contextual Notice when on default template */}
         {!isSharedView && plan.source === 'template' && !noticeDismissed && (
@@ -697,6 +762,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
                     {!isSharedView && (
                       <>
+                        <button type="button" onClick={addSplit} className="min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-700 text-xs inline-flex items-center gap-1"><FolderPlus size={14}/> Nova divisão</button>
+                        {ownPlan.splits.length>1 && <button type="button" onClick={removeSplit} className="min-h-10 px-2 rounded-xl text-xs text-red-600 dark:text-red-400">Excluir divisão</button>}
                         <button
                           type="button"
                           onClick={() => setShareOpen(true)}
@@ -851,6 +918,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                               onWeightChange={(val) =>
                                 handleWeightChange(exercise, val)
                               }
+                              onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
+                              previous={findLastExerciseSets(sessions,exercise)}
                             />
                           ))}
                         </div>
@@ -885,6 +954,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                               onWeightChange={(val) =>
                                 handleWeightChange(exercise, val)
                               }
+                              onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
+                              previous={findLastExerciseSets(sessions,exercise)}
                             />
                           ))}
                         </div>
@@ -915,6 +986,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                               onWeightChange={(val) =>
                                 handleWeightChange(exercise, val)
                               }
+                              onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
+                              previous={findLastExerciseSets(sessions,exercise)}
                             />
                           ))}
                         </div>

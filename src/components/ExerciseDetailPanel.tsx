@@ -4,6 +4,7 @@ import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { buildPracticalGuide } from '../utils/exerciseInterpreter';
 import { detectExerciseExplanations } from '../utils/gymGlossary';
+import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
 import { formatRestLabel } from '../utils/workoutLogic';
 import { ExerciseVisualStage } from './ExerciseVisualStage';
 import { MuscleMap } from './MuscleMap';
@@ -42,7 +43,7 @@ export function ExerciseDetailPanel({
   const prescriptionDisplay =
     exercise.prescriptionLabel ?? `${exercise.sets} séries de ${exercise.reps}`;
   const restDisplay = exercise.restLabel ?? formatRestLabel(exercise.restSeconds);
-  const isClusterSet = /cluster/i.test(exercise.name);
+  const isClusterSet = inferTrainingMethod(exercise) === 'cluster';
 
   const practicalGuide = useMemo(() => buildPracticalGuide(exercise), [exercise]);
   const decodedTerms = useMemo(() => {
@@ -257,6 +258,11 @@ export function ExerciseDetailPanel({
           </div>
         </div>
 
+        <div className="rounded-xl border border-stone-200 dark:border-zinc-700 px-3.5 py-3 space-y-1">
+          <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">{TRAINING_METHODS[inferTrainingMethod(exercise)].label}</span>
+          <p className="text-xs text-stone-600 dark:text-zinc-400">{exercise.methodNotes || TRAINING_METHODS[inferTrainingMethod(exercise)].help}</p>
+          <p className="text-xs text-stone-500">As cargas e repetições de cada série são preenchidas na lista à esquerda (ou acima no celular) e guardadas no histórico.</p>
+        </div>
         {/* Execution Steps */}
         {exercise.steps && exercise.steps.length > 0 && (
           <div className="space-y-2.5 pt-2 border-t border-stone-200/80 dark:border-zinc-800">

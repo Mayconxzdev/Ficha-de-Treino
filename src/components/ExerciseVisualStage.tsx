@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Gauge, Pause, Play, RotateCcw } from 'lucide-react';
 import {
-  findCatalogExerciseById,
+  resolveCatalogVisual,
   getExerciseImageUrls,
 } from '../data/exerciseCatalog';
 import { getExerciseGifUrl } from '../data/exerciseGifs';
@@ -12,10 +12,11 @@ interface ExerciseVisualStageProps {
 }
 
 export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
-  const gifUrl = getExerciseGifUrl(exercise);
+  const matched = resolveCatalogVisual(exercise);
+  const gifUrl = matched ? getExerciseGifUrl(exercise) : null;
   // Prefer latest verified catalog photos when templateId exists so cached localStorage plans stay upgraded
   const liveImagePaths =
-    findCatalogExerciseById(exercise.templateId)?.imagePaths ?? exercise.imagePaths;
+    matched?.imagePaths;
   const imageUrls = getExerciseImageUrls(liveImagePaths);
   const isStaticHold = imageUrls !== null && imageUrls[0] === imageUrls[1];
 
@@ -263,14 +264,15 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
           data-testid="no-visual-stage"
         >
           <p className="text-sm font-medium text-stone-700 dark:text-zinc-200">
-            Exercício personalizado sem vídeo no acervo
+            Demonstração não conferida para esta variação
           </p>
           <p className="text-xs text-stone-500 dark:text-zinc-400 max-w-xs leading-relaxed">
-            Siga as orientações práticas abaixo conforme prescrito na sua ficha.
+            Escolha a versão exata no botão Editar/trocar, ou consulte o profissional responsável. Não mostramos vídeos parecidos que podem ensinar outro movimento.
           </p>
         </div>
       )}
 
+      {matched && <p className="text-[11px] text-stone-500 dark:text-zinc-400">Material ilustrativo associado a <strong>{matched.name}</strong> ({matched.equipment}). Confira se a máquina, a pegada e o ângulo correspondem à sua ficha.</p>}
       {/* Clean switcher only when BOTH accurate animated GIF and real step-by-step photos exist */}
       {hasGif && hasValidPhotos && (
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-stone-100 dark:bg-zinc-900 border border-stone-200/70 dark:border-zinc-800">

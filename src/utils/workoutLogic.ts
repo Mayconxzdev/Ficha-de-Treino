@@ -4,6 +4,7 @@ import type {
   WorkoutExercise,
   WorkoutSplit,
 } from '../types/workout';
+import { editSetEntry, getSetEntries, normalizeLoad } from './setTracking';
 
 export function getExerciseProgress(
   progressMap: ProgressMap,
@@ -17,6 +18,7 @@ export function getExerciseProgress(
       completedSets: Array.from({ length: setsCount }, () => false),
       weightKg: exercise.weightKg ?? '',
       notes: exercise.notes ?? '',
+      setEntries: undefined,
     };
   }
 
@@ -28,6 +30,7 @@ export function getExerciseProgress(
     completedSets: normalizedSets,
     weightKg: existing.weightKg ?? exercise.weightKg ?? '',
     notes: existing.notes ?? exercise.notes ?? '',
+    setEntries: existing.setEntries ? getSetEntries(existing, exercise) : undefined,
   };
 }
 
@@ -52,6 +55,7 @@ export function toggleSetCompletion(
       [exercise.id]: {
         ...current,
         completedSets: nextSets,
+        setEntries: current.setEntries ? getSetEntries(current, exercise).map((entry, i) => i === setIndex ? {...entry,completed:nextVal} : entry) : undefined,
       },
     },
   };
@@ -62,7 +66,7 @@ export function updateExerciseWeight(
   exercise: WorkoutExercise,
   weightKg: string
 ): ProgressMap {
-  const sanitized = weightKg.replace(/[^\d.,]/g, '').slice(0, 6);
+  const sanitized = normalizeLoad(weightKg);
   const current = getExerciseProgress(progressMap, exercise);
   return {
     ...progressMap,
@@ -83,6 +87,7 @@ export function resetSplitProgress(
     next[ex.id] = {
       ...current,
       completedSets: Array.from({ length: Math.max(1, ex.sets) }, () => false),
+      setEntries: getSetEntries(current,ex).map(entry=>({...entry,completed:false,actualReps:'',durationSeconds:'',rpe:'',notes:'',segments:[]})),
     };
   }
   return next;
@@ -137,4 +142,10 @@ export function formatRestLabel(restSeconds: number): string {
   const secs = restSeconds % 60;
   if (secs === 0) return `${mins} min`;
   return `${mins}m ${secs}s`;
+}
+
+/** Preserve untouched exercises and every per-series input on editing a single series. */
+export function updateSetProgress(progressMap: ProgressMap, exercise: WorkoutExercise, index: number,
+  patch: import('../types/workout').SetEntry | Partial<import('../types/workout').SetEntry>): ProgressMap {
+  return {...progressMap, [exercise.id]: editSetEntry(getExerciseProgress(progressMap,exercise), exercise,index,patch)};
 }

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
+import { loadExtendedCatalog } from '../data/extendedCatalog';
 import { EXERCISE_CATALOG, getExerciseImageUrls } from '../data/exerciseCatalog';
 import type { ExerciseTemplate, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
@@ -19,14 +20,20 @@ export function AddExerciseModal({
   onAdd,
 }: AddExerciseModalProps) {
   const [query, setQuery] = useState('');
+  const [extra,setExtra]=useState<ExerciseTemplate[]>([]);
+  const [extraStatus,setExtraStatus]=useState('');
+  useEffect(()=>{if(!isOpen)return;let active=true;setExtraStatus('Carregando acervo ampliado...');
+    loadExtendedCatalog().then(items=>{if(active){setExtra(items);setExtraStatus('');}}).catch(()=>{if(active)setExtraStatus('Acervo ampliado indisponível; catálogo principal continua funcionando.');});
+    return ()=>{active=false;};},[isOpen]);
   const [sets, setSets] = useState(3);
   const [reps, setReps] = useState('10–12');
   const [restSeconds, setRestSeconds] = useState(60);
 
   const filtered = useMemo(() => {
     const q = normalizeText(query);
-    if (!q) return EXERCISE_CATALOG;
-    return EXERCISE_CATALOG.filter((item) => {
+    const catalog=[...EXERCISE_CATALOG,...extra];
+    if (!q) return catalog.slice(0,130);
+    return catalog.filter((item) => {
       const hay = normalizeText(
         [
           item.name,
@@ -37,8 +44,8 @@ export function AddExerciseModal({
         ].join(' ')
       );
       return hay.includes(q);
-    });
-  }, [query]);
+    }).slice(0,160);
+  }, [query, extra]);
 
   if (!isOpen) return null;
 
@@ -46,6 +53,7 @@ export function AddExerciseModal({
     onAdd({
       id: `custom-${tpl.id}-${Date.now()}`,
       templateId: tpl.id,
+      visualEquipment: tpl.equipment,
       name: tpl.name,
       sets,
       reps: reps.trim() || '10–12',
@@ -81,7 +89,7 @@ export function AddExerciseModal({
               Adicionar ao {splitCode}
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
-              Catálogo visual open source ({EXERCISE_CATALOG.length} exercícios)
+              Catálogo em PT-BR + base aberta ampliada ({EXERCISE_CATALOG.length + extra.length} exercícios disponíveis)
             </p>
           </div>
           <button
@@ -179,6 +187,7 @@ export function AddExerciseModal({
           onAdd({id:`custom-manual-${crypto.randomUUID()}`,name,sets,reps:reps.trim() || '10',restSeconds,phase:'workout',equipment:'Acessório',weightKg:''});
           setQuery(''); onClose();
         }} className="w-full min-h-[44px] px-5 text-xs font-semibold text-teal-700 dark:text-teal-300 border-b border-stone-200 dark:border-zinc-800 text-left disabled:opacity-50">+ Criar exercício personalizado com este nome</button>
+        {extraStatus && <p className="px-5 py-2 text-[11px] text-stone-500" role="status">{extraStatus}</p>}
         {/* Results List */}
         <div className="overflow-y-auto divide-y divide-stone-100 dark:divide-zinc-800/80 flex-1">
           {filtered.length === 0 ? (

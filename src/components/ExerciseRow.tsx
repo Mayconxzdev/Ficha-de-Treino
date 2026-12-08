@@ -1,11 +1,14 @@
-import { Check, Eye, Pencil } from 'lucide-react';
+import { Eye, Pencil } from 'lucide-react';
 import {
-  findCatalogExerciseById,
+  resolveCatalogVisual,
   getExerciseImageUrls,
 } from '../data/exerciseCatalog';
 import { getExerciseGifUrl } from '../data/exerciseGifs';
 import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
 import { formatRestLabel } from '../utils/workoutLogic';
+import { SetTracker } from './SetTracker';
+import type { LoggedExercise } from '../types/diary';
+import type { SetEntry } from '../types/workout';
 
 interface ExerciseRowProps {
   index: number;
@@ -16,6 +19,8 @@ interface ExerciseRowProps {
   onEdit?: () => void;
   onToggleSet: (setIndex: number) => void;
   onWeightChange: (weight: string) => void;
+  onSetChange: (index: number, patch: Partial<SetEntry>) => void;
+  previous?: LoggedExercise | null;
 }
 
 export function ExerciseRow({
@@ -26,16 +31,17 @@ export function ExerciseRow({
   onSelect,
   onEdit,
   onToggleSet,
-  onWeightChange,
+  onSetChange,
+  previous,
 }: ExerciseRowProps) {
   const completedCount = progress.completedSets.filter(Boolean).length;
   const isAllDone =
     progress.completedSets.length > 0 &&
     completedCount === progress.completedSets.length;
-  const liveImagePaths =
-    findCatalogExerciseById(exercise.templateId)?.imagePaths ?? exercise.imagePaths;
+  const matched = resolveCatalogVisual(exercise);
+  const liveImagePaths = matched?.imagePaths;
   const thumbUrls = getExerciseImageUrls(liveImagePaths);
-  const gifUrl = !thumbUrls ? getExerciseGifUrl(exercise) : null;
+  const gifUrl = matched && !thumbUrls ? getExerciseGifUrl(exercise) : null;
 
   return (
     <article
@@ -142,63 +148,8 @@ export function ExerciseRow({
           </button>
         </div>
 
-        {/* Bottom Row: Tappable 44px+ Set Buttons + Inline Weight Input or Load Cue */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label={`Séries de ${exercise.name}`}
-          >
-            {progress.completedSets.map((done, setIdx) => {
-              const label = exercise.setLabels?.[setIdx] ?? `S${setIdx + 1}`;
-              return (
-                <button
-                  key={setIdx}
-                  type="button"
-                  onClick={() => onToggleSet(setIdx)}
-                  aria-pressed={done}
-                  aria-label={`${exercise.name}, série ${setIdx + 1} de ${exercise.sets} (${label})${done ? ' concluída' : ''}`}
-                  className={`min-h-[44px] min-w-[44px] px-3 rounded-xl font-mono text-xs font-semibold tabular-nums inline-flex items-center justify-center gap-1 transition-all active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
-                    done
-                      ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950'
-                      : 'bg-stone-100 dark:bg-zinc-900 text-stone-700 dark:text-zinc-300 border border-stone-200/80 dark:border-zinc-800 hover:border-stone-300 dark:hover:border-zinc-600'
-                  }`}
-                >
-                  {done ? (
-                    <Check className="w-4 h-4 stroke-[2.5]" />
-                  ) : (
-                    <span>{label}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Inline Weight (kg) Field or Prescribed Load/Pace Text */}
-          {!exercise.hideWeightInput ? (
-            <div className="flex items-center gap-1.5 rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800 px-3 min-h-[44px]">
-              <label htmlFor={`weight-${exercise.id}`} className="sr-only">
-                Carga em kg para {exercise.name}
-              </label>
-              <input
-                id={`weight-${exercise.id}`}
-                type="text"
-                inputMode="decimal"
-                value={progress.weightKg}
-                onChange={(e) => onWeightChange(e.target.value)}
-                placeholder="0"
-                aria-label={`Carga em kg para ${exercise.name}`}
-                className="w-12 bg-transparent font-mono text-sm font-semibold tabular-nums text-right text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 focus:outline-none"
-              />
-              <span className="text-xs text-stone-500 dark:text-zinc-400 select-none">
-                kg
-              </span>
-            </div>
-          ) : exercise.prescribedLoad ? (
-            <span className="text-xs font-mono font-medium text-stone-600 dark:text-zinc-300 tabular-nums">
-              {exercise.prescribedLoad}
-            </span>
-          ) : null}
+        <div className="pt-1">
+          <SetTracker exercise={exercise} progress={progress} previous={previous} onSetChange={onSetChange} onToggleSet={onToggleSet}/>
         </div>
       </div>
     </article>

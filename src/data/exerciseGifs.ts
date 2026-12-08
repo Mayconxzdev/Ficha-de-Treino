@@ -184,10 +184,10 @@ export function resolveExerciseGifPath(exercise: WorkoutExercise): string | null
   if (exercise.templateId && TEMPLATE_GIF_PATHS[exercise.templateId]) {
     return TEMPLATE_GIF_PATHS[exercise.templateId];
   }
-  if (exercise.gifPath) return exercise.gifPath;
-  const pattern = inferMovementPattern(exercise);
-  if (!pattern) return null;
-  return PATTERN_FALLBACK_GIF[pattern];
+  // No broad biomechanical fallback: a barbell, machine or dumbbell variation is
+  // NOT the same demonstration. Unknown exercises intentionally have no GIF.
+  // Manual media URLs are not treated as verified catalog media.
+  return null;
 }
 
 export function getExerciseGifUrl(exercise: WorkoutExercise): string | null {

@@ -31,6 +31,27 @@ export type EquipmentType =
   | 'Cardio'
   | 'Acessório';
 
+export type TrainingMethod =
+  | 'straight' | 'pyramid_up' | 'pyramid_down' | 'dropset' | 'rest_pause'
+  | 'cluster' | 'superset' | 'giant_set' | 'isometric' | 'interval'
+  | 'failure' | 'tempo';
+
+export interface SetSegment {
+  loadKg: string;
+  actualReps: string;
+  durationSeconds?: string;
+  note?: string;
+}
+export interface SetEntry {
+  completed: boolean;
+  loadKg: string;
+  actualReps: string;
+  durationSeconds?: string;
+  rpe?: string;
+  notes?: string;
+  segments?: SetSegment[];
+}
+
 export type ExercisePhase = 'warmup' | 'workout';
 
 export interface TermExplanation {
@@ -57,6 +78,9 @@ export interface ExerciseTemplate {
 export interface WorkoutExercise {
   id: string;
   templateId?: string;
+  visualEquipment?: EquipmentType;
+  trainingMethod?: TrainingMethod;
+  methodNotes?: string;
   phase?: ExercisePhase;
   name: string;
   /** Plain-language subtitle decoding abbreviations right on the list row */
@@ -108,6 +132,8 @@ export interface WorkoutPlan {
 }
 
 export interface ExerciseProgress {
+  /** Real weight/reps performed PER SET; optional to preserve v3 backups. */
+  setEntries?: SetEntry[];
   completedSets: boolean[];
   weightKg: string;
   notes?: string;

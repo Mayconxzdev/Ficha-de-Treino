@@ -1,0 +1,88 @@
+import type { ExerciseProgress, SetEntry, WorkoutExercise, TrainingMethod } from '../types/workout';
+import type { LoggedExercise, WorkoutSession } from '../types/diary';
+
+export const TRAINING_METHODS: Record<TrainingMethod, { label: string; help: string }> = {
+  straight: { label: 'Séries tradicionais', help: 'Registre a carga e as repetições realizadas em cada série.' },
+  pyramid_up: { label: 'Pirâmide crescente', help: 'Aumente gradualmente a carga em cada série conforme prescrição; as repetições podem diminuir.' },
+  pyramid_down: { label: 'Pirâmide decrescente', help: 'A carga pode diminuir ao longo das séries, conforme a ficha.' },
+  dropset: { label: 'Drop set', help: 'Registre as reduções de carga como etapas dentro da mesma série, sem perder as repetições.' },
+  rest_pause: { label: 'Rest-pause', help: 'Registre os blocos com micropausas dentro de uma série.' },
+  cluster: { label: 'Cluster', help: 'Registre os miniblocos e a micropausa de cada série.' },
+  superset: { label: 'Bi-set / super-set', help: 'Registre cada exercício separadamente e siga a sequência do personal.' },
+  giant_set: { label: 'Série gigante', help: 'Registre cada exercício do circuito e suas séries separadamente.' },
+  isometric: { label: 'Isometria', help: 'Registre os segundos mantidos em cada série.' },
+  interval: { label: 'Intervalado / HIIT / Tabata', help: 'Registre a duração e os ciclos executados; carga em kg é opcional.' },
+  failure: { label: 'Até a falha', help: 'Anote as repetições efetivamente realizadas e a carga usada.' },
+  tempo: { label: 'Cadência controlada', help: 'Registre repetições e, se necessário, a cadência prescrita nas observações.' },
+};
+
+export function inferTrainingMethod(exercise: WorkoutExercise): TrainingMethod {
+  if (exercise.trainingMethod) return exercise.trainingMethod;
+  const text = [exercise.name, exercise.reps, exercise.prescriptionLabel, exercise.plainSubtitle,
+    exercise.notes, exercise.restLabel, ...(exercise.explanations ?? []).map(e => e.term)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/piramide\s*(?:crescente|ascendente)|carga\s*(?:aument|progressiv)|aumente.{0,30}carga/.test(text)) return 'pyramid_up';
+  if (/piramide\s*(?:decrescente|descendente)/.test(text)) return 'pyramid_down';
+  if (/drop\s*set|dropset|strip\s*set/.test(text)) return 'dropset';
+  if (/rest\s*pause/.test(text)) return 'rest_pause';
+  if (/cluster/.test(text)) return 'cluster';
+  if (/giant\s*set|serie\s*gigante/.test(text)) return 'giant_set';
+  if (/bi\s*set|superset|super\s*set/.test(text)) return 'superset';
+  if (/tabata|hiit|intervalado|tiros\s*de/.test(text)) return 'interval';
+  if (/isometr|prancha|sustenta|hold/.test(text)) return 'isometric';
+  if (/ate\s*a\s*falha|failure|reps\s*max/.test(text)) return 'failure';
+  if (/cadencia|tempo\s*[234]-[012]-[234]/.test(text)) return 'tempo';
+  return 'straight';
+}
+
+export function setTarget(exercise: WorkoutExercise, index: number): string {
+  if (exercise.setLabels?.[index]) return exercise.setLabels[index];
+  const sequence = exercise.reps.split(/\s*[-–—]\s*/).filter(Boolean);
+  if (sequence.length === exercise.sets && sequence.every(s => /^\d+(?:\+\d+)*$/.test(s))) return sequence[index];
+  return exercise.reps;
+}
+
+export function normalizeLoad(raw: string): string {
+  const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.').slice(0, 9);
+  if (!cleaned) return '';
+  if (!/^\d{0,5}(?:\.\d{0,2})?$/.test(cleaned)) return cleaned.replace(/\.+/g, '.').slice(0, 8);
+  return cleaned;
+}
+export function normalizeCount(raw: string): string { return raw.replace(/[^\d]/g,'').slice(0,5); }
+
+export function getSetEntries(progress: ExerciseProgress, ex: WorkoutExercise): SetEntry[] {
+  return Array.from({length: Math.max(1,ex.sets)}, (_, index) => ({
+    completed: Boolean(progress.setEntries?.[index]?.completed ?? progress.completedSets?.[index]),
+    loadKg: progress.setEntries?.[index]?.loadKg ?? progress.weightKg ?? '',
+    actualReps: progress.setEntries?.[index]?.actualReps ?? '',
+    durationSeconds: progress.setEntries?.[index]?.durationSeconds ?? '',
+    rpe: progress.setEntries?.[index]?.rpe ?? '',
+    notes: progress.setEntries?.[index]?.notes ?? '',
+    segments: progress.setEntries?.[index]?.segments ?? [],
+  }));
+}
+
+export function editSetEntry(progress: ExerciseProgress, ex: WorkoutExercise, index: number, patch: Partial<SetEntry>): ExerciseProgress {
+  if (index < 0 || index >= ex.sets) return progress;
+  const setEntries = getSetEntries(progress, ex);
+  setEntries[index] = {...setEntries[index],...patch};
+  return {...progress, setEntries, completedSets: setEntries.map(s=>s.completed), weightKg: setEntries[setEntries.length-1]?.loadKg ?? progress.weightKg};
+}
+
+export function snapshotSets(progress: ExerciseProgress, ex: WorkoutExercise): SetEntry[] {
+  return getSetEntries(progress,ex).map(s=>({...s,segments:s.segments?.map(v=>({...v})) ?? []}));
+}
+
+export function findLastExerciseSets(sessions: WorkoutSession[], exercise: WorkoutExercise): LoggedExercise | null {
+  const similar = (logged: LoggedExercise) => logged.templateId && exercise.templateId
+    ? logged.templateId === exercise.templateId && logged.equipment === exercise.equipment
+    : logged.exerciseId === exercise.id && logged.name === exercise.name && logged.equipment === exercise.equipment;
+  return [...sessions].sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))
+    .flatMap(s=>s.exercises).find(v=>v.setsCompleted>0 && similar(v)) ?? null;
+}
+
+export function formatLastSets(last: LoggedExercise | null, ex: WorkoutExercise): string {
+  if (!last) return 'Primeira vez: registre cada série para comparar no próximo treino.';
+  const entries = last.setEntries;
+  if (!entries?.length) return `Último registro: ${last.weightKg || '—'} kg · ${last.setsCompleted} séries`;
+  return entries.map((s,i)=> `${i+1}ª: ${s.loadKg || '—'} kg × ${s.actualReps || ex.setLabels?.[i] || '—'} reps${s.completed?' ✓':''}${s.segments?.length?' + '+s.segments.length+' etapas':''}`).join('  ·  ');
+}

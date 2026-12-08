@@ -1,7 +1,9 @@
-import type { ProgressMap, WorkoutPlan, WorkoutExercise } from './workout';
+import type { ProgressMap, WorkoutPlan, WorkoutExercise, SetEntry, TrainingMethod } from './workout';
 
 export interface LoggedExercise {
   exerciseId: string;
+  setEntries?: SetEntry[];
+  trainingMethod?: TrainingMethod;
   name: string;
   equipment?: string;
   templateId?: string;

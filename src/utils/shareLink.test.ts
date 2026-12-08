@@ -46,7 +46,7 @@ test('every exercise in DEFAULT_WORKOUT_PLAN and EXERCISE_CATALOG resolves to ac
     }
   }
 
-  // Even a completely custom unknown exercise falls back to a real movement GIF (never empty)
+  // Unknown custom movement deliberately has NO guessed exercise animation
   const customPath = resolveExerciseGifPath({
     id: 'x',
     name: 'Exercício Especial de Búlgaro Unilateral',
@@ -54,7 +54,7 @@ test('every exercise in DEFAULT_WORKOUT_PLAN and EXERCISE_CATALOG resolves to ac
     reps: '10',
     restSeconds: 60,
   });
-  assert.ok(customPath?.endsWith('.gif'));
+  assert.equal(customPath, null);
 });
 
 test('encodeSharedPlan / decodeSharedPlan round-trips DEFAULT_WORKOUT_PLAN compactly', () => {

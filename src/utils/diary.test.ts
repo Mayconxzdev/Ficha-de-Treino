@@ -33,7 +33,7 @@ test('changing barbell to dumbbell retains ID and old session snapshot',()=>{
 test('after finishing, reset only the checkboxes; last load is retained',()=>{
   const progress = updateExerciseWeight(toggleSetCompletion({},supino,0).nextProgress,supino,'22,5');
   const next = nextWorkoutProgress(progress,split);
-  assert.equal(next[supino.id].weightKg,'22,5');
+  assert.equal(next[supino.id].weightKg,'22.5');
   assert.equal(next[supino.id].completedSets.filter(Boolean).length,0);
   assert.equal(progress[supino.id].completedSets.filter(Boolean).length,1);
 });

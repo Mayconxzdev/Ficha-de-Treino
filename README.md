@@ -18,6 +18,13 @@ com `main`, base vazia, `npm run build` e publicação `dist`.
 O arquivo `publicar-no-github.bat` é **opcional**, para atualizações futuras
 realizadas localmente. Você não precisa executá-lo para esta versão.
 
+## Atualização: treino por série e catálogo ampliado (08/12/2026)
+
+Leia [docs/EVOLUCAO_SERIES_CATALOGO_2026.md](docs/EVOLUCAO_SERIES_CATALOGO_2026.md).
+O usuário pode criar uma ficha vazia, importar PDF com texto ou escolher modelo.
+Cada série aceita carga, repetições reais, tempo e notas, com histórico e referências anteriores.
+A mídia não é mais inferida de exercício parecido; um catálogo extra aberto pode ser consultado sob demanda.
+
 ## Executar localmente
 
 Node.js 22+, depois:
