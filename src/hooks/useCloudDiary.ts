@@ -49,7 +49,7 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
     lastSynced.current = stableStringify(remoteBaseline);
     markSaved(uid,remoteBaseline);
     // Wait for React to commit the loaded state before enabling autosave.
-    window.setTimeout(() => { if (isCurrent(uid)) { hydrating.current = false; setStatus('sincronizado'); } }, 350);
+    window.setTimeout(() => { if (isCurrent(uid)) { hydrating.current = false; setStatus(navigator.onLine?'sincronizado':'offline'); } }, 350);
   }, [isCurrent]);
 
   const loadCloud = useCallback(async (uid: string) => {
@@ -237,7 +237,7 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   };
   useEffect(() => {
     const onOnline=() => { if (statusRef.current === 'erro' || statusRef.current === 'offline') void retry(); };
-    const onOffline=() => {if (statusRef.current !== 'conflito') {setStatus('offline');setMessage('Sem internet: alterações preservadas no aparelho.');}};
+    const onOffline=() => {if (statusRef.current !== 'conflito') {setStatus('offline');setMessage('Sem internet: confira o estado do armazenamento local. A nuvem será sincronizada após reconectar.');}};
     window.addEventListener('online',onOnline);
     window.addEventListener('offline',onOffline);
     return () => {window.removeEventListener('online',onOnline);window.removeEventListener('offline',onOffline);};
@@ -270,6 +270,6 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const displayStatus: CloudDisplayStatus = status === 'sincronizado' && !disabled &&
     stableStringify(diary) !== lastSynced.current ? 'pendente' : status;
   return { status: displayStatus, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
-    resolveConflict, retry, syncNow: () => { if (status === 'offline') {setMessage('Conecte-se à internet para sincronizar. Os registros locais continuam guardados.');return;} if (status === 'erro') { setMessage('Recarregue a página antes de tentar novamente. Os dados locais estão seguros.'); return; } void persist(latestDoc.current); } };
+    resolveConflict, retry, syncNow: () => { if (status === 'offline') {setMessage('Conecte-se à internet para sincronizar. Os registros locais continuam guardados.');return;} if (status === 'erro') { setMessage('Recarregue a página antes de tentar novamente. Exporte uma cópia se o erro persistir.'); return; } void persist(latestDoc.current); } };
 }
 export type CloudDiary = ReturnType<typeof useCloudDiary>;
