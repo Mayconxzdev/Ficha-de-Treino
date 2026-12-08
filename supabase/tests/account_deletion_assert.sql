@@ -13,6 +13,7 @@ set role service_role;
 do $$ begin
  if public.treinoficha_begin_account_deletion('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000012') then raise exception 'wrong session accepted';end if;
  if not public.treinoficha_begin_account_deletion('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011') then raise exception 'valid request rejected';end if;
+ if public.treinoficha_account_is_active('00000000-0000-4000-8000-000000000001') or not public.treinoficha_account_is_active('00000000-0000-4000-8000-000000000002') then raise exception 'capability active-account gate';end if;
  if (select count(*) from public.treinoficha_account_deletion_objects('00000000-0000-4000-8000-000000000001'))<>2 then raise exception 'inventory not scoped';end if;
  if public.treinoficha_finish_account_deletion('00000000-0000-4000-8000-000000000001') then raise exception 'premature completion';end if;
 end $$;
