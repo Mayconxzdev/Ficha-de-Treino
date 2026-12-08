@@ -586,7 +586,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           {/* Zone 2: Clean Single-Line Workout Split Links (Desktop) */}
           <nav
             aria-label="Divisões do treino"
-            className="hidden md:flex items-center gap-6 overflow-x-auto no-scrollbar"
+            className="hidden md:flex min-w-0 items-center gap-4 lg:gap-6 overflow-x-auto no-scrollbar"
           >
             {plan.splits.map((split) => {
               const isActive = split.id === activeSplit?.id;
@@ -619,10 +619,10 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
               <InstallApp compact/>
-              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden sm:inline">Personal</span></button>
-              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
+              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden lg:inline">Personal</span></button>
+              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
                 <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
-                <span className="hidden sm:inline">Evolução</span>
+                <span className="hidden lg:inline">Evolução</span>
               </button>
             <button
               type="button"

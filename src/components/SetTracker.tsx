@@ -74,7 +74,7 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
                 key={i}
                 type="button"
                 onClick={()=>onToggleSet(i)}
-                aria-label={`${exercise.name}, ${i+1}ª série ${entry.completed?'concluída':'pendente'}`}
+                aria-label={`${exercise.name}, ${prescription.rowName.toLowerCase()} ${i+1} ${entry.completed?'concluído':'pendente'}`}
                 aria-pressed={entry.completed}
                 className={`min-h-11 px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
                   entry.completed
@@ -96,7 +96,9 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
           className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400 min-h-9"
         >
           {(showOptionalMetrics || hasEnteredOptionalMetrics)?<ChevronUp size={14}/>:<ChevronDown size={14}/>}
-          {(showOptionalMetrics || hasEnteredOptionalMetrics)?'Ocultar métricas opcionais':'Registrar métricas opcionais (tempo, velocidade, distância)'}
+          {(showOptionalMetrics || hasEnteredOptionalMetrics)
+            ? 'Ocultar métricas opcionais'
+            : `Registrar métricas opcionais (${resolveFields(exercise,0).map(f=>f.label.toLowerCase()).join(', ')})`}
         </button>
         {(showOptionalMetrics || hasEnteredOptionalMetrics) && (
           <MetricRows exercise={exercise} entries={entries} previous={previous} onSetChange={onSetChange} onToggleSet={onToggleSet}/>

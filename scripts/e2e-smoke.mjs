@@ -207,23 +207,23 @@ try {
   // Protocol-specific forms from the accepted coach plan.
   const card=name=>app.locator('article').filter({has:app.getByRole('heading',{name,exact:true})});
   const hiit=card('Corrida HIIT QA'),tabata=card('Abdominal remador QA'),pyramid=card('Desenvolvimento QA');
-  await hiit.getByText('13 min planejados').waitFor();
-  assert.equal(await hiit.getByRole('textbox',{name:/tempo em segundos/}).count(),4);
-  assert.equal(await hiit.getByRole('textbox',{name:/velocidade em km\/h/}).count(),4);
-  assert.equal(await hiit.getByRole('textbox',{name:/distância em km/}).count(),4);
-  assert.equal(await hiit.getByRole('textbox',{name:/repetições realizadas/}).count(),0);
-  assert.equal(await hiit.getByText('Rec.: 3 min',{exact:true}).count(),3);
+  await hiit.getByText('13 min total').waitFor();
+  assert.equal(await hiit.getByRole('textbox',{name:/tempo em segundos/}).count(),0);
+  assert.equal(await hiit.getByRole('textbox',{name:/velocidade em km\/h/}).count(),0);
+  assert.equal(await hiit.getByRole('textbox',{name:/distância em km/}).count(),0);
+  assert.equal(await hiit.getByRole('button',{name:/tiro \d+ pendente/}).count(),4);
   await hiit.getByRole('button',{name:'Iniciar HIIT'}).click();
-  await hiit.getByText(/Tiro 1 de 4 · Execução/).waitFor();
+  await hiit.getByText(/Tiro 1 de 4 · Esforço/).waitFor();
   await hiit.getByRole('button',{name:'Pausar'}).click();
   await hiit.getByRole('button',{name:'Reiniciar cronômetro de intervalos'}).click();
+  await hiit.getByRole('button',{name:/Registrar métricas opcionais/}).click();
+  assert.equal(await hiit.getByRole('textbox',{name:/tempo em segundos/}).count(),4);
   await hiit.getByRole('textbox',{name:/1ª série, tempo em segundos/}).fill('55');
   await hiit.getByRole('textbox',{name:/1ª série, velocidade em km\/h/}).fill('9,5');
   await hiit.getByRole('textbox',{name:/1ª série, distância em km/}).fill('0,14');
   await hiit.getByRole('button',{name:/1ª série pendente/}).click();
-  await tabata.getByText('4 min planejados').waitFor();
-  assert.equal(await tabata.getByRole('textbox',{name:/tempo em segundos/}).count(),8);
-  assert.equal(await tabata.getByRole('textbox',{name:/repetições realizadas/}).count(),8);
+  await tabata.getByText('4 min total').waitFor();
+  assert.equal(await tabata.getByRole('button',{name:/rodada \d+ pendente/}).count(),8);
   assert.equal(await tabata.getByRole('textbox',{name:/carga em kg/}).count(),0);
   assert.equal(await pyramid.getByRole('textbox',{name:/carga em kg/}).count(),3);
   await pyramid.getByText('Alvo: 20 kg',{exact:true}).waitFor();
@@ -259,6 +259,8 @@ try {
   await app.getByRole('button',{name:'Espaço do personal'}).click();
   const workspace=app.getByRole('dialog',{name:'Espaço do personal'});
   await workspace.getByRole('button',{name:'Nova ficha / aluno'}).click();
+  await workspace.getByLabel('Nome do aluno').fill('Aluno QA personal');
+  await workspace.getByRole('button',{name:'Criar',exact:true}).click();
   try {await workspace.getByText('Ficha de Aluno QA personal',{exact:true}).waitFor({timeout:10000});} catch(e){console.error('Personal QA:',(await workspace.innerText()).slice(0,1800));await snapshot(app,'personal-qa-falha');throw e;}
   await workspace.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
   const add=app.getByRole('dialog',{name:/Adicionar ao/});
@@ -291,9 +293,34 @@ try {
   await workspace.getByText('Salva no Supabase',{exact:true}).waitFor({timeout:15000});
   const coach=trainerWrites.at(-1).plan.splits[0].exercises[0];
   assert.equal(coach.prescription.protocol,'tabata');assert.equal(coach.prescription.workSeconds,25);assert.equal(coach.prescription.targets[0].durationSeconds,30);assert.ok(coach.prescription.fields.some(f=>f.id==='heartRate'));assert.ok(coach.prescription.customFields.some(f=>f.label==='Tensão do elástico'&&f.unit==='N'));
+
+  // Test professional A4 PDF download from TrainerWorkspace
+  await workspace.getByRole('button',{name:'Baixar PDF'}).click();
+  const pdfModal=app.getByRole('dialog',{name:'Exportar ficha em PDF'});
+  await pdfModal.waitFor({timeout:10000});
+  const pdfDownloadPromise=app.waitForEvent('download');
+  await pdfModal.getByRole('button',{name:'Baixar PDF'}).click();
+  const pdfDownload=await pdfDownloadPromise;
+  assert.match(pdfDownload.suggestedFilename(),/^treinoficha-.*\.pdf$/);
+  const pdfBytes=await readFile(await pdfDownload.path());
+  assert.equal(pdfBytes.subarray(0,5).toString(),'%PDF-');
+  await pdfModal.getByRole('button',{name:'Fechar',exact:true}).click();
+
   await workspace.getByRole('button',{name:'Minha ficha',exact:true}).click();
-  await app.setViewportSize({width:1280,height:800});
-  await delay(400);await snapshot(app,'12-desktop');
+  await app.setViewportSize({width:768,height:1024});
+  await delay(300);
+  assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=770,'Tablet 768 overflows');
+  await snapshot(app,'18-tablet-768');
+
+  await app.setViewportSize({width:1440,height:900});
+  await delay(300);
+  assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=1442,'Desktop 1440 overflows');
+  await snapshot(app,'12-desktop');
+
+  await app.getByRole('button',{name:/Ativar modo escuro/}).click();
+  await delay(200);
+  await snapshot(app,'19-desktop-dark');
+
   if(errors.length)throw new Error(`Erros de página: ${errors.slice(0,4).join(' | ')}`);
-  console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local, convite preservando histórico, HIIT, Tabata, pirâmide e criação/edição de técnica pelo personal.');
+  console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local, convite preservando histórico, HIIT simplificado, Tabata, pirâmide, edição de técnica, PDF A4 e responsividade claro/escuro.');
 }finally{await browser.close();}

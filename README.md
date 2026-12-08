@@ -10,15 +10,15 @@ Organize treinos de musculação, registre séries e acompanhe seu progresso sem
 
 ## Para quem treina
 
-- Crie uma ficha manualmente, importe um PDF com texto ou reconheça um PDF escaneado no próprio aparelho.
-- Registre peso, repetições, tempo, descanso e observações por série. Consulte as cargas anteriores sem sair do treino.
-- Consulte histórico, medidas e evolução por exercício; mantenha seus registros ao trocar de ficha.
+- Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo TreinoFicha ou reconheça um PDF escaneado no próprio aparelho.
+- Registre peso, repetições, tempo, descanso e observações por série, com execução simplificada para HIIT, Tabata e protocolos intervalados. Consulte as cargas anteriores sem sair do treino.
+- Consulte histórico, medidas e evolução por exercício; mantenha seus registros ao trocar de ficha. Exporte sua ficha em PDF A4 limpo para impressão ou uso offline.
 - Entre com Google, sincronize entre aparelhos e continue registrando localmente quando estiver sem internet.
 - Instale pelo navegador como aplicativo (PWA); exporte seus dados em JSON ou backup protegido por senha.
 
 ## Para o personal
 
-Crie fichas separadas por aluno, personalize exercícios e envie convites. O aluno aceita a ficha na própria conta e mantém seu diário. O compartilhamento de dados de evolução é separado, explícito e revogável.
+Crie fichas separadas por aluno, personalize exercícios, duplique treinos/fichas como modelos, edite séries e pausas rapidamente, baixe PDFs profissionais (compactos ou ilustrados) e envie convites por link ou WhatsApp. O aluno aceita a ficha na própria conta e mantém seu diário. O compartilhamento de dados de evolução é separado, explícito e revogável.
 
 ## Instalação no celular
 
@@ -58,6 +58,7 @@ npm run verify:bundle
 | [Backup administrativo](docs/OPERACAO_BACKUP.md) | Cópia cifrada e ensaio de recuperação |
 | [Exclusão de conta](docs/EXCLUSAO_CONTA.md) | Ativação coordenada e legado |
 | [Catálogo](docs/CATALOGO_E_SUSTENTABILIDADE.md) | Procedência, curadoria e licenças |
+| [Estado do projeto](docs/ESTADO_DO_PROJETO.md) | Progresso das missões, testes e pendências |
 | [AGENTS.md](AGENTS.md) | Orientações para agentes de desenvolvimento |
 
 ## Estado do serviço
