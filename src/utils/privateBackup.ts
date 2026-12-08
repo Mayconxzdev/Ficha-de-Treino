@@ -44,7 +44,7 @@ function references(diary:DiaryDocument,ownerId:string):Set<string> {
   const paths=new Set<string>();
   for(const m of diary.measurements){
     if(m.photoPaths===undefined)continue;
-    if(!Array.isArray(m.photoPaths)||m.photoPaths.length>4)throw new Error('Avaliação com fotografias inválidas.');
+    if(!Array.isArray(m.photoPaths)||m.photoPaths.length>500)throw new Error('Avaliação com fotografias inválidas.');
     for(const path of m.photoPaths){
       if(typeof path!=='string')throw new Error('Caminho de fotografia inválido.');
       const [owner,measure,filename,...rest]=path.split('/');
