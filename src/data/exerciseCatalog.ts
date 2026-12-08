@@ -1791,7 +1791,7 @@ export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefin
 
 
 /** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
-export function resolveCatalogVisual(exercise: {templateId?:string;equipment?:string;name:string}) : ExerciseTemplate | null {
+export function resolveCatalogVisual(exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>) : ExerciseTemplate | null {
   const selected=findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
   if(!selected || (exercise.equipment && selected.equipment!==exercise.equipment)) return null;
   return selected;
