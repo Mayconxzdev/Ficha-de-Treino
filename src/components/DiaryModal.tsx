@@ -1,3 +1,4 @@
+import { PrivateBackupPanel } from './PrivateBackupPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownToLine, Cloud, Database, Download, ImagePlus, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
 import type { CloudDiary } from '../hooks/useCloudDiary';
@@ -206,6 +207,7 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
             {diary.measurements.some(m=>Boolean(m.photoPaths?.length)) && <p role="note" className="text-xs text-amber-800 dark:text-amber-300">Importante: este JSON registra apenas os caminhos das fotos privadas, não as imagens. Guarde as fotografias separadamente antes de trocar de serviço ou excluir sua conta.</p>}
             <label className="min-h-11 flex items-center justify-center gap-2 rounded-xl border border-stone-200 dark:border-zinc-700 cursor-pointer text-xs"><ArrowDownToLine className="w-4 h-4"/> Restaurar backup JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>void restoreFile(e.target.files?.[0])}/></label>
           </div>
+          <PrivateBackupPanel diary={diary} userId={userId} cloudStatus={cloud.status} onRestore={onRestore}/>
           {diary.archivedPlans.length>0 && <p className="text-xs text-stone-500 dark:text-zinc-400">Fichas anteriores preservadas: {diary.archivedPlans.length}. O arquivo de backup inclui essas versões.</p>}
         </>}
       </div>
