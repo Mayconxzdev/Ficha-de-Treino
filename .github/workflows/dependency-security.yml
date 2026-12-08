@@ -1,0 +1,19 @@
+name: Dependências - auditoria de segurança
+on:
+  push:
+    branches: [feat/audit-personas-trainer-v6, main]
+    paths:
+      - package.json
+      - package-lock.json
+      - '.github/workflows/dependency-security.yml'
+  workflow_dispatch:
+jobs:
+  production-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
