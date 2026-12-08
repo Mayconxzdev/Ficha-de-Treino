@@ -32,9 +32,9 @@ export function InstallApp({compact=false}: {compact?:boolean}) {
   const steps=installInstructions(info.platform,info.browser);
   return <>
     <div className="inline-flex items-center gap-1.5 flex-wrap">
-      {!info.installed && <button type="button" onClick={()=>void startInstall()} disabled={status==='requesting'}
+      {!info.installed && <button type="button" title="Instalar Meu Treino neste dispositivo" onClick={()=>void startInstall()} disabled={status==='requesting'}
         className="min-h-10 rounded-xl inline-flex items-center justify-center gap-1.5 border border-teal-600/35 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 px-2.5 sm:px-3 text-xs font-semibold hover:bg-teal-100 dark:hover:bg-teal-900/40 disabled:opacity-50">
-        <ArrowDownToLine size={15}/>{compact?<span className="hidden sm:inline">Instalar</span>:<span>Instalar app</span>}
+        <ArrowDownToLine size={15}/>{compact?<span>Instalar</span>:<span>Instalar app</span>}
       </button>}
       {!online&&<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300" title="Registros locais continuam disponíveis. Sincronize ao reconectar."><WifiOff size={14}/><span>Offline</span></span>}
       {updateAvailable&&<button type="button" onClick={acceptUpdate} className="min-h-10 rounded-xl inline-flex items-center gap-1 px-3 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold"><RefreshCw size={14}/>Atualizar</button>}
