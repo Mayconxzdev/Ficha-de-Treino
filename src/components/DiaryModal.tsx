@@ -119,6 +119,8 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
     try {
       if (file.size > 15_000_000) throw new Error('Backup excede 15 MB.');
       const parsed = parseDiaryBackup(await file.text());
+      const foreign=parsed.measurements.some(m=>m.photoPaths?.some(path=>!path.startsWith(userId+'/')));
+      if(foreign){setMessage('Este JSON contém fotos de outra conta. Use o backup completo cifrado para restaurar as imagens sem referências inválidas.');return;}
       if (!window.confirm('Restaurar a ficha do backup e MESCLAR o histórico com os dados atuais? As sessões atuais não serão apagadas.')) return;
       onRestore(mergeDiaries(parsed, diary));
       setMessage('Backup restaurado e histórico mesclado.');
