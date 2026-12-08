@@ -1,12 +1,11 @@
 name: QA navegador - dados fictícios
 on:
-  push:
-    branches: [fix/release-readiness-sync-v9]
+  workflow_dispatch:
+  pull_request:
     paths:
       - '.github/workflows/qa-browser.yml'
       - 'scripts/e2e-smoke.mjs'
       - 'src/**'
-  workflow_dispatch:
 jobs:
   browser:
     runs-on: ubuntu-24.04

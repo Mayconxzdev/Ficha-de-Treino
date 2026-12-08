@@ -5,7 +5,6 @@ import {EditExerciseModal} from '../components/EditExerciseModal';
 import {ExerciseDetailPanel} from '../components/ExerciseDetailPanel';
 import {ImportModal} from '../components/ImportModal';
 import {getExerciseProgress} from '../utils/workoutLogic';
-import {nextSplitCode} from '../utils/splitNaming';
 import type {WorkoutExercise,WorkoutPlan} from '../types/workout';
 import {addTrainerSplit,createTrainerDraft,cloneForStudent,updateTrainerExercise,validateTrainerPlan} from './planUtils';
 import {createTrainerOffer,createTrainerPlan,deleteTrainerPlan,listTrainerOffers,listTrainerPlans,revokeTrainerOffer,saveTrainerPlan,type TrainerOffer,type TrainerPlanRecord} from './trainerApi';

@@ -1,5 +1,5 @@
 import type { WorkoutExercise } from '../types/workout';
-import { inferMovementPattern, type MovementPattern } from '../utils/exerciseInterpreter';
+import type { MovementPattern } from '../utils/exerciseInterpreter';
 
 export const EXERCISE_GIF_DB_BASE =
   'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/';

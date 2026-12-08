@@ -45,7 +45,6 @@ import { nextSplitCode } from './utils/splitNaming';
 import {
   calculateSplitProgress,
   getExerciseProgress,
-  resetSplitProgress,
   toggleSetCompletion,
   updateExerciseWeight,
   updateSetProgress,
@@ -539,14 +538,6 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setOwnPlan(doc.plan);setProgressMap(doc.progress);setSessions(doc.sessions);
     setMeasurements(doc.measurements);setSessionDates(doc.sessionDates);setActiveSplitId(doc.activeSplitId);
   },[ownPlan]);
-
-  const handlePreviewShared = useCallback((previewUrl: string) => {
-    const hashIdx = previewUrl.indexOf('#');
-    if (hashIdx >= 0 && typeof window !== 'undefined') {
-      window.location.hash = previewUrl.slice(hashIdx);
-      window.scrollTo({ top: 0 });
-    }
-  }, []);
 
   const handleExitSharedPreview = useCallback(() => {
     if (typeof window !== 'undefined') {

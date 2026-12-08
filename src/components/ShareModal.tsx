@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Check,Copy,ExternalLink,Eye,Link2,LockKeyhole,Pencil,ShieldCheck,Trash2,X} from 'lucide-react';
+import {Copy,ExternalLink,Eye,Link2,LockKeyhole,Pencil,ShieldCheck,Trash2,X} from 'lucide-react';
 import type {WorkoutPlan} from '../types/workout';
 import {createTrainingShare,listTrainingShares,revokeTrainingShare,type SharePermission,type TrainingShare} from '../cloud/sharing';
 

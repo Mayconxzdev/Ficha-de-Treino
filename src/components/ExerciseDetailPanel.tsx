@@ -26,9 +26,7 @@ interface ExerciseDetailPanelProps {
 
 export function ExerciseDetailPanel({
   exercise,
-  progress,
   onStartRest,
-  onWeightChange,
   onEdit,
   onMoveUp,
   onMoveDown,

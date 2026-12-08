@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {ArrowLeft,Cloud,FolderPlus,LockKeyhole,Plus,RefreshCw,Save,ShieldCheck,Sun,Moon,UserRoundCheck} from 'lucide-react';
+import {ArrowLeft,FolderPlus,LockKeyhole,Plus,RefreshCw,Save,ShieldCheck,Sun,Moon,UserRoundCheck} from 'lucide-react';
 import type {User} from '@supabase/supabase-js';
 import {sharedAction,type SharedSnapshot} from '../cloud/sharing';
 import type {WorkoutPlan,WorkoutExercise} from '../types/workout';

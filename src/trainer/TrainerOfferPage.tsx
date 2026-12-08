@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {User} from '@supabase/supabase-js';
-import {ArrowLeft,CheckCircle2,Cloud,LockKeyhole,RefreshCw,Sun,Moon} from 'lucide-react';
+import {ArrowLeft,CheckCircle2,Cloud,LockKeyhole,Sun,Moon} from 'lucide-react';
 import {readTrainerOffer,type PublicTrainerOffer} from './trainerApi';
 import {acceptTrainerOfferForUser} from './accept';
 import {ExerciseDetailPanel} from '../components/ExerciseDetailPanel';
