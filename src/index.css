@@ -54,3 +54,13 @@ button, input, textarea, select { touch-action: manipulation; }
 @media (max-width: 767px) {
   input, textarea, select { font-size: 16px; } /* iOS: prevent focus auto-zoom */
 }
+/* The host badge is outside the app's stacking context. Keep mobile sheet
+   actions above its real 64px hit area without hiding the badge. */
+@media (max-width: 639px) {
+  body:has(#nl-badge-frame) [role="dialog"][aria-modal="true"].fixed.items-end {
+    padding-bottom: max(68px, env(safe-area-inset-bottom, 0px));
+  }
+  body:has(#nl-badge-frame) [role="dialog"][aria-modal="true"].fixed.items-end > :first-child {
+    max-height: min(94dvh, calc(100dvh - 76px));
+  }
+}
