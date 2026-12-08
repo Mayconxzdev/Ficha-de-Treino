@@ -1,0 +1,26 @@
+name: Snapshot temporário V8
+on:
+  push:
+    branches: [feat/ui-clean-guide-media-v8]
+    paths: ['.github/workflows/v8-snapshot.yml']
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v8-source-snapshot
+          path: |
+            src/**
+            public/**
+            scripts/**
+            docs/**
+            package*.json
+            index.html
+            vite.config.ts
+            tsconfig.json
+            netlify.toml
+          retention-days: 1
