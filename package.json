@@ -8,11 +8,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
-    "test": "tsx --test src/utils/*.test.ts src/cloud/*.test.ts src/data/*.test.ts",
+    "build": "vite build && node scripts/generate-sw.mjs",
+    "test": "tsx --test src/utils/*.test.ts src/cloud/*.test.ts src/data/*.test.ts src/pwa/*.test.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "verify:pwa": "node scripts/verify-pwa.mjs",
+    "prebuild": "node scripts/generate-icons.mjs",
+    "predev": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

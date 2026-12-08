@@ -1,7 +1,7 @@
 {
-  "name": "Ficha • Meu Treino",
+  "name": "Meu Treino — Ficha e Evolução",
   "short_name": "Meu Treino",
-  "description": "Ficha, evolução, histórico e cargas da academia",
+  "description": "Seus treinos, cargas, evolução e ficha compartilhada. Instale e acompanhe no celular.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -10,7 +10,40 @@
   "theme_color": "#0f766e",
   "lang": "pt-BR",
   "icons": [
-    {"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
-    {"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
-  ]
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
+  "prefer_related_applications": false
 }

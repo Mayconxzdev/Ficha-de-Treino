@@ -16,7 +16,8 @@ para habilitar o login Google, incluindo os URLs exatos do Supabase.
 
 **Código já publicado:** https://github.com/Mayconxzdev/Ficha-de-Treino,
 na branch `main`. O GitHub Actions confirmou `npm install`, TypeScript,
-testes e `npm run build` em 08/12/2026. Conecte o repositório ao Netlify
+testes e `npm run build
+npm run verify:pwa` em 08/12/2026. Conecte o repositório ao Netlify
 com `main`, base vazia, `npm run build` e publicação `dist`.
 
 O arquivo `publicar-no-github.bat` é **opcional**, para atualizações futuras
@@ -93,3 +94,18 @@ Google Cloud e Supabase e testes no domínio publicado. Consulte
 - **Criar Treino F/G/H:** botão mais visível para criar e renomear quantas divisões precisar, inclusive pelo celular.
 
 Backend adicional: `supabase/migrations/20261208_sharing_and_body_photos.sql` e `supabase/functions/training-share/index.ts`. Documentação completa em [`docs/COMPARTILHAMENTO_PERSONAL_MEDIDAS.md`](docs/COMPARTILHAMENTO_PERSONAL_MEDIDAS.md). **Nunca coloque a chave de serviço do Supabase no Netlify, em arquivos públicos ou no repositório.**
+
+## Instalação no celular (PWA)
+
+O Meu Treino foi preparado como **PWA instalável**: Chrome no Android pode exibir uma janela de instalação; no iPhone/iPad o menu **Compartilhar → Adicionar à Tela de Início** cria o ícone. Funciona também pelo menu de instalação do navegador no computador. Não se trata de um APK nem de um app da App Store/Google Play.
+
+- Abra **https://treinoficha.netlify.app** com internet e faça login Google.
+- Toque em **Instalar** no cabeçalho para abrir o prompt disponível ou as instruções específicas do aparelho.
+- Ao iniciar pelo ícone, a interface abre como aplicativo independente, sem a barra normal de endereços.
+- Com uma sessão local já válida, o app pode abrir a interface sem internet após o primeiro carregamento conectado. As alterações de séries ficam no armazenamento local isolado por conta e são conferidas com o Supabase na reconexão. O aplicativo não considera uma edição offline sincronizada até receber confirmação do banco; conflito de versões não é sobrescrito sem aviso.
+- As imagens de exercícios, o catálogo remoto, fotos privadas, Google Auth e os links compartilhados precisam de rede para funcionar completamente. Se a sessão expirar durante ausência de rede, será necessário reconectar para entrar novamente.
+- As atualizações são aplicadas por uma ação do usuário, para não recarregar a ficha enquanto uma série está sendo registrada.
+
+**Validação:** `npm run lint && npm run test && npm run build && npm run verify:pwa`. O build escreve um service worker em `dist/sw.js` com os arquivos estáticos reais gerados pelo Vite; nunca armazena respostas da API, tokens OAuth ou fichas pessoais no cache do service worker.
+
+Guia e checklist de teste por dispositivo: [`docs/PWA_CELULAR.md`](docs/PWA_CELULAR.md).

@@ -23,6 +23,8 @@ import { GlossaryModal } from './components/GlossaryModal';
 import { ImportModal } from './components/ImportModal';
 import { RestTimerBar } from './components/RestTimerBar';
 import { ShareModal } from './components/ShareModal';
+import {InstallApp, InstallSuggestion} from './pwa/InstallApp';
+import {secondsRemaining} from './pwa/clock';
 import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
 import { userStorageKey } from './cloud/scopedStorage';
@@ -94,6 +96,7 @@ interface RestTimerState {
   total: number;
   isRunning: boolean;
   exerciseName: string;
+  deadlineMs?: number;
 }
 
 export default function App({ userId, userEmail }: { userId: string; userEmail: string }) {
@@ -224,6 +227,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   // Sync dark mode class on <html>
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#0d0d0e' : '#FAFAF9');
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.theme,
@@ -292,24 +296,21 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Rest countdown ticker
+  // Use a wall-clock deadline: a phone screen locked for 2 minutes must not leave
+  // a 60-second rest timer erroneously counting down after wake.
   useEffect(() => {
-    if (!restTimer || !restTimer.isRunning || restTimer.remaining <= 0) return;
-
-    const id = window.setInterval(() => {
-      setRestTimer((curr) => {
-        if (!curr || !curr.isRunning) return curr;
-        const next = Math.max(0, curr.remaining - 1);
-        return {
-          ...curr,
-          remaining: next,
-          isRunning: next > 0,
-        };
-      });
-    }, 1000);
-
-    return () => window.clearInterval(id);
-  }, [restTimer?.isRunning, restTimer !== null]);
+    if (!restTimer?.isRunning || !restTimer.deadlineMs) return;
+    const tick = () => setRestTimer(curr => {
+      if (!curr?.isRunning || !curr.deadlineMs) return curr;
+      const remaining = secondsRemaining(curr.deadlineMs,Date.now());
+      if (remaining === curr.remaining) return curr;
+      return {...curr,remaining,isRunning:remaining>0,deadlineMs:remaining>0?curr.deadlineMs:undefined};
+    });
+    tick();
+    const timer = window.setInterval(tick,500);
+    document.addEventListener('visibilitychange',tick);
+    return () => {window.clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
+  }, [restTimer?.isRunning,restTimer?.deadlineMs]);
 
   // Gentle chime when rest hits zero
   useEffect(() => {
@@ -349,6 +350,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
       total: safeSeconds,
       isRunning: true,
       exerciseName,
+      deadlineMs: Date.now()+safeSeconds*1000,
     });
   }, []);
 
@@ -622,6 +624,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           {/* Zone 3: Primary Action (hidden in Shared Guest View) */}
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
+              <InstallApp compact/>
               <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
                 <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
                 <span className="hidden sm:inline">Evolução</span>
@@ -651,6 +654,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           )}
         </div>
       </header>
+
+      <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2"><InstallSuggestion/></div>
 
       {/* Mobile Horizontal Split Tabs (scrolls naturally, keeps sticky height compact) */}
       <div className="md:hidden border-b border-stone-200/80 dark:border-zinc-800/80 bg-[#FAFAF9] dark:bg-[#0D0D0E]">
@@ -1087,7 +1092,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           exerciseName={restTimer.exerciseName}
           onTogglePause={() =>
             setRestTimer((curr) =>
-              curr ? { ...curr, isRunning: !curr.isRunning } : null
+              curr ? { ...curr, remaining: curr.isRunning && curr.deadlineMs ? secondsRemaining(curr.deadlineMs,Date.now()) : curr.remaining, isRunning: !curr.isRunning, deadlineMs: curr.isRunning ? undefined : Date.now()+curr.remaining*1000 } : null
             )
           }
           onAddSeconds={(delta) =>
@@ -1095,9 +1100,10 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
               curr
                 ? {
                     ...curr,
-                    remaining: curr.remaining + delta,
-                    total: Math.max(curr.total, curr.remaining + delta),
+                    remaining: (curr.isRunning && curr.deadlineMs ? secondsRemaining(curr.deadlineMs,Date.now()) : curr.remaining) + delta,
+                    total: Math.max(curr.total, (curr.isRunning && curr.deadlineMs ? secondsRemaining(curr.deadlineMs,Date.now()) : curr.remaining) + delta),
                     isRunning: true,
+                    deadlineMs: Date.now() + ((curr.isRunning && curr.deadlineMs ? secondsRemaining(curr.deadlineMs,Date.now()) : curr.remaining) + delta) * 1000,
                   }
                 : null
             )

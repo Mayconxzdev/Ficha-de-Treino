@@ -7,6 +7,7 @@ import { readShareHash } from '../cloud/sharing';
 import { parseShareHash } from '../utils/shareLink';
 import { SharedAccessPage } from '../components/SharedAccessPage';
 import { LegacySharePage } from '../components/LegacySharePage';
+import {InstallApp} from '../pwa/InstallApp';
 
 type AuthPhase = 'carregando' | 'desconectado' | 'conectado';
 
@@ -91,6 +92,7 @@ export default function AuthGate() {
       <div className="mx-auto w-14 h-14 bg-teal-700 text-white rounded-2xl flex items-center justify-center shadow-lg"><Dumbbell className="w-7 h-7"/></div>
       <h1 className="text-center text-3xl font-bold tracking-tight mt-6">Minha Ficha</h1>
       <p className="text-center text-sm text-stone-500 dark:text-zinc-400 mt-3">Seu treino, suas cargas, sua evolução. Acesse no celular ou computador.</p>
+      <div className="flex justify-center mt-5"><InstallApp/></div>
       <section className="bg-white dark:bg-zinc-900 mt-8 rounded-3xl border border-stone-200 dark:border-zinc-800 shadow-sm p-6 sm:p-8">
         <p className="font-semibold text-lg text-center">Entre para continuar</p>
         <p className="text-xs text-stone-500 dark:text-zinc-400 text-center mt-2 mb-7">Cada conta mantém seu próprio histórico protegido e sincronizado na nuvem.</p>

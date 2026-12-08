@@ -44,3 +44,13 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Standalone PWA: account for device notches and gesture bars without clipping. */
+@supports (padding: max(0px)) {
+  body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .pwa-safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
+}
+button, input, textarea, select { touch-action: manipulation; }
+@media (max-width: 767px) {
+  input, textarea, select { font-size: 16px; } /* iOS: prevent focus auto-zoom */
+}

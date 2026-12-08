@@ -12,6 +12,7 @@ import {findLastExerciseSets} from '../utils/setTracking';
 import type {ProgressMap,ExerciseProgress} from '../types/workout';
 import {nextSplitCode} from '../utils/splitNaming';
 import {sharedPermissions} from '../utils/sharedPermissions';
+import {InstallApp} from '../pwa/InstallApp';
 
 const box='rounded-2xl bg-white dark:bg-[#141416] border border-stone-200/80 dark:border-zinc-800/90 p-4';
 function humanDate(date:string){return /^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date;}
@@ -123,6 +124,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
           {canEdit&&<button type="button" disabled={working} aria-label={`Criar ${nextSplitCode(data!.plan.splits)}`} onClick={()=>void addSplit()} className="min-h-10 min-w-10 rounded-lg border border-stone-200 dark:border-zinc-700 flex items-center justify-center"><FolderPlus size={16}/></button>}
         </nav>
         <div className="flex items-center gap-2 shrink-0">
+          <InstallApp compact/>
           <button type="button" title="Atualizar dados compartilhados" onClick={()=>void reload()} disabled={working} className="min-h-10 px-2.5 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs flex items-center gap-1.5"><RefreshCw size={14} className={working?'animate-spin':''}/><span className="hidden sm:inline">Atualizar</span></button>
           <button type="button" title={darkMode?'Modo claro':'Modo escuro'} aria-label={darkMode?'Ativar modo claro':'Ativar modo escuro'} onClick={()=>setDarkMode(v=>!v)} className="min-h-10 min-w-10 rounded-xl border border-stone-200 dark:border-zinc-800 flex items-center justify-center">{darkMode?<Sun size={16}/>:<Moon size={16}/>}</button>
           <button type="button" onClick={onExit} className="min-h-10 px-3 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-medium flex items-center gap-1"><ArrowLeft size={14}/><span className="hidden sm:inline">Minha conta</span></button>
