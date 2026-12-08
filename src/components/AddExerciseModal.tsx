@@ -33,8 +33,10 @@ export function AddExerciseModal({
   const [restSeconds, setRestSeconds] = useState(60);
   const [config,setConfig]=useState<Partial<WorkoutExercise>>({});
   const [showTechnique,setShowTechnique]=useState(false);
+  const [keepOpen,setKeepOpen]=useState(false);
+  const [addedCount,setAddedCount]=useState(0);
   const [configError,setConfigError]=useState("");
-  useEffect(()=>{if(isOpen){setQuery('');setSets(3);setReps('10–12');setRestSeconds(60);setConfig({});setShowTechnique(false);setConfigError("");}},[isOpen]);
+  useEffect(()=>{if(isOpen){setQuery('');setSets(3);setReps('10–12');setRestSeconds(60);setConfig({});setShowTechnique(false);setKeepOpen(false);setAddedCount(0);setConfigError("");}},[isOpen]);
 
   const catalog = useMemo(() => mergeCatalogs(EXERCISE_CATALOG, extra), [extra]);
   const filtered = useMemo(() => {
@@ -77,7 +79,11 @@ export function AddExerciseModal({
       tip: tpl.tip,
     });
     setQuery('');
-    onClose();
+    if (keepOpen) {
+      setAddedCount((c) => c + 1);
+    } else {
+      onClose();
+    }
   };
 
   return (
@@ -181,7 +187,13 @@ export function AddExerciseModal({
               />
             </div>
           </div>
-          <button type="button" className="text-xs font-semibold text-teal-700 dark:text-teal-300 min-h-10" aria-expanded={showTechnique} onClick={()=>setShowTechnique(v=>!v)}>{showTechnique?"Ocultar":"Configurar"} técnica e alvos</button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" className="text-xs font-semibold text-teal-700 dark:text-teal-300 min-h-10" aria-expanded={showTechnique} onClick={()=>setShowTechnique(v=>!v)}>{showTechnique?"Ocultar":"Configurar"} técnica e alvos</button>
+            <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300 min-h-10 cursor-pointer">
+              <input type="checkbox" checked={keepOpen} onChange={(e)=>setKeepOpen(e.target.checked)} className="accent-teal-700" />
+              <span>Continuar adicionando{addedCount > 0 ? ` (${addedCount})` : ''}</span>
+            </label>
+          </div>
           {configError&&<p className="text-xs text-red-600" role="alert">{configError}</p>}
           {showTechnique&&<PrescriptionEditor exercise={{id:"new",name:query||"Novo exercício",sets,reps,restSeconds,...config}} onChange={next=>{setSets(next.sets);setReps(next.reps);setRestSeconds(next.restSeconds);setConfig({trainingMethod:next.trainingMethod,prescription:next.prescription,hideWeightInput:next.hideWeightInput});}}/>}
         </div>
@@ -191,7 +203,9 @@ export function AddExerciseModal({
           if (!name) return;
           if(!validPrescription(config.prescription)){setConfigError("Confira as metas e etapas antes de adicionar.");return;}
           onAdd({...config,id:`custom-manual-${crypto.randomUUID()}`,name,sets,reps:reps.trim() || (config.prescription?.fields||config.prescription?.stages?.length||config.prescription?.endCondition?'':'10'),restSeconds,phase:'workout',equipment:'Acessório',weightKg:''});
-          setQuery(''); onClose();
+          setQuery('');
+          if (keepOpen) setAddedCount((c) => c + 1);
+          else onClose();
         }} className="w-full min-h-[44px] px-5 text-xs font-semibold text-teal-700 dark:text-teal-300 border-b border-stone-200 dark:border-zinc-800 text-left disabled:opacity-50">+ Criar exercício personalizado com este nome</button>
         {extraStatus && <p className="px-5 py-2 text-[11px] text-stone-500" role="status">{extraStatus}</p>}
         {/* Results List */}

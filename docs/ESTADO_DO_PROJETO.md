@@ -53,21 +53,39 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 - **Próximo passo exato:** Validar carregamento visual real no navegador em Treino B e rodar auditoria de saúde do catálogo.
 
 ## Missão E — Criação de fichas para alunos e personais
-- **Estado:** `Não iniciada`
+- **Estado:** `Implementada, aguardando validação`
 - **Objetivo:** Editor rápido, duplicação de fichas/treinos/exercícios, reutilização de modelos, organização de alunos no Espaço do Personal e compartilhamento revisado.
 - **Estado inicial:** `TrainerWorkspace.tsx` funcional, porém básico (`window.prompt`, sem modelos reutilizáveis, duplicação rápida, prévia ou exportação PDF).
-- **Próximo passo exato:** Implementar melhorias do editor e do `TrainerWorkspace` na Onda 2.
+- **Alterações realizadas:**
+  - `src/trainer/planUtils.ts`: helpers `duplicateTrainerSplit`, `duplicateTrainerExercise`, `reorderTrainerSplits`, `clonePlanAsNewStudent`.
+  - `src/components/AddExerciseModal.tsx`: opção `"Continuar adicionando"` com contador para inclusão rápida de múltiplos exercícios.
+  - `src/trainer/TrainerWorkspace.tsx`: busca de alunos/fichas, criação com escolha de modelo inicial (`Em branco` ou cópia de ficha existente), edição rápida inline (séries, reps, pausa), duplicação de treino/exercício/ficha para outro aluno, reordenação de divisões, botão direto `"Baixar PDF"`, e links de convite com **Copiar**, **WhatsApp** e **Compartilhar**.
+  - `src/components/ShareModal.tsx`: suporte a **WhatsApp** e **Compartilhar** nativo além da cópia de link.
+- **Arquivos relevantes:** `src/trainer/planUtils.ts`, `src/trainer/planUtils.test.ts`, `src/trainer/TrainerWorkspace.tsx`, `src/components/AddExerciseModal.tsx`, `src/components/ShareModal.tsx`.
+- **Testes executados:** `src/trainer/planUtils.test.ts`.
+- **Próximo passo exato:** Validar fluxos de personal e aluno no navegador (Perfis 5 e 6) na Onda 3.
 
 ## Missão F — Exportação profissional em PDF
-- **Estado:** `Não iniciada`
+- **Estado:** `Implementada, aguardando validação`
 - **Objetivo:** Exportação client-side em A4 com texto selecionável (versão compacta e ilustrada), lazy-loaded sem impactar o bundle inicial, compatível com reimportação pelo TreinoFicha.
-- **Estado inicial:** Nenhuma geração de PDF existe no código atual.
-- **Próximo passo exato:** Avaliar biblioteca leve (`pdfmake` ou `pdf-lib`/`jspdf` sob import dinâmico) e implementar na Onda 2.
+- **Estado inicial:** Nenhuma geração de PDF existia no código.
+- **Alterações realizadas:**
+  - Dependências MIT client-side adicionadas (`jspdf`, `jspdf-autotable`), carregadas exclusivamente por importação dinâmica.
+  - `src/utils/pdfExporter.ts`: layout A4 em português com cabeçalho, metadados opcionais (personal, validade, orientações), tabela por divisão separando aquecimento/treino principal, modo compacto e ilustrado (miniaturas verificadas do catálogo), rodapé paginado e garantia de exclusão de cargas realizadas, medidas e fotos privadas.
+  - `src/components/ExportPdfModal.tsx`: modal acessível integrado tanto no `TrainerWorkspace.tsx` quanto no menu `"Mais"` da ficha pessoal em `src/App.tsx`.
+- **Arquivos relevantes:** `src/utils/pdfExporter.ts`, `src/utils/pdfPlanCodec.ts`, `src/components/ExportPdfModal.tsx`, `src/utils/pdfExporter.test.ts`, `src/App.tsx`.
+- **Testes executados:** `src/utils/pdfExporter.test.ts` (texto selecionável, acentuação PT-BR, omissão de carga realizada, modalidades inéditas).
+- **Próximo passo exato:** Gerar e inspecionar visualmente PDFs reais no navegador e validar download mobile na Onda 3.
 
 ## Missão G — Importação inteligente
-- **Estado:** `Não iniciada`
+- **Estado:** `Implementada, aguardando validação`
 - **Objetivo:** Revisão de `workoutParser.ts`, `pdfExtractor.ts`, `ocrPdf.ts` e `ImportModal.tsx`, incluindo reimportação fiel de PDFs gerados pelo TreinoFicha.
-- **Próximo passo exato:** Auditar e integrar com o formato do PDF exportado na Onda 2.
+- **Alterações realizadas:**
+  - `src/utils/pdfPlanCodec.ts` e `src/utils/pdfReader.ts`: embutimento opcional `TFPLAN1:` nos metadados do PDF gerado e leitura segura validada por `validateTrainerPlan`.
+  - `src/components/ImportModal.tsx`: detecção automática de fichas geradas pelo TreinoFicha na importação de PDF, preservando técnicas, etapas e variáveis personalizadas sem perda.
+- **Arquivos relevantes:** `src/utils/pdfPlanCodec.ts`, `src/utils/pdfReader.ts`, `src/utils/pdfExtractor.ts`, `src/components/ImportModal.tsx`.
+- **Testes executados:** Roundtrip completo em `src/utils/pdfExporter.test.ts`.
+- **Próximo passo exato:** Testar importação de PDFs reais/sintéticos e OCR no navegador na Onda 3.
 
 ## Missão H — Histórico e evolução
 - **Estado:** `Não iniciada`

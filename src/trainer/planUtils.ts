@@ -35,6 +35,62 @@ export function addTrainerSplit(plan: WorkoutPlan): WorkoutPlan {
   return {...plan,updatedAt:now(),splits:[...plan.splits,{id:`split-${crypto.randomUUID()}`,code,title:'Novo treino',focus:'',exercises:[]}]};
 }
 
+export function duplicateTrainerSplit(plan: WorkoutPlan, splitId: string): WorkoutPlan {
+  if (plan.splits.length >= 80) throw new Error('Limite de 80 divisões atingido.');
+  const idx = plan.splits.findIndex((s) => s.id === splitId);
+  if (idx < 0) return plan;
+  const source = plan.splits[idx];
+  const code = nextSplitCode(plan.splits);
+  const copy: WorkoutSplit = {
+    ...structuredClone(source),
+    id: `split-${crypto.randomUUID()}`,
+    code,
+    title: source.title ? `${source.title} (cópia)` : code,
+    exercises: source.exercises.map((e) => ({ ...structuredClone(e), id: `ex-${crypto.randomUUID()}`, weightKg: '' })),
+  };
+  const splits = [...plan.splits];
+  splits.splice(idx + 1, 0, copy);
+  return { ...plan, updatedAt: now(), splits };
+}
+
+export function duplicateTrainerExercise(plan: WorkoutPlan, splitId: string, exerciseId: string): WorkoutPlan {
+  return {
+    ...plan,
+    updatedAt: now(),
+    splits: plan.splits.map((split) => {
+      if (split.id !== splitId || split.exercises.length >= 250) return split;
+      const idx = split.exercises.findIndex((e) => e.id === exerciseId);
+      if (idx < 0) return split;
+      const copy: WorkoutExercise = {
+        ...structuredClone(split.exercises[idx]),
+        id: `ex-${crypto.randomUUID()}`,
+        weightKg: '',
+      };
+      const exercises = [...split.exercises];
+      exercises.splice(idx + 1, 0, copy);
+      return { ...split, exercises };
+    }),
+  };
+}
+
+export function reorderTrainerSplits(plan: WorkoutPlan, fromIndex: number, toIndex: number): WorkoutPlan {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= plan.splits.length || toIndex >= plan.splits.length) {
+    return plan;
+  }
+  const splits = [...plan.splits];
+  const [moved] = splits.splice(fromIndex, 1);
+  splits.splice(toIndex, 0, moved);
+  return { ...plan, updatedAt: now(), splits };
+}
+
+export function clonePlanAsNewStudent(plan: WorkoutPlan, studentName: string): WorkoutPlan {
+  const cloned = cloneForStudent(plan);
+  return {
+    ...cloned,
+    studentName: studentName.trim() || 'Novo aluno',
+  };
+}
+
 export function updateTrainerExercise(plan: WorkoutPlan, splitId: string, exercise: WorkoutExercise): WorkoutPlan {
   return {...plan, updatedAt: now(), splits: plan.splits.map(split => split.id !== splitId ? split : {
     ...split, exercises: split.exercises.map(e=>e.id === exercise.id ? {...exercise,id:e.id} : e),

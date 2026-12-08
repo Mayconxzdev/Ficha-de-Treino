@@ -33,24 +33,34 @@ export function ImportModal({
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedPdf,setSelectedPdf]=useState<File|null>(null);
+  const [embeddedPlan, setEmbeddedPlan] = useState<WorkoutPlan | null>(null);
   const [ocrProgress,setOcrProgress]=useState('');
   const ocrAbort=useRef<AbortController|null>(null);
-  useEffect(()=>{if(!isOpen)ocrAbort.current?.abort();return()=>ocrAbort.current?.abort();},[isOpen]);
+  useEffect(()=>{if(!isOpen){ocrAbort.current?.abort();setEmbeddedPlan(null);}},[isOpen]);
 
   const preview = useMemo(() => {
+    if (embeddedPlan) {
+      const allExercises = embeddedPlan.splits.flatMap((s) => s.exercises);
+      return {
+        plan: { ...embeddedPlan, source: 'pdf' as const, sourceFileName: fileName },
+        totalExercises: allExercises.length,
+        matchedVisuals: allExercises.filter((ex) => Boolean(ex.templateId)).length,
+        warnings: [] as string[],
+      };
+    }
     if (!rawText.trim()) return null;
     return parseWorkoutText(rawText, {
       source: fileName ? 'pdf' : 'text',
       sourceFileName: fileName,
     });
-  }, [rawText, fileName]);
+  }, [rawText, fileName, embeddedPlan]);
 
   if (!isOpen) return null;
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    setSelectedPdf(null);setOcrProgress('');
+    setSelectedPdf(null);setOcrProgress('');setEmbeddedPlan(null);
 
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       setError('Selecione um arquivo PDF válido ou cole o texto da sua ficha abaixo.');
@@ -61,9 +71,16 @@ export function ImportModal({
     setIsReadingPdf(true);
     try {
       // PDF parser is loaded only when importing a PDF, keeping the workout screen lighter.
-      const { extractTextFromPdfFile } = await import('../utils/pdfExtractor');
-      const extracted = await extractTextFromPdfFile(file);
-      if (!extracted.trim()) {
+      const { extractEmbeddedPlanFromPdfFile, extractTextFromPdfFile } = await import('../utils/pdfExtractor');
+      const [embedded, extracted] = await Promise.all([
+        extractEmbeddedPlanFromPdfFile(file).catch(() => null),
+        extractTextFromPdfFile(file),
+      ]);
+      if (embedded) {
+        setFileName(file.name);
+        setEmbeddedPlan(embedded);
+        setRawText(extracted || `Ficha TreinoFicha: ${embedded.planTitle}`);
+      } else if (!extracted.trim()) {
         setError(
           'Este PDF parece escaneado. Reconheça o texto neste aparelho ou cole o conteúdo da ficha. O texto anterior não foi alterado.'
         );
@@ -101,7 +118,7 @@ export function ImportModal({
     if (uncertain.length && !window.confirm(`${uncertain.length} exercícios não possuem correspondência visual exata. Eles serão importados sem animação; você poderá escolher a variação correta depois. Continuar?`)) return;
     if (!onApplyPlan(preview.plan)) return;
     setRawText('');
-    setFileName(undefined);setSelectedPdf(null);setOcrProgress('');
+    setFileName(undefined);setSelectedPdf(null);setEmbeddedPlan(null);setOcrProgress('');
     setError(null);
     onClose();
   };
@@ -203,6 +220,7 @@ export function ImportModal({
               value={rawText}
               onChange={(e) => {
                 setRawText(e.target.value);
+                setEmbeddedPlan(null);
                 setError(null);
               }}
               placeholder={`TREINO A - Peito e Tríceps\nSupino reto barra 4x10 90s\nPeck deck 3x12 60s\nTríceps corda 3x12 60s`}
@@ -222,6 +240,11 @@ export function ImportModal({
           {/* Live Detection Summary */}
           {preview && preview.totalExercises > 0 && (
             <div className="rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900/60 px-4 py-3 space-y-1">
+              {embeddedPlan && (
+                <p className="text-xs font-medium text-teal-800 dark:text-teal-300">
+                  Ficha gerada pelo TreinoFicha reconhecida com preservação completa de técnicas e parâmetros.
+                </p>
+              )}
               <p className="text-xs font-semibold text-teal-900 dark:text-teal-200 tabular-nums">
                 Detectados {preview.plan.splits.length}{' '}
                 {preview.plan.splits.length === 1 ? 'treino' : 'treinos'} ·{' '}
