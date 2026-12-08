@@ -213,7 +213,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setRestTimer(null);
   }, []);
 
-  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (ownPlan.source === 'template' && !hasUserData(diaryDocument)));
+  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (ownPlan.source === 'template' && !hasUserData(diaryDocument)), userId);
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
