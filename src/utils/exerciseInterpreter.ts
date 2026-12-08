@@ -571,7 +571,7 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
   }
 
   // A time prescription for movement/cardio is not automatically a static hold.
-  if (/\d+\s*(?:segundos?|segs?|s|minutos?|mins?|min)\b/i.test(exercise.reps) && pattern !== 'isometric_hold') {
+  if (/\d+\s*(?:segundos?|segs?|s|minutos?|mins?|min)\b/i.test(exercise.reps)) {
     return {
       whatToDo: `Realize ${exercise.sets} séries ou intervalos de ${exercise.reps} conforme indicado na ficha, com ${restText} de descanso.`,
       intensityCue: exercise.prescribedLoad ? `Referência do profissional: ${exercise.prescribedLoad}.` : 'Registre tempo e repetições quando fizerem sentido, sem inventar intensidade não prescrita.',
