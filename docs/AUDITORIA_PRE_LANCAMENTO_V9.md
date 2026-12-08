@@ -197,3 +197,19 @@ O Supabase Free pode pausar com baixa atividade, e não disponibiliza downloads 
 - Lei Geral de Proteção de Dados: https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm
 
 **Observação final:** testes de unidade, autenticação correta no banco, builds verdes e links funcionando **não são substitutos** de ensaio real com aluno e personal. O lançamento honesto tem duas etapas: beta pequeno primeiro, e divulgação ampla quando os critérios de não perda de dados e direitos do titular estiverem completos.
+
+## 12. Adendo de execução real da QA (08/12/2026)
+
+Esta seção registra ações e testes concluídos **após** a redação inicial do relatório, sem reescrever retroativamente o estado de lançamento no item 7:
+
+- **QA de interface Chromium/Playwright (dados simulados): aprovada.** GitHub Actions [run 48092152166](https://github.com/Mayconxzdev/Ficha-de-Treino/actions/runs/48092152166) executou no Ubuntu 24.04. Usou conta Google fictícia e interceptou os endpoints Supabase, sem tocar nos dados reais. Cobriu login móvel, link inválido, onboarding de conta nova, criação de divisão e exercício, tela de evolução e exportação. As capturas do navegador estão nos artefatos desse workflow.
+- **CI TypeScript com `strict`, `noUnusedLocals`, `noUnusedParameters`: aprovado.** A auditoria detectou dez símbolos sem uso que foram retirados, e a verificação mais rigorosa passou a ser parte de `npm run lint` normal, não uma rotina temporária.
+- **95 testes automatizados, build PWA e orçamento de bundle aprovados** na branch QA. A entrada JavaScript comprimida era ~157,3 KiB gzip; o leitor PDF e worker continuam carregados separadamente. Isso não substitui Lighthouse ou teste no celular real.
+- **Sincronização:** o resultado de uma mesclagem agora conserva o último estado efetivamente confirmado na nuvem como referência e não se apresenta como salvo antes do upload. Rascunhos recuperados deixam de contar como treinos finalizados. Testes de regressão foram adicionados.
+- **Segurança no Supabase:** `PUBLIC`, `anon` e `authenticated` perderam `EXECUTE` da função interna `public.rls_auto_enable()`, mantendo acesso do proprietário do banco para o evento DDL. Migração aplicada e verificações confirmadas. A função antiga `treino_site_sync(...)` **continua pendente**, ligada ao Site antigo.
+- **Backup individual:** a interface agora avisa que o JSON exportado não inclui os bytes das fotografias privadas.
+- **Limpeza de automações:** o workflow temporário de inspeção de tipos foi removido. O teste Chromium fica como QA acionável por PR/manualmente, em vez de consumir capacidade em todo deploy.
+
+**Ainda não homologado:** upload/restauração de fotografias, importação de lotes diversos de PDFs brasileiros, duas contas Google reais para aluno e personal, offline simultâneo em dois dispositivos, backup externo cifrado + restore, exclusão de conta e revogação da API legada. Por isso, a recomendação permanece **beta controlado antes de divulgação ampla**.
+
+**Referências adicionais recentes:** [Hevy — valores anteriores por rotina](https://help.hevyapp.com/hc/en-us/articles/36011896355479-How-to-Use-Previous-Workout-Values-to-Improve-Performance-in-Hevy), [Gym WP](https://gymwp.app/pt/), [MFIT Personal](https://ajuda.mfitpersonal.com.br/ajuda/professor/quais-funcoes-o-app-da-mfit-oferece/), [Supabase — backups](https://supabase.com/docs/guides/platform/backups), [Netlify — créditos](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/billing-faq-for-credit-based-plans/).
