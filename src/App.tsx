@@ -40,6 +40,7 @@ import type {
   WorkoutPlan,
 } from './types/workout';
 import { indexLastExerciseSets } from './utils/setTracking';
+import {getPrescription,restForGroupedSet} from './utils/trainingPrescription';
 import { hasUserData } from './utils/diary';
 import { parseShareHash } from './utils/shareLink';
 import { nextSplitCode } from './utils/splitNaming';
@@ -215,6 +216,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null);
   const [restTimer, setRestTimer] = useState<RestTimerState | null>(null);
   const prevRemainingRef = useRef<number>(0);
+  useEffect(()=>{const stop=()=>setRestTimer(null);window.addEventListener('tf-protocol-start',stop);return()=>window.removeEventListener('tf-protocol-start',stop);},[]);
 
   const diaryDocument = useMemo<DiaryDocument>(() => ({
     schemaVersion: 3, plan: ownPlan, progress: progressMap, sessions, measurements,
@@ -340,7 +342,9 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   }, [activeSplit, progressMap]);
 
   const startRest = useCallback((seconds: number, exerciseName: string) => {
-    const safeSeconds = Math.max(10, seconds);
+    if(!Number.isFinite(seconds)||seconds<=0)return;
+    const safeSeconds = Math.max(1, Math.floor(seconds));
+    window.dispatchEvent(new Event('tf-rest-start'));
     setRestTimer({
       remaining: safeSeconds,
       total: safeSeconds,
@@ -353,19 +357,11 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const handleToggleSet = useCallback(
     (exercise: WorkoutExercise, setIndex: number) => {
       if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
-      setProgressMap((prev) => {
-        const { nextProgress, completedNow } = toggleSetCompletion(
-          prev,
-          exercise,
-          setIndex
-        );
-        if (completedNow) {
-          startRest(exercise.restSeconds, exercise.name);
-        }
-        return nextProgress;
-      });
+      const {nextProgress,completedNow}=toggleSetCompletion(progressMap,exercise,setIndex);
+      setProgressMap(nextProgress);
+      if(completedNow){const p=getPrescription(exercise);const seconds=restForGroupedSet(activeSplit,exercise,setIndex,nextProgress);if(seconds>0&&!p.canTimer)startRest(seconds,exercise.name);}
     },
-    [startRest,activeSplit,isSharedView]
+    [startRest,activeSplit,isSharedView,progressMap]
   );
 
   const handleWeightChange = useCallback(
@@ -997,8 +993,9 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
             {/* Right Column: Sticky Visual Execution Guide (Desktop) */}
             <aside
+              key={selectedExercise?.id}
               aria-label="Demonstração visual do exercício selecionado"
-              className="hidden lg:block lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto no-scrollbar"
+              className="hidden lg:block lg:col-span-5 lg:sticky lg:self-start lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto no-scrollbar"
             >
               {selectedExercise ? (
                 <ExerciseDetailPanel

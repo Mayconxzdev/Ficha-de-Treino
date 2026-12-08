@@ -1,9 +1,11 @@
+import {PrescriptionSummary} from './PrescriptionSummary';
 import { useMemo, useState } from 'react';
 import { Timer, Trash2, X, Pencil, ArrowUp, ArrowDown } from 'lucide-react';
 import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { buildPracticalGuide } from '../utils/exerciseInterpreter';
 import { detectExerciseExplanations } from '../utils/gymGlossary';
+import {getPrescription,prescriptionHeadline,recoveryHeadline} from '../utils/trainingPrescription';
 import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
 import { formatRestLabel } from '../utils/workoutLogic';
 import { ExerciseVisualStage } from './ExerciseVisualStage';
@@ -42,14 +44,15 @@ export function ExerciseDetailPanel({
   const allowsInstructions = !!verifiedTemplate || !exercise.templateId;
   const steps = !allowsInstructions ? undefined : (exercise.steps?.filter(Boolean).length ? exercise.steps : verifiedTemplate?.steps);
   const attentionTip = allowsInstructions ? (exercise.tip || verifiedTemplate?.tip) : undefined;
-  const primaryLabel = (exercise.primaryMuscles?.length ? exercise.primaryMuscles : verifiedTemplate?.primaryMuscles)
+  const primaryLabel = (allowsInstructions ? (verifiedTemplate?.primaryMuscles??exercise.primaryMuscles) : undefined)
     ?.map((m) => MUSCLE_LABELS_PT[m])
     .join(', ');
 
   const prescriptionDisplay =
-    exercise.prescriptionLabel ?? `${exercise.sets} séries de ${exercise.reps}`;
-  const restDisplay = exercise.restLabel ?? formatRestLabel(exercise.restSeconds);
-  const isClusterSet = inferTrainingMethod(exercise) === 'cluster';
+    prescriptionHeadline(exercise);
+  const restDisplay = recoveryHeadline(exercise);
+  const prescription=getPrescription(exercise);
+  const isClusterSet = prescription.microRestSeconds!==undefined&&prescription.microRestSeconds>0&&['cluster','rest_pause','myoreps'].includes(prescription.method);
 
   const practicalGuide = useMemo(() => buildPracticalGuide(exercise), [exercise]);
   const decodedTerms = useMemo(() => {
@@ -87,7 +90,7 @@ export function ExerciseDetailPanel({
                 {exercise.name}
               </h2>
               <p className="mt-0.5 text-xs text-stone-500 dark:text-zinc-400 tabular-nums">
-                {prescriptionDisplay} · Descanso {restDisplay}
+                {prescriptionDisplay} · {restDisplay}
                 {exercise.equipment ? ` · ${exercise.equipment}` : ''}
               </p>
             </div>
@@ -122,14 +125,14 @@ export function ExerciseDetailPanel({
               {!readOnly && isClusterSet && (
                 <button
                   type="button"
-                  onClick={() => onStartRest(10, `${exercise.name} (pausa curta)`)}
-                  aria-label="Iniciar micropausa de 10 segundos do Cluster set"
+                  onClick={() => onStartRest(prescription.microRestSeconds!, `${exercise.name} (pausa curta)`)}
+                  aria-label="Iniciar micropausa prescrita"
                   className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 text-xs font-mono font-medium text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0"
                 >
-                  10s
+                  {formatRestLabel(prescription.microRestSeconds!)}
                 </button>
               )}
-              {!readOnly && <button
+              {!readOnly && exercise.restSeconds>0 && !prescription.canTimer && !prescription.needsReview && <button
                 type="button"
                 onClick={() => onStartRest(exercise.restSeconds, exercise.name)}
                 aria-label={`Iniciar descanso de ${formatRestLabel(exercise.restSeconds)}`}
@@ -182,12 +185,13 @@ export function ExerciseDetailPanel({
         ) : (
           <div className="rounded-2xl bg-stone-50 dark:bg-zinc-900/70 border border-stone-200/70 dark:border-zinc-800 p-4">
             <MuscleMap
-              primary={exercise.primaryMuscles}
-              secondary={exercise.secondaryMuscles}
+              primary={allowsInstructions?(verifiedTemplate?.primaryMuscles??exercise.primaryMuscles):undefined}
+              secondary={allowsInstructions?(verifiedTemplate?.secondaryMuscles??exercise.secondaryMuscles):undefined}
             />
           </div>
         )}
 
+        <PrescriptionSummary exercise={exercise}/>
         {/* Universal Plain-Portuguese Practical Prescription Guide (for EVERY exercise) */}
         <div className="rounded-xl bg-teal-50/60 dark:bg-teal-950/25 border border-teal-200/70 dark:border-teal-900/50 px-4 py-3.5 space-y-3">
           <div className="space-y-1.5">
@@ -238,7 +242,7 @@ export function ExerciseDetailPanel({
         {/* Advanced methods only: the standard set logger already explains regular sets. */}
         {(inferTrainingMethod(exercise) !== 'straight' || !!exercise.methodNotes) && (
           <div className="rounded-xl border border-stone-200 dark:border-zinc-700 px-3.5 py-3 space-y-1">
-            <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">{TRAINING_METHODS[inferTrainingMethod(exercise)].label}</span>
+            <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">{prescription.protocol==='hiit'?'HIIT':prescription.protocol==='tabata'?'Tabata':TRAINING_METHODS[prescription.method].label}</span>
             <p className="text-xs text-stone-600 dark:text-zinc-400">{exercise.methodNotes || TRAINING_METHODS[inferTrainingMethod(exercise)].help}</p>
           </div>
         )}
@@ -294,7 +298,7 @@ export function ExerciseDetailPanel({
         {/* Footer Attribution & Subtle Remove Action */}
         <div className="flex items-center justify-between gap-3 pt-3 border-t border-stone-200/80 dark:border-zinc-800">
           <span className="text-xs text-stone-400 dark:text-zinc-500">
-            Fotos: free-exercise-db · GIFs: fontes externas
+            Fotos: free-exercise-db
           </span>
           <div className="flex gap-1.5 flex-wrap items-center justify-end">
           {onMoveUp && <button type="button" title="Mover acima" aria-label="Mover exercício acima" onClick={onMoveUp} className="min-h-10 min-w-10 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 flex items-center justify-center"><ArrowUp className="w-4 h-4"/></button>}
@@ -316,18 +320,18 @@ export function ExerciseDetailPanel({
       </div>
 
       {/* Mobile Sheet Bottom Quick Rest CTA */}
-      {isSheet && !readOnly && (
+      {isSheet && !readOnly && !prescription.canTimer && !prescription.needsReview && (
         <div className="shrink-0 px-5 py-3.5 border-t border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] flex items-center gap-2">
           {isClusterSet && (
             <button
               type="button"
               onClick={() => {
-                onStartRest(10, `${exercise.name} (pausa curta)`);
+                onStartRest(prescription.microRestSeconds!, `${exercise.name} (pausa curta)`);
                 onCloseMobile?.();
               }}
               className="min-h-[48px] px-4 rounded-xl border border-stone-200 dark:border-zinc-700 text-stone-800 dark:text-zinc-100 text-sm font-mono font-semibold whitespace-nowrap transition-colors"
             >
-              10s
+              {formatRestLabel(prescription.microRestSeconds!)}
             </button>
           )}
           <button

@@ -26,3 +26,7 @@ O ensaio de navegador em Windows/Edge validou login simulado, link revogado, onb
 - Exclusão: habilitar só após migração, funções, teste A/B e comprovação de restauração; nunca testar excluindo conta real do mantenedor.
 
 Não confunda navegador simulado/SQL descartável com a homologação de produção. Bugs devem ter teste de regressão e evidência de execução.
+
+## Técnicas e prescrição
+
+A suíte `trainingPrescription.test.ts` cobre os três exemplos de referência, métricas independentes, agrupamento e recuperação, importação, cópia/compartilhamento, evolução e validação. O smoke de navegador verifica os campos dinâmicos, cronômetro, alvos individuais e criação/edição pelo personal, com conta fictícia e REST simulado. A homologação em aparelhos físicos continua necessária.

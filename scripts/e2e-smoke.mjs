@@ -59,10 +59,15 @@ try {
   // Isolated FAKE Google user: no real Supabase project data is fetched or written.
   const logged=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
   await logged.addInitScript(({key,session})=>{localStorage.setItem(key,JSON.stringify(session))},{key:'sb-kdjfabewdldvcrharzzp-auth-token',session});
-  let cloud=null;const writes=[];
+  let cloud=null,trainerRecord=null;const writes=[],trainerWrites=[];
   await logged.route('**/rest/v1/**',async route=>{
     if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type'}});return;}
     const method=route.request().method();
+    if(route.request().url().includes('/trainer_plans?')){
+      if(method==='GET'){await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(trainerRecord?[trainerRecord]:[])});return;}
+      const body=route.request().postDataJSON();trainerRecord={...trainerRecord,...body,id:'00000000-0000-4000-8000-0000000000cc',coach_id:ID,updated_at:new Date().toISOString()};trainerWrites.push(structuredClone(trainerRecord));
+      await route.fulfill({status:method==='POST'?201:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(trainerRecord)});return;
+    }
     if(!route.request().url().includes('/treino_diary')){await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'[]'});return;}
     if(method==='GET'){await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(cloud)});return;}
     const body=route.request().postDataJSON();
@@ -96,7 +101,7 @@ try {
   const reps=()=>app.getByRole('textbox',{name:`${exercise}, 1ª série, repetições realizadas`});
   await load().fill('42,5');await reps().fill('11');
   await app.getByRole('button',{name:`${exercise}, 1ª série pendente`}).click();
-  app.on('dialog',d=>void d.accept());
+  app.on('dialog',d=>void d.accept(d.type()==='prompt'?'Aluno QA personal':undefined));
   await app.getByRole('button',{name:'Finalizar',exact:true}).click();
   await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
   await app.getByRole('button',{name:'Fechar evolução'}).click();
@@ -172,6 +177,11 @@ try {
   offered.planTitle='Ficha QA personal';offered.studentName='Aluno QA';
   offered.splits[0].title='Treino recebido';
   offered.splits[0].exercises[0].name='Exercício do personal QA';
+  offered.splits[0].exercises.push(
+    {id:'qa-hiit',name:'Corrida HIIT QA',sets:4,reps:'1 min',restSeconds:180,equipment:'Esteira',trainingMethod:'interval',phase:'workout'},
+    {id:'qa-tabata',name:'Abdominal remador QA',sets:8,reps:'20s',restSeconds:10,equipment:'Peso corporal',trainingMethod:'interval',prescription:{protocol:'tabata'},phase:'workout'},
+    {id:'qa-pyramid',name:'Desenvolvimento QA',sets:3,reps:'12-10-8',restSeconds:120,equipment:'Máquina',trainingMethod:'pyramid_up',prescription:{targets:[{load:'15 kg'},{load:'20 kg'},{load:'25 kg'}]},phase:'workout'}
+  );
   await logged.route('**/functions/v1/training-offer',async route=>{
     const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'};
     if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
@@ -192,8 +202,65 @@ try {
   assert.equal(journal.plan.planTitle,'Ficha QA personal');
   assert.ok(journal.sessions.length>=1,'Local journal lost completed workouts');
   await snapshot(app,'11-ficha-personal-adotada');
+  // Protocol-specific forms from the accepted coach plan.
+  const card=name=>app.locator('article').filter({has:app.getByRole('heading',{name,exact:true})});
+  const hiit=card('Corrida HIIT QA'),tabata=card('Abdominal remador QA'),pyramid=card('Desenvolvimento QA');
+  await hiit.getByText('13 min planejados').waitFor();
+  assert.equal(await hiit.getByRole('textbox',{name:/tempo em segundos/}).count(),4);
+  assert.equal(await hiit.getByRole('textbox',{name:/velocidade em km\/h/}).count(),4);
+  assert.equal(await hiit.getByRole('textbox',{name:/distância em km/}).count(),4);
+  assert.equal(await hiit.getByRole('textbox',{name:/repetições realizadas/}).count(),0);
+  assert.equal(await hiit.getByText('Rec.: 3 min',{exact:true}).count(),3);
+  await hiit.getByRole('button',{name:'Iniciar HIIT'}).click();
+  await hiit.getByText(/Tiro 1 de 4 · Execução/).waitFor();
+  await hiit.getByRole('button',{name:'Pausar'}).click();
+  await hiit.getByRole('button',{name:'Reiniciar cronômetro de intervalos'}).click();
+  await hiit.getByRole('textbox',{name:/1ª série, tempo em segundos/}).fill('55');
+  await hiit.getByRole('textbox',{name:/1ª série, velocidade em km\/h/}).fill('9,5');
+  await hiit.getByRole('textbox',{name:/1ª série, distância em km/}).fill('0,14');
+  await hiit.getByRole('button',{name:/1ª série pendente/}).click();
+  await tabata.getByText('4 min planejados').waitFor();
+  assert.equal(await tabata.getByRole('textbox',{name:/tempo em segundos/}).count(),8);
+  assert.equal(await tabata.getByRole('textbox',{name:/repetições realizadas/}).count(),8);
+  assert.equal(await tabata.getByRole('textbox',{name:/carga em kg/}).count(),0);
+  assert.equal(await pyramid.getByRole('textbox',{name:/carga em kg/}).count(),3);
+  await pyramid.getByText('Alvo: 20 kg',{exact:true}).waitFor();
+  assert.equal(await pyramid.getByRole('textbox',{name:/2ª série, carga em kg/}).inputValue(),'');
+  await app.setViewportSize({width:320,height:700});
+  assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=322,'Protocols overflow narrow mobile');
+  await hiit.scrollIntoViewIfNeeded();await snapshot(app,'13-hiit-mobile');
+  await tabata.scrollIntoViewIfNeeded();await snapshot(app,'14-tabata-mobile');
+  await pyramid.scrollIntoViewIfNeeded();await snapshot(app,'15-piramide-mobile');
+
+  // Real browser coach editor, with isolated in-memory REST responses.
+  await app.getByRole('button',{name:'Espaço do personal'}).click();
+  const workspace=app.getByRole('dialog',{name:'Espaço do personal'});
+  await workspace.getByRole('button',{name:'Nova ficha / aluno'}).click();
+  try {await workspace.getByText('Ficha de Aluno QA personal',{exact:true}).waitFor({timeout:10000});} catch(e){console.error('Personal QA:',(await workspace.innerText()).slice(0,1800));await snapshot(app,'personal-qa-falha');throw e;}
+  await workspace.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
+  const add=app.getByRole('dialog',{name:/Adicionar ao/});
+  await add.getByRole('searchbox').fill('Abdominal QA personalizado');
+  await add.getByRole('button',{name:'Configurar técnica e alvos'}).click();
+  await add.getByLabel('Método de treino').selectOption('tabata');
+  await add.getByLabel('Execução (s)').fill('25');
+  await add.getByLabel('Recuperação (s)').fill('15');
+  await add.getByRole('button',{name:/Criar exercício personalizado/}).click();
+  await workspace.getByText('1. Abdominal QA personalizado',{exact:true}).waitFor();
+  await workspace.getByRole('button',{name:'Editar exercício'}).click();
+  const editor=app.getByRole('dialog',{name:'Editar Abdominal QA personalizado'});
+  assert.equal(await editor.getByLabel('Método de treino').inputValue(),'tabata');
+  assert.equal(await editor.getByLabel('Execução (s)').inputValue(),'25');
+  assert.equal(await editor.getByLabel('Recuperação (s)').inputValue(),'15');
+  await editor.getByRole('button',{name:/Personalizar alvos de cada rodada/}).click();
+  await editor.getByLabel('Tempo alvo (s)',{exact:true}).first().fill('30');
+  await snapshot(app,'16-personal-editor');
+  await editor.getByRole('button',{name:'Salvar alteração'}).click();
+  await workspace.getByText('Salva no Supabase',{exact:true}).waitFor({timeout:15000});
+  const coach=trainerWrites.at(-1).plan.splits[0].exercises[0];
+  assert.equal(coach.prescription.protocol,'tabata');assert.equal(coach.prescription.workSeconds,25);assert.equal(coach.prescription.targets[0].durationSeconds,30);
+  await workspace.getByRole('button',{name:'Minha ficha',exact:true}).click();
   await app.setViewportSize({width:1280,height:800});
   await delay(400);await snapshot(app,'12-desktop');
   if(errors.length)throw new Error(`Erros de página: ${errors.slice(0,4).join(' | ')}`);
-  console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local e convite do personal preservando histórico.');
+  console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local, convite preservando histórico, HIIT, Tabata, pirâmide e criação/edição de técnica pelo personal.');
 }finally{await browser.close();}

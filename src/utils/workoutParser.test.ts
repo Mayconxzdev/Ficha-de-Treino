@@ -36,7 +36,8 @@ test('parseWorkoutText parses multi-split personal trainer text with sets, reps,
   assert.equal(treinoA.exercises[0].sets, 4);
   assert.equal(treinoA.exercises[0].reps, '10');
   assert.equal(treinoA.exercises[0].restSeconds, 90);
-  assert.equal(treinoA.exercises[0].weightKg, '25');
+  assert.equal(treinoA.exercises[0].weightKg, '');
+  assert.equal(treinoA.exercises[0].prescribedLoad, '25 kg');
   assert.equal(treinoA.exercises[1].restSeconds, 75);
   assert.equal(treinoA.exercises[2].reps, '12-15');
 });

@@ -1,3 +1,5 @@
+import type { Prescription } from '../utils/trainingPrescription';
+
 export type MuscleGroup =
   | 'chest'
   | 'shoulders'
@@ -34,12 +36,13 @@ export type EquipmentType =
 export type TrainingMethod =
   | 'straight' | 'pyramid_up' | 'pyramid_down' | 'dropset' | 'rest_pause'
   | 'cluster' | 'superset' | 'giant_set' | 'isometric' | 'interval'
-  | 'failure' | 'tempo' | 'emom' | 'amrap' | 'myoreps' | 'mechanical_dropset' | 'gvt' | 'fst7';
+  | 'failure' | 'tempo' | 'emom' | 'amrap' | 'myoreps' | 'mechanical_dropset' | 'gvt' | 'fst7' | 'method21' | 'custom';
 
 export interface SetSegment {
   loadKg: string;
   actualReps: string;
   durationSeconds?: string;
+  restSeconds?: string;
   note?: string;
 }
 export interface SetEntry {
@@ -47,6 +50,11 @@ export interface SetEntry {
   loadKg: string;
   actualReps: string;
   durationSeconds?: string;
+  speedKmh?: string;
+  distanceKm?: string;
+  actualRounds?: string;
+  rir?: string;
+  sideEntries?: {left?: SetSegment; right?: SetSegment};
   rpe?: string;
   notes?: string;
   segments?: SetSegment[];
@@ -80,6 +88,7 @@ export interface WorkoutExercise {
   templateId?: string;
   visualEquipment?: EquipmentType;
   trainingMethod?: TrainingMethod;
+  prescription?: Prescription;
   methodNotes?: string;
   phase?: ExercisePhase;
   name: string;

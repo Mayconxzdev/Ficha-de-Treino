@@ -1,9 +1,12 @@
+import type { Metric, Prescription } from '../utils/trainingPrescription';
 import type { ProgressMap, WorkoutPlan, WorkoutExercise, SetEntry, TrainingMethod } from './workout';
 
 export interface LoggedExercise {
   exerciseId: string;
   setEntries?: SetEntry[];
   trainingMethod?: TrainingMethod;
+  metric?: Metric;
+  prescription?: Prescription;
   name: string;
   equipment?: string;
   templateId?: string;

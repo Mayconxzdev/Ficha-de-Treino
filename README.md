@@ -69,3 +69,7 @@ O código é desenvolvido com testes automatizados e implantação estática. A 
 Código original sob [MIT](LICENSE). As dependências, fotografias e modelos OCR têm licenças próprias: consulte [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). O aplicativo organiza registros e não substitui acompanhamento profissional. Para relatar uma vulnerabilidade, leia [SECURITY.md](SECURITY.md). Não inclua dados de alunos em issues.
 
 Hospedado no [Netlify](https://www.netlify.com/) com autenticação e persistência no Supabase.
+
+### Prescrição dinâmica
+
+Consulte [o modelo de técnicas, métricas, alvos e cronômetros](docs/PRESCRICAO_DINAMICA.md), incluindo exemplos e limites explícitos.

@@ -1,3 +1,4 @@
+import {getPrescription,validPrescription,prescriptionHeadline} from './trainingPrescription';
 import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from '../types/diary';
 import type { ProgressMap, WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { getExerciseProgress, resetSplitProgress } from './workoutLogic';
@@ -39,7 +40,9 @@ export function createWorkoutSession(
       completedSets: [...value.completedSets],
       setEntries: snapshotSets(value, exercise),
       trainingMethod: inferTrainingMethod(exercise),
-      reps: exercise.prescriptionLabel ?? exercise.reps,
+      metric: getPrescription(exercise).metric,
+      prescription: exercise.prescription ? structuredClone(exercise.prescription) : undefined,
+      reps: prescriptionHeadline(exercise),
       weightKg: value.weightKg,
       notes: value.notes,
     };
@@ -87,7 +90,7 @@ export function stableStringify(value: unknown): string {
 
 export function hasUserData(doc: DiaryDocument): boolean {
   return doc.sessions.length > 0 || doc.measurements.length > 0 || doc.archivedPlans.length > 0 ||
-    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim()) || v.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length))) ||
+    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim()) || v.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || s.rpe || s.notes || s.segments?.length))) ||
     stableStringify(doc.plan) !== stableStringify(DEFAULT_WORKOUT_PLAN);
 }
 
@@ -124,7 +127,7 @@ export function parseDiaryBackup(text: string): DiaryDocument {
       throw new Error('O backup contém um treino inválido.');
     }
     for (const ex of split.exercises) {
-      if (!ex || typeof ex.id !== 'string' || typeof ex.name !== 'string' || !Number.isInteger(ex.sets) || ex.sets < 1 || ex.sets > 30) {
+      if (!ex || typeof ex.id !== 'string' || typeof ex.name !== 'string' || !Number.isInteger(ex.sets) || ex.sets < 1 || ex.sets > 30 || !validPrescription(ex.prescription)) {
         throw new Error('O backup contém um exercício inválido.');
       }
     }
@@ -161,8 +164,8 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     const server = progress[id];
     const localMarked = value.completedSets?.some(Boolean);
     const cloudMarked = server?.completedSets?.some(Boolean);
-    const localEdited=value.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length));
-    const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length));
+    const localEdited=value.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || s.rpe || s.notes || s.segments?.length));
+    const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || s.rpe || s.notes || s.segments?.length));
     if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) progress[id] = value;
   }
   const remotePlanArchived:PlanArchive[]=[];

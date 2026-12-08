@@ -1,3 +1,4 @@
+import {validPrescription} from '../utils/trainingPrescription';
 import type { DiaryDocument } from '../types/diary';
 import type { WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { archivePlan, hasUserData } from '../utils/diary';
@@ -65,7 +66,7 @@ export function validateTrainerPlan(plan: unknown): plan is WorkoutPlan {
     if(!split||typeof split.id!=='string'||!split.id||usedSplitIds.has(split.id)||typeof split.code!=='string'||split.code.length>40||typeof split.title!=='string'||split.title.length>120||!Array.isArray(split.exercises)||split.exercises.length>250) return false;
     usedSplitIds.add(split.id);
     return split.exercises.every((e:WorkoutExercise)=>{
-      if(!e||typeof e.id!=='string'||!e.id||usedExerciseIds.has(e.id)||typeof e.name!=='string'||!e.name.trim()||e.name.length>180||!Number.isInteger(e.sets)||e.sets<1||e.sets>30||typeof e.reps!=='string'||e.reps.length>100||!Number.isInteger(e.restSeconds)||e.restSeconds<0||e.restSeconds>36000) return false;
+      if(!e||typeof e.id!=='string'||!e.id||usedExerciseIds.has(e.id)||typeof e.name!=='string'||!e.name.trim()||e.name.length>180||!Number.isInteger(e.sets)||e.sets<1||e.sets>30||typeof e.reps!=='string'||e.reps.length>100||!Number.isInteger(e.restSeconds)||e.restSeconds<0||e.restSeconds>36000||!validPrescription(e.prescription)) return false;
       usedExerciseIds.add(e.id);
       return true;
     });

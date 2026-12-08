@@ -1,3 +1,5 @@
+import {validPrescription,type Prescription} from './trainingPrescription';
+import type {TrainingMethod} from '../types/workout';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 import { findCatalogExerciseById } from '../data/exerciseCatalog';
 import type {
@@ -27,6 +29,9 @@ interface CompactExercise {
   hw?: 1;
   nt?: string;
   eq?: EquipmentType;
+  tm?: TrainingMethod;
+  mn?: string;
+  pr?: Prescription;
 }
 
 interface CompactSplit {
@@ -100,6 +105,9 @@ function compactExercise(ex: WorkoutExercise): CompactExercise {
   if (ex.hideWeightInput) out.hw = 1;
   if (ex.notes) out.nt = ex.notes;
   if (ex.equipment) out.eq = ex.equipment;
+  if (ex.trainingMethod) out.tm=ex.trainingMethod;
+  if (ex.methodNotes) out.mn=ex.methodNotes;
+  if (ex.prescription) out.pr=ex.prescription;
   return out;
 }
 
@@ -119,6 +127,9 @@ function hydrateExercise(ce: CompactExercise): WorkoutExercise {
     id: ce.i,
     templateId: ce.t ?? tpl?.id,
     phase: ce.p,
+    trainingMethod: ce.tm,
+    methodNotes: ce.mn,
+    prescription: validPrescription(ce.pr)?ce.pr:undefined,
     name: ce.n,
     plainSubtitle: ce.ps,
     sets: ce.s,

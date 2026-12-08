@@ -96,7 +96,7 @@ export function ImportModal({
       setError('Nenhum exercício reconhecido. Use o formato "Nome do exercício 3x12 60s".');
       return;
     }
-    if(preview.warnings.length&&!window.confirm('Há prescrições provisórias identificadas na prévia. Confirme as séries e repetições na ficha original antes de treinar. Continuar?'))return;
+    if(preview.warnings.length&&!window.confirm('Há prescrições provisórias identificadas na prévia. Confirme séries, repetições e intervalos na ficha original antes de treinar. Continuar?'))return;
     const uncertain=preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId);
     if (uncertain.length && !window.confirm(`${uncertain.length} exercícios não possuem correspondência visual exata. Eles serão importados sem animação; você poderá escolher a variação correta depois. Continuar?`)) return;
     if (!onApplyPlan(preview.plan)) return;
@@ -236,7 +236,7 @@ export function ImportModal({
                 <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">{preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length} exercícios precisam de revisão manual: sem demonstração automática para evitar movimento errado.</p>}
               {preview.warnings.length>0&&<details className="text-xs text-amber-700 dark:text-amber-300"><summary className="cursor-pointer font-semibold">{preview.warnings.length} prescrições provisórias — conferir</summary><ul className="list-disc pl-5 mt-2 max-h-36 overflow-auto">{preview.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul></details>}
               <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Conferir exercícios importados</summary>
-                <div className="mt-2 space-y-1 max-h-44 overflow-auto">{preview.plan.splits.flatMap(split=>split.exercises.map(ex=>({split:split.code,ex}))).map(({split,ex})=><div key={ex.id} className="flex justify-between gap-2"><span>{split} · {ex.name}<br/><span className="text-stone-600 dark:text-zinc-400">{ex.prescriptionLabel??`${ex.sets}×${ex.reps}`} · {ex.restLabel??`${ex.restSeconds}s`}{ex.weightKg?' · '+ex.weightKg+' kg':''}</span></span><span className={ex.templateId?'text-teal-700 dark:text-teal-300':'text-amber-700 dark:text-amber-300'}>{ex.templateId?'Catálogo':'Revisar'}</span></div>)}</div>
+                <div className="mt-2 space-y-1 max-h-44 overflow-auto">{preview.plan.splits.flatMap(split=>split.exercises.map(ex=>({split:split.code,ex}))).map(({split,ex})=><div key={ex.id} className="flex justify-between gap-2"><span>{split} · {ex.name}<br/><span className="text-stone-600 dark:text-zinc-400">{ex.prescriptionLabel??`${ex.sets}×${ex.reps}`} · {ex.restLabel??`${ex.restSeconds}s`}{ex.prescribedLoad?' · Alvo: '+ex.prescribedLoad:ex.weightKg?' · Alvo: '+ex.weightKg+' kg':''}</span></span><span className={ex.templateId?'text-teal-700 dark:text-teal-300':'text-amber-700 dark:text-amber-300'}>{ex.templateId?'Catálogo':'Revisar'}</span></div>)}</div>
               </details>
             </div>
           )}

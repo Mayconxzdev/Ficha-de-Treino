@@ -5,7 +5,8 @@ import type { EquipmentType, ExerciseTemplate, WorkoutExercise } from '../types/
 import { normalizeText } from '../utils/workoutParser';
 import { loadExtendedCatalog } from '../data/extendedCatalog';
 import { mergeCatalogs } from '../data/catalogRegistry';
-import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
+import {PrescriptionEditor} from './PrescriptionEditor';
+import {getPrescription,validPrescription} from '../utils/trainingPrescription';
 import { replaceExercisePreservingId } from '../utils/diary';
 import { sanitizeEditedExercise } from '../utils/exerciseMediaSafety';
 
@@ -65,20 +66,22 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const name = draft.name.trim();
-    if (!name || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()) return;
+    if (!name || !Number.isInteger(draft.sets) || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()||!validPrescription(draft.prescription)) return;
     const matchedTemplate = catalog.find(item=>item.id === draft.templateId);
-    const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps;
+    const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps || draft.trainingMethod!==exercise.trainingMethod || JSON.stringify(draft.prescription)!==JSON.stringify(exercise.prescription);
     const manuallyEditedLabel = draft.prescriptionLabel !== exercise.prescriptionLabel;
     const finalExercise: WorkoutExercise = sanitizeEditedExercise(exercise, {
       ...draft,
       id: exercise.id,
       name,
       reps: draft.reps.trim(),
-      restSeconds: Math.max(0, Math.min(1800, Math.floor(draft.restSeconds))),
+      restSeconds: Math.max(0, Math.min(36000, Math.floor(draft.restSeconds))),
       prescriptionLabel: manuallyEditedLabel ? (draft.prescriptionLabel?.trim() || undefined)
         : changedPrescription ? `${draft.sets}×${draft.reps.trim()}` : draft.prescriptionLabel,
       setLabels: draft.sets === exercise.sets && draft.reps === exercise.reps ? draft.setLabels : undefined,
       restLabel: draft.restSeconds !== exercise.restSeconds ? undefined : draft.restLabel,
+      plainSubtitle:changedPrescription?undefined:draft.plainSubtitle,
+      explanations:changedPrescription?undefined:draft.explanations,
       notes: draft.notes?.trim() ?? '',
     }, matchedTemplate);
     onSave(finalExercise);
@@ -116,14 +119,14 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
           <div><label className={label} htmlFor="edit-phase">Etapa</label><select id="edit-phase" className={field} value={draft.phase ?? 'workout'} onChange={(e) => update('phase', e.target.value as 'warmup' | 'workout')}><option value="warmup">Aquecimento</option><option value="workout">Treino principal</option></select></div>
         </div>
         <div className="grid grid-cols-3 gap-3">
-          <div><label className={label} htmlFor="edit-sets">Séries</label><input id="edit-sets" type="number" min="1" max="30" className={field} value={draft.sets} onChange={(e) => update('sets', Number(e.target.value))} required /></div>
-          <div><label className={label} htmlFor="edit-reps">Reps/tempo</label><input id="edit-reps" className={field} value={draft.reps} maxLength={40} onChange={(e) => update('reps', e.target.value)} required /></div>
-          <div><label className={label} htmlFor="edit-rest">Descanso (s)</label><input id="edit-rest" type="number" min="0" max="1800" className={field} value={draft.restSeconds} onChange={(e) => update('restSeconds', Number(e.target.value))}/></div>
+          <div><label className={label} htmlFor="edit-sets">{getPrescription(draft).rowName}s</label><input id="edit-sets" type="number" min="1" max="30" className={field} value={draft.sets} onChange={(e) => setDraft(v=>({...v,sets:Math.max(1,Math.min(30,Number(e.target.value))),setLabels:undefined,prescription:v.prescription?{...v.prescription,targets:v.prescription.targets?.slice(0,Math.max(1,Number(e.target.value)))}:undefined}))} required /></div>
+          <div><label className={label} htmlFor="edit-reps">Reps/tempo</label><input id="edit-reps" className={field} value={draft.reps} maxLength={40} onChange={(e) => setDraft(v=>({...v,reps:e.target.value,setLabels:undefined,prescription:v.prescription?{...v.prescription,workSeconds:undefined}:undefined}))} required /></div>
+          <div><label className={label} htmlFor="edit-rest">Descanso (s)</label><input id="edit-rest" type="number" min="0" max="36000" className={field} value={draft.restSeconds} onChange={(e) => setDraft(v=>({...v,restSeconds:Number(e.target.value),restLabel:undefined,prescription:v.prescription?{...v.prescription,recoverySeconds:undefined}:undefined}))}/></div>
         </div>
         <div><label className={label} htmlFor="edit-note">Orientações pessoais</label><textarea id="edit-note" rows={2} maxLength={1500} value={draft.notes ?? ''} onChange={(e) => update('notes', e.target.value)} className={field+' py-2'}/></div>
+        <PrescriptionEditor exercise={draft} onChange={setDraft}/>
         <button type="button" onClick={() => setAdvanced(v => !v)} className="text-xs font-semibold text-teal-700 dark:text-teal-300">{advanced ? 'Ocultar' : 'Mostrar'} opções avançadas</button>
         {advanced && <div className="space-y-3 border-t border-stone-200 dark:border-zinc-800 pt-3">
-          <div><label className={label}>Método de treino</label><select className={field} value={draft.trainingMethod ?? inferTrainingMethod(draft)} onChange={e=>update('trainingMethod',e.target.value as WorkoutExercise['trainingMethod'])}>{Object.entries(TRAINING_METHODS).map(([id,v])=><option key={id} value={id}>{v.label}</option>)}</select><p className="text-[11px] mt-1 text-stone-500">Pirâmides, cluster, drop set, descanso fracionado ou séries tradicionais</p></div>
           <div><label className={label}>Orientação do método</label><textarea className={field+' py-2'} rows={2} value={draft.methodNotes??''} onChange={e=>update('methodNotes',e.target.value)} placeholder="Ex.: aumentar carga a cada série, micropausa de 10 s" /></div>
           <div><label className={label}>Prescrição exibida</label><input className={field} value={draft.prescriptionLabel ?? ''} onChange={(e) => update('prescriptionLabel', e.target.value)} placeholder="Ex.: 4x5, 15-12-10" /></div>
           <div><label className={label}>Carga prescrita</label><input className={field} value={draft.prescribedLoad ?? ''} onChange={(e) => update('prescribedLoad', e.target.value)} /></div>

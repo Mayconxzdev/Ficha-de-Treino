@@ -5,11 +5,11 @@ import {
 } from '../data/exerciseCatalog';
 import { getExerciseGifUrl } from '../data/exerciseGifs';
 import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
-import { formatRestLabel } from '../utils/workoutLogic';
+import {getPrescription,prescriptionHeadline,recoveryHeadline,METRIC_FIELDS,fieldLabel,durationLabel,formatPreviousPrescription} from '../utils/trainingPrescription';
 import { SetTracker } from './SetTracker';
 import type { LoggedExercise } from '../types/diary';
 import type { SetEntry } from '../types/workout';
-import { getSetEntries, inferTrainingMethod, setTarget, TRAINING_METHODS } from '../utils/setTracking';
+import { getSetEntries, TRAINING_METHODS } from '../utils/setTracking';
 
 interface ExerciseRowProps {
   index: number;
@@ -115,10 +115,10 @@ export function ExerciseRow({
               {/* Unboxed Clean Metadata */}
               <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400 tabular-nums">
                 <span className="font-mono font-medium text-stone-700 dark:text-zinc-300">
-                  {exercise.prescriptionLabel ?? `${exercise.sets}×${exercise.reps}`}
+                  {prescriptionHeadline(exercise)}
                 </span>
                 <span aria-hidden="true"> · </span>
-                <span>{exercise.restLabel ?? formatRestLabel(exercise.restSeconds)}</span>
+                <span>{recoveryHeadline(exercise)}</span>
                 {exercise.equipment && (
                   <>
                     <span aria-hidden="true"> · </span>
@@ -172,24 +172,23 @@ export function SharedSetRows({ exercise, progress, previous, showLoads = true }
   previous?: LoggedExercise | null;
   showLoads?: boolean;
 }) {
-  const method = inferTrainingMethod(exercise);
-  const isTime = exercise.hideWeightInput || method === 'interval' || method === 'isometric';
-  const entries = getSetEntries(progress, exercise);
-  return <div className="space-y-2.5" aria-label={`Séries da ficha: ${exercise.name}`}>
-    <span className="block text-[11px] font-semibold text-teal-800 dark:text-teal-300">{TRAINING_METHODS[method].label}</span>
-    <div className="grid grid-cols-[minmax(65px,1fr)_minmax(70px,1fr)_minmax(65px,1fr)_50px] gap-1.5 items-center">
-      <span className="text-[10px] text-stone-500">Série / alvo</span>
-      <span className="text-[10px] text-stone-500 text-center">{isTime ? 'Tempo' : 'Carga'}</span>
-      <span className="text-[10px] text-stone-500 text-center">Reps feitas</span>
+  const p=getPrescription(exercise),entries=getSetEntries(progress,exercise);
+  return <div className="space-y-2.5" aria-label={'Séries da ficha: '+exercise.name}>
+    <span className="block text-[11px] font-semibold text-teal-800 dark:text-teal-300">{p.protocol==='hiit'?'HIIT':p.protocol==='tabata'?'Tabata':TRAINING_METHODS[p.method].label}</span>
+    {p.group&&<p className="text-xs text-stone-500">Grupo {p.group}</p>}
+    {p.tempo&&<p className="text-xs text-stone-500">Cadência: {p.tempo}</p>}
+    <div className="grid gap-1.5 items-center" style={{gridTemplateColumns:'minmax(72px,1fr) repeat('+p.fields.length+',minmax(0,1fr)) 44px'}}>
+      <span className="text-[10px] text-stone-500">{p.rowName} / alvo</span>
+      {p.fields.map(f=><span key={f} className="text-[10px] text-stone-500 text-center leading-tight">{fieldLabel(p.metric,f)}</span>)}
       <span className="text-[10px] text-stone-500 text-center">Status</span>
-      {entries.map((row,i) => <div key={i} className="contents">
-        <span className="text-xs font-mono text-stone-700 dark:text-zinc-300"><b>{i+1}ª</b> <span className="text-stone-500">{setTarget(exercise,i)}</span></span>
-        <span className="rounded-lg bg-stone-100 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-center px-1 py-2 text-xs font-mono tabular-nums">{showLoads ? (isTime ? (row.durationSeconds ? `${row.durationSeconds}s` : '—') : row.loadKg ? `${row.loadKg} kg` : '—') : '—'}</span>
-        <span className="rounded-lg bg-stone-100 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-center px-1 py-2 text-xs font-mono tabular-nums">{showLoads ? (row.actualReps || '—') : '—'}</span>
-        <span className={`rounded-lg border text-center px-1 py-2 text-xs font-semibold ${showLoads && row.completed ? 'border-teal-600/50 bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300' : 'border-stone-200 dark:border-zinc-800 text-stone-400 dark:text-zinc-500'}`}>{showLoads && row.completed ? '✓' : '—'}</span>
+      {entries.map((row,i)=><div key={i} className="contents">
+        <span className="text-xs text-stone-700 dark:text-zinc-300"><b>{p.rowName==="Série"?(i+1)+"ª":p.rowName+" "+(i+1)}</b> {p.rows[i]?.target}{p.rows[i]?.load&&<span className="block text-[10px] text-stone-500">Alvo: {p.rows[i].load}</span>}{p.timed&&p.rows[i]?.recoverySeconds>0&&<span className="block text-[10px] text-stone-500">Rec.: {durationLabel(p.rows[i].recoverySeconds)}</span>}</span>
+        {p.fields.map(f=><span key={f} className="rounded-lg bg-stone-100 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-center px-0.5 py-2 text-xs tabular-nums break-words">{showLoads&&row[f]!==undefined&&row[f]!==''?row[f]+' '+METRIC_FIELDS[f].unit:'—'}</span>)}
+        <span className={'rounded-lg border text-center px-1 py-2 text-xs '+(showLoads&&row.completed?'border-teal-600 text-teal-700 dark:text-teal-300':'border-stone-200 dark:border-zinc-800 text-stone-400')}>{showLoads&&row.completed?'✓':'—'}</span>
       </div>)}
     </div>
-    {showLoads && previous && <div className="text-[11px] text-stone-500 dark:text-zinc-400 border-t border-stone-200 dark:border-zinc-800 pt-2">Último treino: {previous.setEntries?.filter(x=>x.completed).map((entry,i)=>`${i+1}ª ${entry.loadKg||'—'} kg × ${entry.actualReps||'—'}`).join(' · ') || `${previous.weightKg || '—'} kg`}</div>}
-    {!showLoads && <p className="text-[11px] text-stone-500 dark:text-zinc-400">O aluno não autorizou compartilhar os registros de execução neste link.</p>}
+    {p.stageTargets.length>0&&<p className="text-xs text-stone-500">Etapas: {p.stageTargets.join(' → ')}{p.microRestSeconds!==undefined?' · Micropausa '+durationLabel(p.microRestSeconds):''}</p>}
+    {showLoads&&previous&&<p className="text-[11px] text-stone-500">Último treino: {entries.map((_,i)=>formatPreviousPrescription(previous,i,exercise)).filter(s=>s!=='—'&&s!=='-').join(' · ')||'Sem valores registrados'}</p>}
+    {!showLoads&&<p className="text-[11px] text-stone-500">Registros de execução não compartilhados.</p>}
   </div>;
 }

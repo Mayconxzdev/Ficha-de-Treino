@@ -167,15 +167,15 @@ Bom dia com barra 3x10 90s
   // Descending pyramid (8-10-12-15 -> start heavy, reduce weight)
   const decBench = byName('Supino declinado', 'workout');
   const decGuide = buildPracticalGuide(decBench);
-  assert.match(decGuide.whatToDo, /Sequência de repetições/i);
-  assert.match(decGuide.whatToDo, /Registre a carga por série/i);
+  assert.match(decGuide.whatToDo, /Pirâmide decrescente/i);
+  assert.match(decGuide.whatToDo, /Reduza a carga conforme a ficha/i);
 
   // Dynamic Cluster 4x(3+3+3) with 15s and 2 min (ZERO mention of 5+5+5 or barra fixa)
   const clusterChin = byName('Barra fixa supinada');
   assert.equal(clusterChin.sets, 4);
   assert.equal(clusterChin.restSeconds, 120);
   const clusterGuide = buildPracticalGuide(clusterChin);
-  assert.match(clusterGuide.whatToDo, /3 reps → 15" → 3 reps → 15" → 3 reps/);
+  assert.match(clusterGuide.whatToDo, /3 reps → 15 s → 3 reps → 15 s → 3 reps/);
   assert.match(clusterGuide.whatToDo, /totalizando 9 reps/);
   assert.doesNotMatch(clusterGuide.whatToDo, /5 reps/);
   assert.doesNotMatch(clusterGuide.intensityCue, /barra fixa/i);
@@ -237,7 +237,7 @@ Elíptico 25 min
   assert.match(buildPracticalGuide(byName('Burpee')).whatToDo, /EMOM/i);
   assert.match(buildPracticalGuide(byName('Flexão')).whatToDo, /AMRAP/i);
   const ropeGuide = buildPracticalGuide(byName('Pular corda'));
-  assert.match(ropeGuide.whatToDo, /30s/);
+  assert.match(ropeGuide.whatToDo, /30\s*s/);
   assert.doesNotMatch(ropeGuide.intensityCue, /No minuto do tiro/i);
 
   // Verify real cardio machine GIFs

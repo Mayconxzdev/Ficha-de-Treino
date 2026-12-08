@@ -1,3 +1,5 @@
+import {getPrescription,parseSeconds} from './trainingPrescription';
+import {inferTrainingMethod} from './setTracking';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
 import type {
   ExercisePhase,
@@ -344,7 +346,7 @@ function parsePrescription(line: string): ParsedPrescription {
   // 2. Cluster sets: 3x(5+5+5), 4x(3+3+3), etc.
   const clusterMatch = line.match(CLUSTER_REGEX);
   if (clusterMatch) {
-    const sets = Math.min(8, Math.max(1, parseInt(clusterMatch[1], 10)));
+    const sets = Math.min(30, Math.max(1, parseInt(clusterMatch[1], 10)));
     const block = clusterMatch[2];
     return {
       sets,
@@ -372,7 +374,7 @@ function parsePrescription(line: string): ParsedPrescription {
   const tabataMatch = line.match(TABATA_REGEX);
   if (tabataMatch) {
     const secs = tabataMatch[1] ?? tabataMatch[4] ?? '20';
-    const rounds = Math.min(12, Math.max(1, parseInt(tabataMatch[2] ?? tabataMatch[3] ?? '8', 10)));
+    const rounds = Math.min(30, Math.max(1, parseInt(tabataMatch[2] ?? tabataMatch[3] ?? '8', 10)));
     return {
       sets: rounds,
       reps: `${secs}s`,
@@ -386,11 +388,12 @@ function parsePrescription(line: string): ParsedPrescription {
   // 5. EMOM / AMRAP
   const emomMatch = line.match(EMOM_REGEX);
   if (emomMatch) {
-    const mins = Math.min(12, Math.max(1, parseInt(emomMatch[1], 10)));
+    const mins = Math.min(30, Math.max(1, parseInt(emomMatch[1], 10)));
+    const taskReps=line.match(/\b(\d{1,3})\s*(?:reps?\b|repeti[cç][oõ]es\b)/i)?.[1];
     return {
       sets: mins,
-      reps: `${emomMatch[1]} min`,
-      setLabels: Array.from({ length: mins }, (_, i) => `M${i + 1}`),
+      reps: taskReps ?? `${emomMatch[1]} min`,
+      setLabels: Array.from({ length: mins }, (_, i) => taskReps??`M${i + 1}`),
       prescriptionLabel: `EMOM ${emomMatch[1]} min`,
       hideWeightInput: true,
       matched: true,
@@ -412,7 +415,7 @@ function parsePrescription(line: string): ParsedPrescription {
   // 6. HIIT: 4 tiros de 1min, 8 tiros de 30s
   const hiitMatch = line.match(HIIT_TIROS_REGEX);
   if (hiitMatch) {
-    const tiros = Math.min(12, Math.max(1, parseInt(hiitMatch[1], 10)));
+    const tiros = Math.min(30, Math.max(1, parseInt(hiitMatch[1], 10)));
     const dur = hiitMatch[2].replace(/\s+/g, ' ');
     return {
       sets: tiros,
@@ -427,7 +430,7 @@ function parsePrescription(line: string): ParsedPrescription {
   // 7. Max reps: 3x máx. / 4x até a falha
   const maxMatch = line.match(MAX_REPS_REGEX);
   if (maxMatch) {
-    const sets = Math.min(8, Math.max(1, parseInt(maxMatch[1], 10)));
+    const sets = Math.min(30, Math.max(1, parseInt(maxMatch[1], 10)));
     return {
       sets,
       reps: 'máx.',
@@ -440,7 +443,7 @@ function parsePrescription(line: string): ParsedPrescription {
   // 8. Timed sets: 2x30", 4x25", 3x45s, 3x40s/lado
   const timeMatch = line.match(TIME_SETS_REGEX);
   if (timeMatch) {
-    const sets = Math.min(8, Math.max(1, parseInt(timeMatch[1], 10)));
+    const sets = Math.min(30, Math.max(1, parseInt(timeMatch[1], 10)));
     const amount = timeMatch[2];
     const isMin = /min/i.test(timeMatch[0]);
     const perSide = /lado/i.test(timeMatch[0]);
@@ -460,7 +463,7 @@ function parsePrescription(line: string): ParsedPrescription {
   // 9. Verbose Portuguese sets: "3 séries de 12", "4 series de 8-10"
   const verboseMatch = line.match(VERBOSE_SETS_REGEX);
   if (verboseMatch) {
-    const sets = Math.min(10, Math.max(1, parseInt(verboseMatch[1], 10)));
+    const sets = Math.min(30, Math.max(1, parseInt(verboseMatch[1], 10)));
     const reps = verboseMatch[2].replace(/\s+/g, '');
     return { sets, reps, matched: true };
   }
@@ -468,7 +471,7 @@ function parsePrescription(line: string): ParsedPrescription {
   // 10. Standard sets × reps (up to 10 sets for GVT 10x10)
   const stdMatch = line.match(SETS_REPS_REGEX);
   if (stdMatch) {
-    const sets = Math.min(10, Math.max(1, parseInt(stdMatch[1], 10)));
+    const sets = Math.min(30, Math.max(1, parseInt(stdMatch[1], 10)));
     const reps = stdMatch[2].replace(/\s+/g, '');
     return {
       sets,
@@ -496,7 +499,7 @@ function parsePrescription(line: string): ParsedPrescription {
   return { sets: 3, reps: '10–12', matched: false };
 }
 
-function parseRestSeconds(line: string): { seconds: number; customLabel?: string } {
+function parseRestSeconds(line: string): { seconds: number; customLabel?: string; missing?:boolean } {
   // General Cluster dual rest: e.g. 10" entre reps e 3', 15s entre blocos e 2 min
   const clusterDual = line.match(
     /(\d{1,2})\s*(?:"|seg\b|s\b)\s*entre\s*(?:reps|blocos|mini(?:-?blocos)?)\s*(?:e|\/)\s*(\d)\s*(?:min(?:utos?)?\b|'|m\b)/i
@@ -505,7 +508,7 @@ function parseRestSeconds(line: string): { seconds: number; customLabel?: string
     const micro = clusterDual[1];
     const mins = parseInt(clusterDual[2], 10);
     return {
-      seconds: Math.min(300, Math.max(60, mins * 60)),
+      seconds: Math.min(36000, Math.max(0, mins * 60)),
       customLabel: `${micro}" entre blocos e ${mins} min`,
     };
   }
@@ -516,7 +519,7 @@ function parseRestSeconds(line: string): { seconds: number; customLabel?: string
   if (twoSides) {
     const secs = twoSides[1] ? parseInt(twoSides[1], 10) * 60 : parseInt(twoSides[2], 10);
     return {
-      seconds: Math.min(300, Math.max(15, secs)),
+      seconds: Math.min(36000, Math.max(0, secs)),
       customLabel: `${twoSides[1] ? `${twoSides[1]} min` : `${secs}s`} após 2 lados`,
     };
   }
@@ -527,11 +530,14 @@ function parseRestSeconds(line: string): { seconds: number; customLabel?: string
   if (hiitRest) {
     const secs = hiitRest[1] ? parseInt(hiitRest[1], 10) * 60 : parseInt(hiitRest[2], 10);
     return {
-      seconds: Math.min(300, Math.max(15, secs)),
+      seconds: Math.min(36000, Math.max(0, secs)),
       customLabel: `${hiitRest[1] ? `${hiitRest[1]} min` : `${secs}s`} entre tiros`,
     };
   }
 
+  const explicit=line.match(/(?:\bdesc(?:anso)?\b|\bpausa\b|\bintervalo\b)\s*(?:de\s*|:\s*)?(\d{1,3}\s*(?:min(?:utos?)?|seg(?:undos?)?|s\b|"|')(?:\s*\d{1,2}\s*(?:seg(?:undos?)?|s\b|"))?)/i);
+  if(explicit){const seconds=parseSeconds(explicit[1]);if(seconds!==undefined)return {seconds};if(/^0/.test(explicit[1]))return {seconds:0};}
+  if(/\bsem\s+(?:descanso|pausa)\b/i.test(line))return {seconds:0};
   // Remove the prescription part first so "20s - 8x" or "30 min" doesn't get confused with rest
   const stripped = line
     .replace(WARMUP_COMPOUND_REGEX, ' ')
@@ -550,16 +556,16 @@ function parseRestSeconds(line: string): { seconds: number; customLabel?: string
     });
 
   const match = stripped.match(REST_REGEX);
-  if (!match) return { seconds: 60 };
+  if (!match) return { seconds: 60, missing:true };
   if (match[1]) {
     const mins = parseInt(match[1], 10);
     const secs = match[2] ? parseInt(match[2], 10) : 0;
     const total = mins * 60 + secs;
-    if (total >= 10 && total <= 300) return { seconds: total };
+    if (total >= 0 && total <= 36000) return { seconds: total };
   }
   if (match[3]) {
     const secs = parseInt(match[3], 10);
-    if (secs >= 10 && secs <= 300) return { seconds: secs };
+    if (secs >= 0 && secs <= 36000) return { seconds: secs };
   }
   return { seconds: 60 };
 }
@@ -851,6 +857,8 @@ export function parseWorkoutText(
         ? speedMatch[1]
         : inclineMatch
         ? inclineMatch[1]
+        : weightMatch
+        ? weightMatch[1]+' kg'
         : isWarmLoad
         ? 'Leve e progressiva'
         : undefined;
@@ -872,10 +880,10 @@ export function parseWorkoutText(
           : undefined;
 
       const isCardioOrMobility =
-        presc.hideWeightInput ||
-        /corrida|esteira|bike|bicicleta|el[ií]ptico|escada|pular\s+corda|burpee|polichinelo|escalador|mobilidade|along\.|prancha|pendurada|tabata|hiit|emom|amrap|dead\s*bug/i.test(
+        !weightMatch && (presc.hideWeightInput ||
+        /corrida|esteira|bike|bicicleta|el[ií]ptico|escada|pular\s+corda|burpee|polichinelo|escalador|mobilidade|along\.|prancha|pendurada|dead\s*bug/i.test(
           finalName
-        );
+        ));
 
       const exercise: WorkoutExercise = {
         id: `${targetSplit.id}-ex-${targetSplit.exercises.length + 1}`,
@@ -890,7 +898,7 @@ export function parseWorkoutText(
         restSeconds: rest.seconds,
         restLabel: rest.customLabel,
         prescribedLoad,
-        weightKg: weightMatch ? weightMatch[1].replace(',', '.') : '',
+        weightKg: '',
         hideWeightInput: isCardioOrMobility,
         notes: extractedNotes,
         explanations: explanations.length > 0 ? explanations : undefined,
@@ -903,6 +911,26 @@ export function parseWorkoutText(
         tip: matchedTemplate?.tip,
       };
 
+      // Parse technique from the original line, never from a possibly cleaned name alone.
+      exercise.trainingMethod=inferTrainingMethod({...exercise,notes:[exercise.notes,exerciseLine].filter(Boolean).join(' ')});
+      const rule=getPrescription(exercise);
+      const sourceCount=exerciseLine.match(/(?:^|s)(d{1,3})s*(?:x|×|tiros?|s[eé]ries?)/i);
+      if(sourceCount&&Number(sourceCount[1])>30)warnings.push(finalName+': mais de 30 séries/blocos; divida em exercícios e confira a ficha.');
+      const prescription:NonNullable<WorkoutExercise['prescription']>={};
+      if(rule.protocol){
+        prescription.protocol=rule.protocol;
+        if(rule.protocol!=='emom'&&rule.rows[0]?.workSeconds!==undefined)prescription.workSeconds=rule.rows[0].workSeconds;
+        if(rule.protocol==='emom'){exercise.restSeconds=0;exercise.restLabel=undefined;}
+        else if(rule.protocol==='amrap'&&rest.missing){exercise.restSeconds=0;exercise.restLabel=undefined;}
+        else if(rest.missing){prescription.needsReview=true;warnings.push(finalName+': recuperação não identificada. Confirme o intervalo no editor antes de iniciar o cronômetro.');}
+        else prescription.recoverySeconds=rest.seconds;
+      }
+      if(rule.microRestSeconds!==undefined)prescription.microRestSeconds=rule.microRestSeconds;
+      if(rule.stageTargets.length)prescription.stageTargets=rule.stageTargets;
+      if(rule.sideMode==='per-side')prescription.sideMode='per-side';
+      const tempoMatch=exerciseLine.match(/(?:cad[eê]ncia|tempo)s*(d(?:-d){3}|d{4})/i);
+      if(tempoMatch)prescription.tempo=tempoMatch[1];
+      if(Object.keys(prescription).length)exercise.prescription=prescription;
       targetSplit.exercises.push(exercise);
       totalExercises += 1;
     }
