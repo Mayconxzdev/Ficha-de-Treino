@@ -10,7 +10,10 @@ test('progress pairs the actual reps with the winning completed weight, excludin
  const draft=session('d','2026-12-02',{...exercise(),weightKg:'999'},'Recuperado durante a mesclagem de dispositivos');
  const groups=buildExerciseHistory([real,draft]);
  assert.equal(groups.length,1);assert.equal(groups[0].points.length,1);
- assert.deepEqual(groups[0].points[0],{sessionId:'a',date:'2026-12-01',finishedAt:'2026-12-01T12:00:00Z',splitId:'a',splitLabel:'A',sets:2,load:50,repsAtLoad:8,reps:12,seconds:null});
+ const {metrics,...point}=groups[0].points[0];
+ assert.equal(metrics.find(m=>m.label==="Carga")?.value,"50");
+ assert.equal(metrics.find(m=>m.label==="Repetições")?.value,"20");
+ assert.deepEqual(point,{sessionId:'a',date:'2026-12-01',finishedAt:'2026-12-01T12:00:00Z',splitId:'a',splitLabel:'A',sets:2,load:50,repsAtLoad:8,reps:12,seconds:null});
 });
 test('same catalog movement with other equipment is not merged; legacy reps remain unknown',()=>{
  const legacy={...exercise(),setEntries:undefined,weightKg:'20',setsCompleted:1,completedSets:[true,false,false]};

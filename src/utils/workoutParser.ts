@@ -1,3 +1,5 @@
+import {defaultSelections} from './exerciseMetrics';
+import {measurementGoals,mergeSelections} from './measurementInference';
 import {getPrescription,parseSeconds} from './trainingPrescription';
 import {inferTrainingMethod} from './setTracking';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
@@ -299,6 +301,10 @@ const EMOM_REGEX = /\bemom\s*(\d{1,2})\s*(?:min|minutos|')/i;
 const AMRAP_REGEX = /\bamrap\s*(\d{1,2})\s*(?:min|minutos|')/i;
 const HIIT_TIROS_REGEX = /(\d{1,2})\s*tiros?\s*(?:de\s*)?(\d{1,2}\s*(?:min|s|seg|m))/i;
 const MAX_REPS_REGEX = /(\d{1,2})\s*[x×]\s*(m[aá]x\.?|falha|at[eé]\s+a\s+falha)/i;
+const DISTANCE_SETS_REGEX = /(\d{1,3})\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(km|metros?|m\b)(?!\s*\/)/i;
+function distanceMatch(line:string){const m=line.match(DISTANCE_SETS_REGEX);if(!m)return null;
+ return m[3].toLowerCase()!=='m'||Number(m[2].replace(',','.'))>=20||/dist[aâ]ncia|corrida|nada[cç][aã]o|carry|carregada|tren[oó]|sled|remo/i.test(line)?m:null;
+}
 const TIME_SETS_REGEX = /(\d{1,2})\s*[x×]\s*(\d{1,3})\s*(?:"|''|(?:seg|min|s)\b)(?:\s*(?:\/\s*lado|cada\s+lado))?/i;
 const VERBOSE_SETS_REGEX =
   /(\d{1,2})\s*s[eé]ries?\s*(?:de\s*)?(\d{1,3}(?:\s*[-–/a]\s*\d{1,3})?)(?:\s*reps?|\s*repeti[cç][oõ]es)?/i;
@@ -440,6 +446,10 @@ function parsePrescription(line: string): ParsedPrescription {
     };
   }
 
+  const distance=distanceMatch(line);
+  if(distance){const count=Math.min(30,Math.max(1,Number(distance[1]))),unit=distance[3].toLowerCase()==='km'?'km':'m';
+   return {sets:count,reps:distance[2]+' '+unit,prescriptionLabel:count+'× '+distance[2]+' '+unit,matched:true};
+  }
   // 8. Timed sets: 2x30", 4x25", 3x45s, 3x40s/lado
   const timeMatch = line.match(TIME_SETS_REGEX);
   if (timeMatch) {
@@ -547,6 +557,7 @@ function parseRestSeconds(line: string): { seconds: number; customLabel?: string
     .replace(EMOM_REGEX, ' ')
     .replace(AMRAP_REGEX, ' ')
     .replace(HIIT_TIROS_REGEX, ' ')
+    .replace(distanceMatch(line)?.[0]??'\u0000', ' ')
     .replace(TIME_SETS_REGEX, ' ')
     .replace(VERBOSE_SETS_REGEX, ' ')
     .replace(SETS_REPS_REGEX, ' ')
@@ -624,6 +635,7 @@ function cleanExerciseName(line: string): string {
     .replace(AMRAP_REGEX, ' ')
     .replace(HIIT_TIROS_REGEX, ' ')
     .replace(MAX_REPS_REGEX, ' ')
+    .replace(distanceMatch(line)?.[0]??'\u0000', ' ')
     .replace(TIME_SETS_REGEX, ' ')
     .replace(VERBOSE_SETS_REGEX, ' ')
     .replace(SETS_REPS_REGEX, ' ')
@@ -914,7 +926,7 @@ export function parseWorkoutText(
       // Parse technique from the original line, never from a possibly cleaned name alone.
       exercise.trainingMethod=inferTrainingMethod({...exercise,notes:[exercise.notes,exerciseLine].filter(Boolean).join(' ')});
       const rule=getPrescription(exercise);
-      const sourceCount=exerciseLine.match(/(?:^|s)(d{1,3})s*(?:x|×|tiros?|s[eé]ries?)/i);
+      const sourceCount=exerciseLine.match(/(?:^|\s)(\d{1,3})\s*(?:x|×|tiros?|s[eé]ries?)/i);
       if(sourceCount&&Number(sourceCount[1])>30)warnings.push(finalName+': mais de 30 séries/blocos; divida em exercícios e confira a ficha.');
       const prescription:NonNullable<WorkoutExercise['prescription']>={};
       if(rule.protocol){
@@ -928,8 +940,25 @@ export function parseWorkoutText(
       if(rule.microRestSeconds!==undefined)prescription.microRestSeconds=rule.microRestSeconds;
       if(rule.stageTargets.length)prescription.stageTargets=rule.stageTargets;
       if(rule.sideMode==='per-side')prescription.sideMode='per-side';
-      const tempoMatch=exerciseLine.match(/(?:cad[eê]ncia|tempo)s*(d(?:-d){3}|d{4})/i);
+      const tempoMatch=exerciseLine.match(/(?:cad[eê]ncia|tempo)\s*(\d(?:-\d){3}|\d{4})/i);
       if(tempoMatch)prescription.tempo=tempoMatch[1];
+      const distance=distanceMatch(exerciseLine);
+      const explicit=measurementGoals(exerciseLine);
+      if(distance){
+       const id=distance[3].toLowerCase()==='km'?'distanceKm':'distanceM';
+       prescription.endCondition={type:'metric',fieldId:id,value:distance[2],operator:'atLeast'};
+       const base=defaultSelections(exercise).filter(f=>f.id!=='loadKg'||weightMatch!==null);
+       prescription.fields=mergeSelections(base,explicit);
+       if(weightMatch)prescription.fields=mergeSelections(prescription.fields,[{id:'loadKg',goal:{value:weightMatch[1]}}]);
+       // A distance step is not a timed HIIT step; recovery may still be timed.
+       prescription.needsReview=Boolean(rest.missing);
+       if(rest.missing)warnings.push(finalName+': distância identificada, mas recuperação não informada. Confira a ficha.');
+      }else if(explicit.length){
+       const base=defaultSelections(exercise);
+       prescription.fields=mergeSelections(base,explicit);
+       if(weightMatch)prescription.fields=mergeSelections(prescription.fields,[{id:'loadKg',goal:{value:weightMatch[1]}}]);
+      }
+      prescription.sourceText=exerciseLine.slice(0,2000);
       if(Object.keys(prescription).length)exercise.prescription=prescription;
       targetSplit.exercises.push(exercise);
       totalExercises += 1;

@@ -1,3 +1,4 @@
+import {validPrescription} from '../utils/trainingPrescription';
 import { useEffect, useMemo, useState } from 'react';
 import {PrescriptionEditor} from './PrescriptionEditor';
 import { Plus, Search, X } from 'lucide-react';
@@ -32,7 +33,8 @@ export function AddExerciseModal({
   const [restSeconds, setRestSeconds] = useState(60);
   const [config,setConfig]=useState<Partial<WorkoutExercise>>({});
   const [showTechnique,setShowTechnique]=useState(false);
-  useEffect(()=>{if(isOpen){setQuery('');setSets(3);setReps('10–12');setRestSeconds(60);setConfig({});setShowTechnique(false);}},[isOpen]);
+  const [configError,setConfigError]=useState("");
+  useEffect(()=>{if(isOpen){setQuery('');setSets(3);setReps('10–12');setRestSeconds(60);setConfig({});setShowTechnique(false);setConfigError("");}},[isOpen]);
 
   const catalog = useMemo(() => mergeCatalogs(EXERCISE_CATALOG, extra), [extra]);
   const filtered = useMemo(() => {
@@ -55,6 +57,7 @@ export function AddExerciseModal({
   if (!isOpen) return null;
 
   const handleSelectTemplate = (tpl: ExerciseTemplate) => {
+    if(!validPrescription(config.prescription)){setConfigError("Confira as metas e etapas antes de adicionar.");return;}
     onAdd({
       ...config,
       id: `custom-${tpl.id}-${Date.now()}`,
@@ -171,24 +174,23 @@ export function AddExerciseModal({
               >
                 Descanso
               </label>
-              <select
-                id="new-rest"
+              <input type="number" min="0" max="36000" id="new-rest"
                 value={restSeconds}
-                onChange={(e) => {setRestSeconds(Number(e.target.value));setConfig(v=>({...v,prescription:v.prescription?{...v.prescription,recoverySeconds:undefined}:undefined}));}}
+                onChange={(e) => {setRestSeconds(Math.max(0,Math.min(36000,Math.floor(Number(e.target.value)||0))));setConfig(v=>({...v,prescription:v.prescription?{...v.prescription,recoverySeconds:undefined}:undefined}));}}
                 className="w-full min-h-[40px] rounded-lg bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 px-2.5 text-sm font-mono tabular-nums text-stone-900 dark:text-zinc-100 focus:outline-none focus:border-teal-600"
-              >
-                {Array.from(new Set([0,5,10,15,20,30,45,60,75,90,120,180,240,300,restSeconds])).sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}s</option>)}
-              </select>
+              />
             </div>
           </div>
           <button type="button" className="text-xs font-semibold text-teal-700 dark:text-teal-300 min-h-10" aria-expanded={showTechnique} onClick={()=>setShowTechnique(v=>!v)}>{showTechnique?"Ocultar":"Configurar"} técnica e alvos</button>
+          {configError&&<p className="text-xs text-red-600" role="alert">{configError}</p>}
           {showTechnique&&<PrescriptionEditor exercise={{id:"new",name:query||"Novo exercício",sets,reps,restSeconds,...config}} onChange={next=>{setSets(next.sets);setReps(next.reps);setRestSeconds(next.restSeconds);setConfig({trainingMethod:next.trainingMethod,prescription:next.prescription,hideWeightInput:next.hideWeightInput});}}/>}
         </div>
 
         <button type="button" disabled={!query.trim()} onClick={() => {
           const name=query.trim().slice(0,120);
           if (!name) return;
-          onAdd({...config,id:`custom-manual-${crypto.randomUUID()}`,name,sets,reps:reps.trim() || '10',restSeconds,phase:'workout',equipment:'Acessório',weightKg:''});
+          if(!validPrescription(config.prescription)){setConfigError("Confira as metas e etapas antes de adicionar.");return;}
+          onAdd({...config,id:`custom-manual-${crypto.randomUUID()}`,name,sets,reps:reps.trim() || (config.prescription?.fields||config.prescription?.stages?.length||config.prescription?.endCondition?'':'10'),restSeconds,phase:'workout',equipment:'Acessório',weightKg:''});
           setQuery(''); onClose();
         }} className="w-full min-h-[44px] px-5 text-xs font-semibold text-teal-700 dark:text-teal-300 border-b border-stone-200 dark:border-zinc-800 text-left disabled:opacity-50">+ Criar exercício personalizado com este nome</button>
         {extraStatus && <p className="px-5 py-2 text-[11px] text-stone-500" role="status">{extraStatus}</p>}

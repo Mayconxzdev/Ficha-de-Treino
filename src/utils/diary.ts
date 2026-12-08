@@ -1,3 +1,5 @@
+import {hasCompletedStage} from './metricHistory';
+import {snapshotFields,snapshotStages} from './exerciseMetrics';
 import {getPrescription,validPrescription,prescriptionHeadline} from './trainingPrescription';
 import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from '../types/diary';
 import type { ProgressMap, WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
@@ -41,6 +43,8 @@ export function createWorkoutSession(
       setEntries: snapshotSets(value, exercise),
       trainingMethod: inferTrainingMethod(exercise),
       metric: getPrescription(exercise).metric,
+      fieldSnapshots: snapshotFields(exercise),
+      stageSnapshots: snapshotStages(exercise),
       prescription: exercise.prescription ? structuredClone(exercise.prescription) : undefined,
       reps: prescriptionHeadline(exercise),
       weightKg: value.weightKg,
@@ -48,7 +52,7 @@ export function createWorkoutSession(
     };
   });
   const completedSets = exercises.reduce((sum, ex) => sum + ex.setsCompleted, 0);
-  if (completedSets === 0) return null;
+  if (completedSets === 0 && !exercises.some(e=>e.setEntries?.some(hasCompletedStage))) return null;
   return {
     id: `session-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`,
     date,
@@ -90,7 +94,7 @@ export function stableStringify(value: unknown): string {
 
 export function hasUserData(doc: DiaryDocument): boolean {
   return doc.sessions.length > 0 || doc.measurements.length > 0 || doc.archivedPlans.length > 0 ||
-    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim()) || v.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || s.rpe || s.notes || s.segments?.length))) ||
+    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim()) || v.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || (s.metrics&&Object.values(s.metrics).some(Boolean)) || s.rpe || s.notes || s.segments?.length))) ||
     stableStringify(doc.plan) !== stableStringify(DEFAULT_WORKOUT_PLAN);
 }
 
@@ -142,7 +146,7 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     new Map([...a, ...b].map((v) => [v.id, v])).values()
   );
   const hasChecks = (value: ProgressMap, split: WorkoutSplit) =>
-    split.exercises.some(ex => getExerciseProgress(value, ex).completedSets.some(Boolean));
+    split.exercises.some(ex => {const p=getExerciseProgress(value,ex);return p.completedSets.some(Boolean)||p.setEntries?.some(hasCompletedStage);});
 
   // Archive remote pending work ONLY when both devices independently marked the
   // same split. If only the remote phone has marked series, carry them forward
@@ -160,16 +164,20 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
   // prevents a stale locally reset exercise (just a saved weight) from hiding
   // the cloud's unfinished workout.
   const progress: ProgressMap = { ...remote.progress };
+  let displacedRemoteDraft=false;
   for (const [id, value] of Object.entries(local.progress)) {
     const server = progress[id];
-    const localMarked = value.completedSets?.some(Boolean);
-    const cloudMarked = server?.completedSets?.some(Boolean);
-    const localEdited=value.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || s.rpe || s.notes || s.segments?.length));
-    const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || s.rpe || s.notes || s.segments?.length));
-    if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) progress[id] = value;
+    const localMarked = value.completedSets?.some(Boolean)||value.setEntries?.some(hasCompletedStage);
+    const cloudMarked = server?.completedSets?.some(Boolean)||server?.setEntries?.some(hasCompletedStage);
+    const localEdited=value.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || (s.metrics&&Object.values(s.metrics).some(Boolean)) || s.rpe || s.notes || s.segments?.length));
+    const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || (s.metrics&&Object.values(s.metrics).some(Boolean)) || s.rpe || s.notes || s.segments?.length));
+    if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) {
+      if(server&&(remoteEdited||cloudMarked)&&stableStringify(server)!==stableStringify(value))displacedRemoteDraft=true;
+      progress[id] = value;
+    }
   }
   const remotePlanArchived:PlanArchive[]=[];
-  if(stableStringify(local.plan)!==stableStringify(remote.plan)){
+  if(displacedRemoteDraft||stableStringify(local.plan)!==stableStringify(remote.plan)){
     const archived=archivePlan(remote.plan);
     // Different plans can have disjoint exercise IDs. Preserve the complete
     // pending remote routine, not just its name and exercise prescription.

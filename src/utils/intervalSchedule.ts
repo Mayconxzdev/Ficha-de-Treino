@@ -4,8 +4,8 @@ export interface IntervalPhase{round:number;kind:'work'|'recovery';seconds:numbe
 export function intervalSchedule(ex:WorkoutExercise):IntervalPhase[]{
  const p=getPrescription(ex);if(!p.canTimer)return [];
  return p.rows.flatMap((r,i)=>{
-  const phases:IntervalPhase[]=[{round:i,kind:'work',seconds:p.protocol==='emom'?60:r.workSeconds!}];
-  if(p.protocol!=='emom'&&r.recoverySeconds>0)phases.push({round:i,kind:'recovery',seconds:r.recoverySeconds});
+  const phases:IntervalPhase[]=[{round:i,kind:'work',seconds:r.endCondition.type==='time'?r.endCondition.seconds:r.workSeconds!}];
+  if(r.recoverySeconds>0)phases.push({round:i,kind:'recovery',seconds:r.recoverySeconds});
   return phases;
  });
 }

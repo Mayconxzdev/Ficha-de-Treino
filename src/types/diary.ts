@@ -1,3 +1,4 @@
+import type {ResolvedField,ResolvedStage} from '../utils/exerciseMetrics';
 import type { Metric, Prescription } from '../utils/trainingPrescription';
 import type { ProgressMap, WorkoutPlan, WorkoutExercise, SetEntry, TrainingMethod } from './workout';
 
@@ -6,6 +7,8 @@ export interface LoggedExercise {
   setEntries?: SetEntry[];
   trainingMethod?: TrainingMethod;
   metric?: Metric;
+  fieldSnapshots?: ResolvedField[][];
+  stageSnapshots?: ResolvedStage[][];
   prescription?: Prescription;
   name: string;
   equipment?: string;

@@ -1,3 +1,4 @@
+import {resolveFields,resolveStages,fieldCaption} from '../utils/exerciseMetrics';
 import {PrescriptionSummary} from './PrescriptionSummary';
 import { useMemo, useState } from 'react';
 import { Timer, Trash2, X, Pencil, ArrowUp, ArrowDown } from 'lucide-react';
@@ -54,7 +55,14 @@ export function ExerciseDetailPanel({
   const prescription=getPrescription(exercise);
   const isClusterSet = prescription.microRestSeconds!==undefined&&prescription.microRestSeconds>0&&['cluster','rest_pause','myoreps'].includes(prescription.method);
 
-  const practicalGuide = useMemo(() => buildPracticalGuide(exercise), [exercise]);
+  const practicalGuide = useMemo(() => {
+    const raw=exercise.prescription;
+    if(raw&&(raw.fields!==undefined||raw.stages?.length||raw.endCondition||raw.targets?.some(t=>t.fields!==undefined||t.stages?.length||t.endCondition))){
+      const names=[...new Set(Array.from({length:exercise.sets},(_,i)=>[...resolveFields(exercise,i),...resolveStages(exercise,i).flatMap(s=>s.resolvedFields)]).flat().map(fieldCaption))];
+      return {whatToDo:'Siga a ordem, os alvos e as condições de cada bloco da ficha.',intensityCue:names.length?'Registre apenas os valores realizados: '+names.join(' · ')+'.':'Confirme a execução conforme a orientação do personal.',rhythmCue:'Respeite o descanso definido em cada bloco e as orientações individuais.'};
+    }
+    return buildPracticalGuide(exercise);
+  }, [exercise]);
   const decodedTerms = useMemo(() => {
     if (exercise.explanations && exercise.explanations.length > 0) {
       return exercise.explanations;
