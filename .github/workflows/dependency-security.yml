@@ -1,7 +1,7 @@
 name: Dependências - auditoria de segurança
 on:
   push:
-    branches: [feat/audit-personas-trainer-v6, main]
+    branches: [main, feat/audit-personas-trainer-v6]
     paths:
       - package.json
       - package-lock.json
@@ -15,5 +15,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
