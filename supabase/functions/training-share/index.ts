@@ -41,6 +41,11 @@ async function shaHex(input:string):Promise<string> {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input));
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
+async function activeAccount(uid:string):Promise<boolean>{
+ const {data,error}=await admin.rpc('treinoficha_account_is_active',{p_user_id:uid});
+ if(error)throw error;
+ return data===true;
+}
 function isCurrentGrant(g:Record<string,unknown>):boolean {return !g.revoked_at && Date.parse(String(g.expires_at))>Date.now();}
 
 Deno.serve(async(req:Request)=>{
@@ -57,7 +62,7 @@ Deno.serve(async(req:Request)=>{
     const hash=await shaHex(body.token);
     const {data:grant,error:grantError}=await admin.from('training_shares').select('id,owner_id,permission,invited_email,include_sessions,include_measurements,include_photos,expires_at,revoked_at').eq('token_hash',hash).maybeSingle();
     if(grantError)throw grantError;
-    if(!grant||!isCurrentGrant(grant))return response(req,{error:'Este link expirou ou foi revogado.'},404);
+    if(!grant||!isCurrentGrant(grant)||!await activeAccount(grant.owner_id))return response(req,{error:'Este link expirou ou foi revogado.'},404);
     const {data:entry,error:entryError}=await admin.from('treino_diary').select('revision,diary').eq('user_id',grant.owner_id).maybeSingle();
     if(entryError)throw entryError;
     if(!entry||!entry.diary||typeof entry.diary!=='object')return response(req,{error:'Ficha ainda não disponível.'},404);
@@ -67,7 +72,7 @@ Deno.serve(async(req:Request)=>{
       const jwt=req.headers.get('Authorization')?.replace(/^Bearer\s+/i,'').trim();
       if(!jwt)return response(req,{error:'Entre com o Google autorizado antes de editar.'},401);
       const {data:{user},error:userError}=await admin.auth.getUser(jwt);
-      if(userError||!user?.email||user.email.toLowerCase()!==grant.invited_email.toLowerCase())return response(req,{error:'A edição é exclusiva da conta Google convidada pelo aluno.'},403);
+      if(userError||!user?.email||user.email.toLowerCase()!==grant.invited_email.toLowerCase()||!await activeAccount(user.id))return response(req,{error:'A edição é exclusiva da conta Google convidada pelo aluno.'},403);
       const plan=body.plan;
       if(JSON.stringify(plan??'').length>280_000 || !isPlan(plan))return response(req,{error:'Ficha inválida ou acima do limite.'},422);
       if(Number(body.expectedRevision)!==Number(entry.revision))return response(req,{error:'A ficha mudou desde que você a abriu. Atualize para preservar as alterações.'},409);
@@ -75,7 +80,8 @@ Deno.serve(async(req:Request)=>{
       // Never allow editors to hijack a diary or change its owner/identity.
       const nextPlan={...plan,id:original.id,studentName:original.studentName,source:'custom',updatedAt:new Date().toISOString()};
       const archive={id:crypto.randomUUID(),archivedAt:new Date().toISOString(),plan:original};
-      const archivedPlans=[archive,...(Array.isArray(diary.archivedPlans)?diary.archivedPlans:[])].slice(0,200);
+      const archivedPlans=[archive,...(Array.isArray(diary.archivedPlans)?diary.archivedPlans:[])];
+      if(archivedPlans.length>500)return response(req,{error:'Limite de fichas arquivadas alcançado. O aluno precisa exportar e revisar seus arquivos; nenhuma ficha foi removida.'},422);
       const updated={...diary,plan:nextPlan,archivedPlans};
       const {data:changed,error:saveError}=await admin.from('treino_diary').update({diary:updated,revision:Number(entry.revision)+1}).eq('user_id',grant.owner_id).eq('revision',entry.revision).select('revision').maybeSingle();
       if(saveError)throw saveError;
@@ -86,7 +92,7 @@ Deno.serve(async(req:Request)=>{
     let allowEdit=false;
     if(grant.permission==='editor' && grant.invited_email && jwt){
       const {data:{user}}=await admin.auth.getUser(jwt);
-      allowEdit=Boolean(user?.email && user.email.toLowerCase()===grant.invited_email.toLowerCase());
+      allowEdit=Boolean(user?.email && user.email.toLowerCase()===grant.invited_email.toLowerCase() && await activeAccount(user.id));
     }
     const sessions=grant.include_sessions && Array.isArray(diary.sessions)?diary.sessions:[];
     const measurements=grant.include_measurements && Array.isArray(diary.measurements)?diary.measurements:[];
@@ -100,7 +106,7 @@ Deno.serve(async(req:Request)=>{
       if(paths.length){
         // Sign in a single Storage request, not up to 100 sequential remote calls.
         const {data:signed,error:signError}=await admin.storage.from('body-progress-private').createSignedUrls(paths,300);
-        if(signError)console.warn('Could not sign some private progress photos:',signError.message);
+        if(signError)console.warn('Could not sign some private progress photos');
         (signed??[]).forEach((item,index)=>{
           if(item.signedUrl && paths[index])photoUrls[paths[index]]=item.signedUrl;
         });
@@ -116,8 +122,8 @@ Deno.serve(async(req:Request)=>{
       photoUrls,
       allowEdit,
     });
-  }catch(err){
-    console.error('training-share failure',err instanceof Error?err.message:'unknown');
+  }catch{
+    console.error('training-share failure');
     return response(req,{error:'Não foi possível acessar este compartilhamento.'},500);
   }
 });
