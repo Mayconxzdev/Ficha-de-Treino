@@ -1,5 +1,7 @@
 # TreinoFicha — treine gratuitamente pelo site ou aplicativo
 
+> **V10 em homologação:** veja [evidências e roteiro de lançamento](docs/RELEASE_V10.md), [backup administrativo](docs/OPERACAO_BACKUP_V10.md) e [ativação segura da exclusão de conta](docs/EXCLUSAO_CONTA_V10.md). Esta branch contém melhorias que ainda dependem de publicação coordenada; não confunda CI verde com ambiente público homologado.
+
 **[ABRIR O TREINOFICHA · GRATUITO](https://treinoficha.netlify.app)**
 
 Qualquer pessoa pode entrar com Google, **importar ou criar sua ficha**, registrar
@@ -21,7 +23,7 @@ de terceiros; o serviço não deve prometer capacidade ilimitada.
 
 Aplicativo em PT-BR para registrar exercícios, séries, cargas, histórico, evolução
 corporal, fichas importadas por PDF e variações de exercícios. Layout responsivo,
-cronômetro, catálogo visual, backup JSON e instalação no celular como PWA.
+cronômetro, catálogo visual, backup JSON, backup pessoal cifrado com fotos (V10) e instalação no celular como PWA.
 
 ## Visualização e compartilhamento V4
 
@@ -76,11 +78,9 @@ com outra conta não mistura os históricos.
 A sincronização guarda a ficha editável, séries marcadas, peso, medidas, sessões
 finalizadas e fichas arquivadas. Quando há versões locais e remotas distintas,
 o aplicativo mostra opções explícitas de mesclar/usar uma delas. `revision` protege
-contra edições concorrentes e existe exportação manual de backup JSON.
+contra edições concorrentes. Na V10 há um journal local e uma cópia transacional IndexedDB, além de exportação manual JSON ou cifrada.
 
-Novas contas começam com um **modelo personalizável** de cinco dias, baseado
-nas divisões A–E. O modelo não publica o PDF pessoal do desenvolvedor. O usuário
-pode editar todo exercício/equipamento ou importar uma ficha própria em PDF/texto.
+Novas contas começam sem a ficha particular do desenvolvedor, com opções de criar ou importar sua própria ficha. O usuário pode editar exercícios e equipamentos ou importar PDF/texto.
 
 Importante: os arquivos e cargas do site anterior em outro domínio **não são
 migrados automaticamente**. Para recuperar os valores de antes, leia
