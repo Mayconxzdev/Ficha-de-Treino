@@ -15,10 +15,14 @@ export function clearDeletedAccountStorage(storage:Storage,userId:string):void {
   }
   storage.setItem(deletedAccountKey(userId),'1');
 }
+const deletedInMemory=new Set<string>();
 export function isLocallyDeleted(userId:string):boolean {
+  if(deletedInMemory.has(userId))return true;
   try{return localStorage.getItem(deletedAccountKey(userId))==='1';}catch{return false;}
 }
-export function markAccountDeleted(userId:string):void {
+export async function markAccountDeleted(userId:string):Promise<void> {
+  deletedInMemory.add(userId);
   try{clearDeletedAccountStorage(localStorage,userId);}catch{}
   window.dispatchEvent(new CustomEvent('treinoficha-account-deleted',{detail:userId}));
+  await import('./localDiaryStore').then(m=>m.eraseLocalDiary(userId)).catch(()=>{});
 }
