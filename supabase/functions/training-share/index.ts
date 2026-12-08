@@ -97,9 +97,13 @@ Deno.serve(async(req:Request)=>{
     const photoUrls:Record<string,string>={};
     if(grant.include_photos && grant.include_measurements){
       const paths=sanitizedMeasures.flatMap((m:Record<string,unknown>)=>Array.isArray(m.photoPaths)?m.photoPaths:[]).filter((p:unknown):p is string=>typeof p==='string' && p.startsWith(`${grant.owner_id}/`)).slice(0,100);
-      for(const path of paths){
-        const {data}=await admin.storage.from('body-progress-private').createSignedUrl(path,300);
-        if(data?.signedUrl)photoUrls[path]=data.signedUrl;
+      if(paths.length){
+        // Sign in a single Storage request, not up to 100 sequential remote calls.
+        const {data:signed,error:signError}=await admin.storage.from('body-progress-private').createSignedUrls(paths,300);
+        if(signError)console.warn('Could not sign some private progress photos:',signError.message);
+        (signed??[]).forEach((item,index)=>{
+          if(item.signedUrl && paths[index])photoUrls[paths[index]]=item.signedUrl;
+        });
       }
     }
     return response(req,{
