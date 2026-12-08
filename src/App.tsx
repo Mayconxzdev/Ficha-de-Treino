@@ -423,12 +423,12 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     setActiveSplitId(newPlan.splits[0]?.id ?? '');
     setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id ?? '');
     setRestTimer(null); window.scrollTo({top:0});
-    setOnboardingOpen(false); window.localStorage.setItem(onboardingKey,'1'); return true;
+    setOnboardingOpen(false); try{window.localStorage.setItem(onboardingKey,'1');}catch{} return true;
   }, [archiveBeforePlanChange,onboardingKey]);
 
   const closeOnboarding = useCallback(() => {
     setOnboardingOpen(false);
-    window.localStorage.setItem(onboardingKey,'1');
+    try{window.localStorage.setItem(onboardingKey,'1');}catch{}
   },[onboardingKey]);
 
   const startEmptyPlan = useCallback(() => {
@@ -525,10 +525,10 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
   const handleAddMeasurement = useCallback((entry:BodyMeasurement) => { setMeasurements(prev=>[entry,...prev]); },[]);
   const handleRestoreBackup = useCallback((doc:DiaryDocument) => {
-    setArchivedPlans(prev => [...doc.archivedPlans,archivePlan(ownPlan),...prev.filter(p=>!doc.archivedPlans.some(old=>old.id===p.id))]);
+    setArchivedPlans(doc.archivedPlans); // Both restore paths already merge and archive changed plans.
     setOwnPlan(doc.plan);setProgressMap(doc.progress);setSessions(doc.sessions);
     setMeasurements(doc.measurements);setSessionDates(doc.sessionDates);setActiveSplitId(doc.activeSplitId);
-  },[ownPlan]);
+  },[]);
 
   const handleExitSharedPreview = useCallback(() => {
     if (typeof window !== 'undefined') {
