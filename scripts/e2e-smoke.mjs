@@ -254,6 +254,8 @@ try {
   await editor.getByRole('button',{name:/Personalizar alvos de cada rodada/}).click();
   await editor.getByLabel('Tempo alvo (s)',{exact:true}).first().fill('30');
   await snapshot(app,'16-personal-editor');
+  // Simulate the real hosting badge in local CI; do not replace the production iframe.
+  await app.evaluate(()=>{if(!document.querySelector('#nl-badge-frame')){const f=document.createElement('iframe');f.id='nl-badge-frame';f.title='Hosting badge fixture';f.style.cssText='position:fixed;right:0;bottom:0;width:197px;height:64px;z-index:2147483645;border:0';document.body.append(f);}});
   await editor.getByRole('button',{name:'Salvar alteração'}).click();
   await workspace.getByText('Salva no Supabase',{exact:true}).waitFor({timeout:15000});
   const coach=trainerWrites.at(-1).plan.splits[0].exercises[0];
