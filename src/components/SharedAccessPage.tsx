@@ -30,12 +30,23 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
   const [selectedId,setSelectedId]=useState<string>('');
   const [mobileDetailOpen,setMobileDetailOpen]=useState(false);
   const [darkMode,setDarkMode]=useState<boolean>(()=>{
-    try{return window.localStorage.getItem('ficha_theme_v1')==='dark';}catch{return false;}
+    try{
+      const saved=window.localStorage.getItem('ficha_theme_v1');
+      if(saved==='dark')return true;
+      if(saved==='system')return window.matchMedia?.('(prefers-color-scheme: dark)').matches??false;
+      return false;
+    }catch{return false;}
   });
   useEffect(()=>{
     document.documentElement.classList.toggle('dark',darkMode);
-    try{window.localStorage.setItem('ficha_theme_v1',darkMode?'dark':'light');}catch{}
   },[darkMode]);
+  const toggleTheme=()=>{
+    setDarkMode(v=>{
+      const next=!v;
+      try{window.localStorage.setItem('ficha_theme_v1',next?'dark':'light');}catch{}
+      return next;
+    });
+  };
   const reload=useCallback(async()=>{
     setWorking(true);setError('');
     try {
@@ -129,7 +140,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
         <div className="flex items-center gap-2 shrink-0">
           <PwaStatusBadge/>
           <button type="button" title="Atualizar dados compartilhados" onClick={()=>void reload()} disabled={working} className="min-h-10 px-2.5 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs flex items-center gap-1.5"><RefreshCw size={14} className={working?'animate-spin':''}/><span className="hidden sm:inline">Atualizar</span></button>
-          <button type="button" title={darkMode?'Modo claro':'Modo escuro'} aria-label={darkMode?'Ativar modo claro':'Ativar modo escuro'} onClick={()=>setDarkMode(v=>!v)} className="min-h-10 min-w-10 rounded-xl border border-stone-200 dark:border-zinc-800 flex items-center justify-center">{darkMode?<Sun size={16}/>:<Moon size={16}/>}</button>
+          <button type="button" title={darkMode?'Modo claro':'Modo escuro'} aria-label={darkMode?'Ativar modo claro':'Ativar modo escuro'} onClick={toggleTheme} className="min-h-10 min-w-10 rounded-xl border border-stone-200 dark:border-zinc-800 flex items-center justify-center">{darkMode?<Sun size={16}/>:<Moon size={16}/>}</button>
           <button type="button" onClick={onExit} className="min-h-10 px-3 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-medium flex items-center gap-1"><ArrowLeft size={14}/><span className="hidden sm:inline">Minha conta</span></button>
         </div>
       </div>

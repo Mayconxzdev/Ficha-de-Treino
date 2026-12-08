@@ -1,6 +1,5 @@
-import {hasCompletedStage} from './utils/metricHistory';
-import {GuidedWorkout} from './components/GuidedWorkout';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hasCompletedStage } from './utils/metricHistory';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -10,7 +9,6 @@ import {
   Pencil,
   MoreHorizontal,
   Plus,
-  RotateCcw,
   FolderPlus,
   UserRound,
   UsersRound,
@@ -35,8 +33,9 @@ import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
 import { userStorageKey, isLocallyDeleted } from './cloud/scopedStorage';
 import {loadLocalDiary,persistLocalDiary,type LocalDiaryRecord} from './cloud/localDiaryStore';
-import { archivePlan, createWorkoutSession, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate, nextWorkoutProgress } from './utils/diary';
-import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from './types/diary';
+import { archivePlan, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate } from './utils/diary';
+import { getSplitSessionContext, trackingReducer, type WorkoutTrackingState } from './utils/sessionLifecycle';
+import type { BodyMeasurement, DiaryDocument, PlanArchive } from './types/diary';
 import type {
   ProgressMap,
   SetEntry,
@@ -63,8 +62,11 @@ const STORAGE_KEYS = {
   progress: 'ficha_progress_v2',
   activeSplit: 'ficha_active_split_v2',
   theme: 'ficha_theme_v1',
+  chime: 'ficha_pref_chime_v1',
   noticeDismissed: 'ficha_notice_dismissed_v2',
 };
+
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 function loadJson<T>(key: string, fallback: T, userId: string): T {
   try {
@@ -93,6 +95,9 @@ function playGentleChime() {
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      ctx.close().catch(() => {});
+    };
     osc.start();
     osc.stop(ctx.currentTime + 0.36);
   } catch {
@@ -140,16 +145,22 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     ? `ficha_shared_progress_${plan.id}`
     : STORAGE_KEYS.progress;
 
-  const [progressMap, setProgressMap] = useState<ProgressMap>(() =>
-    (!isSharedView?initial?.progress:undefined)??loadJson<ProgressMap>(progressStorageKey, {}, userId)
+  const [tracking, dispatchTracking] = useReducer(
+    trackingReducer,
+    undefined,
+    (): WorkoutTrackingState => ({
+      progressMap: (!isSharedView ? initial?.progress : undefined) ?? loadJson<ProgressMap>(progressStorageKey, {}, userId),
+      sessions: initial?.sessions ?? loadJson(HISTORY_STORAGE_KEY, [], userId),
+      sessionDates: initial?.sessionDates ?? loadJson(DATES_STORAGE_KEY, {}, userId),
+      activeSessionIds: initial?.activeSessionIds ?? {},
+    })
   );
-  const ownProgressRef=useRef(initial?.progress??loadJson<ProgressMap>(STORAGE_KEYS.progress,{},userId));
-  if(!isSharedView)ownProgressRef.current=progressMap;
-  const [sessions, setSessions] = useState<WorkoutSession[]>(() => initial?.sessions??loadJson(HISTORY_STORAGE_KEY, [], userId));
-  const lastExerciseSet=useMemo(()=>indexLastExerciseSets(sessions),[sessions]);
+  const { progressMap, sessions, sessionDates, activeSessionIds } = tracking;
+  const ownTrackingRef = useRef<WorkoutTrackingState>(tracking);
+  if (!isSharedView) ownTrackingRef.current = tracking;
+
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => initial?.measurements??loadJson(MEASURES_STORAGE_KEY, [], userId));
   const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => initial?.archivedPlans??loadJson(ARCHIVES_STORAGE_KEY, [], userId));
-  const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => initial?.sessionDates??loadJson(DATES_STORAGE_KEY, {}, userId));
   const [activeSplitId, setActiveSplitId] = useState<string>(() => {
     if (sharedSession) {
       return sharedSession.plan.splits[0]?.id ?? '';
@@ -165,13 +176,21 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     }
     return initialPlan.splits[0]?.id ?? '';
   });
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const saved = readLocalString(STORAGE_KEYS.theme);
-    return saved === 'dark';
+    return saved === 'dark' || saved === 'system' ? saved : 'light';
   });
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false
+  );
+  const darkMode = themeMode === 'dark' || (themeMode === 'system' && systemDark);
+  const [chimeEnabled, setChimeEnabled] = useState<boolean>(() => readLocalString(STORAGE_KEYS.chime) !== '0');
   const [noticeDismissed, setNoticeDismissed] = useState<boolean>(() => {
     return readLocalString(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
   });
+  const [dismissedStaleKey, setDismissedStaleKey] = useState<string | null>(null);
 
   // React to URL hash changes (e.g., entering/exiting a shared link)
   useEffect(() => {
@@ -181,12 +200,13 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       if (parsed) {
         setActiveSplitId(parsed.plan.splits[0]?.id ?? '');
         setSelectedExerciseId(parsed.plan.splits[0]?.exercises[0]?.id ?? '');
-        setProgressMap(
-          loadJson<ProgressMap>(`ficha_shared_progress_${parsed.plan.id}`, {}, userId)
-        );
+        dispatchTracking({
+          type: 'SET_PROGRESS_MAP',
+          progressMap: loadJson<ProgressMap>(`ficha_shared_progress_${parsed.plan.id}`, {}, userId),
+        });
         setRestTimer(null);
       } else {
-        setProgressMap(ownProgressRef.current);
+        dispatchTracking({ type: 'HYDRATE', state: ownTrackingRef.current });
         setActiveSplitId(ownPlan.splits[0]?.id ?? '');
         setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
         setRestTimer(null);
@@ -204,6 +224,37 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     [plan.splits, activeSplitId]
   );
 
+  const activeSplitSessionId = activeSplit ? activeSessionIds[activeSplit.id] : undefined;
+  const lastExerciseSet = useMemo(
+    () =>
+      indexLastExerciseSets(
+        sessions,
+        activeSplitSessionId ? { excludeSessionIds: [activeSplitSessionId] } : undefined
+      ),
+    [sessions, activeSplitSessionId]
+  );
+
+  const [clockNowMs, setClockNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const refreshClock = () => setClockNowMs(Date.now());
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshClock();
+    };
+    window.addEventListener('focus', refreshClock);
+    document.addEventListener('visibilitychange', onVisibility);
+    const id = window.setInterval(refreshClock, 60_000);
+    return () => {
+      window.removeEventListener('focus', refreshClock);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(id);
+    };
+  }, []);
+
+  const splitSessionContext = useMemo(
+    () => (activeSplit && !isSharedView ? getSplitSessionContext(activeSplit, tracking, clockNowMs) : null),
+    [activeSplit, isSharedView, tracking, clockNowMs]
+  );
+
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
     () => activeSplit?.exercises[0]?.id ?? ''
   );
@@ -214,7 +265,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const [shareOpen, setShareOpen] = useState(false);
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
   const [trainerOpen, setTrainerOpen] = useState(false);
-  const [guidedOpen,setGuidedOpen]=useState(false);
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [diaryOpen, setDiaryOpen] = useState(false);
@@ -225,14 +275,30 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   useEffect(()=>{const stop=()=>setRestTimer(null);window.addEventListener('tf-protocol-start',stop);return()=>window.removeEventListener('tf-protocol-start',stop);},[]);
 
   const diaryDocument = useMemo<DiaryDocument>(() => ({
-    schemaVersion: 3, plan: ownPlan, progress: progressMap, sessions, measurements,
-    archivedPlans, sessionDates, activeSplitId,
-  }), [ownPlan, progressMap, sessions, measurements, archivedPlans, sessionDates, activeSplitId]);
+    schemaVersion: 3,
+    plan: ownPlan,
+    progress: isSharedView ? ownTrackingRef.current.progressMap : progressMap,
+    sessions,
+    measurements,
+    archivedPlans,
+    sessionDates,
+    ...(Object.keys(activeSessionIds).length ? { activeSessionIds } : {}),
+    activeSplitId,
+  }), [ownPlan, isSharedView, progressMap, sessions, measurements, archivedPlans, sessionDates, activeSessionIds, activeSplitId]);
 
   const applyDiary = useCallback((doc: DiaryDocument) => {
-    setOwnPlan(doc.plan); setProgressMap(doc.progress); setSessions(doc.sessions);
-    setMeasurements(doc.measurements); setArchivedPlans(doc.archivedPlans);
-    setSessionDates(doc.sessionDates);
+    setOwnPlan(doc.plan);
+    dispatchTracking({
+      type: 'HYDRATE',
+      state: {
+        progressMap: doc.progress,
+        sessions: doc.sessions,
+        sessionDates: doc.sessionDates,
+        activeSessionIds: doc.activeSessionIds ?? {},
+      },
+    });
+    setMeasurements(doc.measurements);
+    setArchivedPlans(doc.archivedPlans);
     setActiveSplitId(doc.plan.splits.some(s => s.id === doc.activeSplitId) ? doc.activeSplitId : (doc.plan.splits[0]?.id ?? ''));
     setSelectedExerciseId(doc.plan.splits[0]?.exercises[0]?.id ?? '');
     setRestTimer(null);
@@ -252,19 +318,33 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     return()=>{active=false;};
   },[diaryDocument,isSharedView,userId]);
 
-  // Sync dark mode class on <html>
+  // Track system theme preference & sync <html> dark class
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#0d0d0e' : '#FAFAF9');
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.theme,
-        darkMode ? 'dark' : 'light'
-      );
+      window.localStorage.setItem(STORAGE_KEYS.theme, themeMode);
     } catch {
       // ignore storage errors
     }
-  }, [darkMode]);
+  }, [darkMode, themeMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.chime, chimeEnabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [chimeEnabled]);
 
   // Shared previews are isolated; the personal journal is the only current personal snapshot.
   useEffect(()=>{
@@ -320,11 +400,11 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   // Gentle chime when rest hits zero
   useEffect(() => {
     const currRemaining = restTimer?.remaining ?? 0;
-    if (prevRemainingRef.current > 0 && currRemaining === 0 && restTimer) {
+    if (prevRemainingRef.current > 0 && currRemaining === 0 && restTimer && chimeEnabled) {
       playGentleChime();
     }
     prevRemainingRef.current = currRemaining;
-  }, [restTimer?.remaining]);
+  }, [restTimer?.remaining, chimeEnabled]);
 
   const selectedExercise = useMemo(() => {
     if (!activeSplit) return null;
@@ -363,51 +443,52 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
   const handleToggleSet = useCallback(
     (exercise: WorkoutExercise, setIndex: number) => {
-      if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
-      const {nextProgress,completedNow}=toggleSetCompletion(progressMap,exercise,setIndex);
-      setProgressMap(nextProgress);
-      if(completedNow){const p=getPrescription(exercise);const seconds=restForGroupedSet(activeSplit,exercise,setIndex,nextProgress);if(seconds>0&&!p.canTimer)startRest(seconds,exercise.name);}
+      if (!activeSplit) return;
+      const { nextProgress, completedNow } = toggleSetCompletion(progressMap, exercise, setIndex);
+      if (isSharedView) {
+        dispatchTracking({ type: 'SET_PROGRESS_MAP', progressMap: nextProgress });
+      } else {
+        dispatchTracking({ type: 'TOGGLE_SET', plan: ownPlan, split: activeSplit, exercise, setIndex });
+      }
+      if (completedNow) {
+        const p = getPrescription(exercise);
+        const seconds = restForGroupedSet(activeSplit, exercise, setIndex, nextProgress);
+        if (seconds > 0 && !p.canTimer) startRest(seconds, exercise.name);
+      }
     },
-    [startRest,activeSplit,isSharedView,progressMap]
+    [startRest, activeSplit, isSharedView, ownPlan, progressMap]
   );
 
   const handleWeightChange = useCallback(
     (exercise: WorkoutExercise, weight: string) => {
-      if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
-      setProgressMap((prev) => updateExerciseWeight(prev, exercise, weight));
+      if (!activeSplit) return;
+      if (isSharedView) {
+        dispatchTracking({ type: 'SET_PROGRESS_MAP', progressMap: updateExerciseWeight(progressMap, exercise, weight) });
+      } else {
+        dispatchTracking({ type: 'UPDATE_WEIGHT', plan: ownPlan, split: activeSplit, exercise, weight });
+      }
     },
-    [activeSplit, isSharedView]
+    [activeSplit, isSharedView, ownPlan, progressMap]
   );
 
-  const handleSetChange = useCallback((exercise: WorkoutExercise, index: number, patch: Partial<SetEntry>) => {
-    if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
-    setProgressMap(prev=>updateSetProgress(prev,exercise,index,patch));
-  },[activeSplit,isSharedView]);
+  const handleSetChange = useCallback(
+    (exercise: WorkoutExercise, index: number, patch: Partial<SetEntry>) => {
+      if (!activeSplit) return;
+      if (isSharedView) {
+        dispatchTracking({ type: 'SET_PROGRESS_MAP', progressMap: updateSetProgress(progressMap, exercise, index, patch) });
+      } else {
+        dispatchTracking({ type: 'UPDATE_SET', plan: ownPlan, split: activeSplit, exercise, index, patch });
+      }
+    },
+    [activeSplit, isSharedView, ownPlan, progressMap]
+  );
 
-  const archiveCurrentMarks = useCallback((split = activeSplit, planSnapshot = plan) => {
-    if (!split || isSharedView) return false;
-    const session = createWorkoutSession(split, planSnapshot, progressMap, sessionDates[split.id] ?? localDate());
-    if (!session) return false;
-    setSessions(prev => [session, ...prev]);
-    return true;
-  }, [activeSplit, plan, progressMap, sessionDates, isSharedView]);
-
-  const handleResetSplit = useCallback(() => {
-    if (!activeSplit) return;
-    archiveCurrentMarks();
-    setProgressMap(prev => nextWorkoutProgress(prev, activeSplit));
-    setSessionDates(prev => ({...prev,[activeSplit.id]:localDate()}));
-    setRestTimer(null);
-  }, [activeSplit, archiveCurrentMarks]);
-
-  const handleFinishSplit = useCallback(() => {
+  const handleStartNewSession = useCallback(() => {
     if (!activeSplit || isSharedView) return;
-    if (!activeSplit.exercises.some(ex => {const v=getExerciseProgress(progressMap,ex);return v.completedSets.some(Boolean)||v.setEntries?.some(hasCompletedStage);})) {
-      window.alert('Confirme ao menos uma série ou etapa antes de finalizar o treino.'); return;
-    }
-    if (!window.confirm('Finalizar e salvar esta sessão no histórico? Suas cargas serão mantidas para o próximo treino.')) return;
-    handleResetSplit(); setDiaryOpen(true);
-  }, [activeSplit, progressMap, handleResetSplit, isSharedView]);
+    dispatchTracking({ type: 'START_NEW_SESSION', plan: ownPlan, split: activeSplit });
+    setDismissedStaleKey(null);
+    setRestTimer(null);
+  }, [activeSplit, isSharedView, ownPlan]);
 
   const handleSelectExercise = useCallback((exerciseId: string) => {
     setSelectedExerciseId(exerciseId);
@@ -416,32 +497,41 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     }
   }, []);
 
-  const archiveBeforePlanChange = useCallback(() => {
-    setArchivedPlans(prev => [archivePlan(ownPlan),...prev]);
-    ownPlan.splits.forEach(split => archiveCurrentMarks(split, ownPlan));
-  }, [ownPlan, archiveCurrentMarks]);
-
   const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan): boolean => {
-    if (!window.confirm('Importar esta ficha? A anterior e as séries marcadas serão arquivadas.')) return false;
-    archiveBeforePlanChange(); setOwnPlan(newPlan); setProgressMap({}); setSessionDates({});
+    if (!window.confirm('Importar esta ficha? A anterior e o histórico das sessões registradas permanecem preservados.')) return false;
+    setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+    dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
+    setOwnPlan(newPlan);
     setActiveSplitId(newPlan.splits[0]?.id ?? '');
     setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id ?? '');
-    setRestTimer(null); window.scrollTo({top:0});
-    setOnboardingOpen(false); try{window.localStorage.setItem(onboardingKey,'1');}catch{} return true;
-  }, [archiveBeforePlanChange,onboardingKey]);
+    setDismissedStaleKey(null);
+    setRestTimer(null);
+    window.scrollTo({ top: 0 });
+    setOnboardingOpen(false);
+    try { window.localStorage.setItem(onboardingKey, '1'); } catch {}
+    return true;
+  }, [ownPlan, onboardingKey]);
 
   const closeOnboarding = useCallback(() => {
     setOnboardingOpen(false);
-    try{window.localStorage.setItem(onboardingKey,'1');}catch{}
-  },[onboardingKey]);
+    try { window.localStorage.setItem(onboardingKey, '1'); } catch {}
+  }, [onboardingKey]);
 
   const startEmptyPlan = useCallback(() => {
     if (hasUserData(diaryDocument) && !window.confirm('Criar uma ficha vazia? A ficha anterior será arquivada.')) return;
-    if(hasUserData(diaryDocument)) archiveBeforePlanChange();
-    const splitId=`split-${crypto.randomUUID()}`;
-    setOwnPlan({id:`plan-${crypto.randomUUID()}`,studentName:'Minha ficha',planTitle:'Ficha personalizada',goal:'',cycle:'',source:'custom',updatedAt:new Date().toISOString(),splits:[{id:splitId,code:'Treino A',title:'Treino personalizado',focus:'',exercises:[]}]});
-    setProgressMap({});setSessionDates({});setActiveSplitId(splitId);setSelectedExerciseId('');closeOnboarding();
-  },[diaryDocument,archiveBeforePlanChange,closeOnboarding]);
+    if (hasUserData(diaryDocument)) {
+      setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+      dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
+    } else {
+      dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
+    }
+    const splitId = `split-${crypto.randomUUID()}`;
+    setOwnPlan({ id: `plan-${crypto.randomUUID()}`, studentName: 'Minha ficha', planTitle: 'Ficha personalizada', goal: '', cycle: '', source: 'custom', updatedAt: new Date().toISOString(), splits: [{ id: splitId, code: 'Treino A', title: 'Treino personalizado', focus: '', exercises: [] }] });
+    setActiveSplitId(splitId);
+    setSelectedExerciseId('');
+    setDismissedStaleKey(null);
+    closeOnboarding();
+  }, [diaryDocument, ownPlan, closeOnboarding]);
 
   const addSplit = useCallback(() => {
     if (isSharedView) return;
@@ -453,13 +543,15 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   },[isSharedView,ownPlan.splits]);
 
   const removeSplit = useCallback(() => {
-    if(!activeSplit || ownPlan.splits.length<=1 || isSharedView) return;
-    if(!window.confirm(`Excluir ${activeSplit.code}? A versão anterior da ficha ficará arquivada.`)) return;
-    archiveBeforePlanChange();
-    const next=ownPlan.splits.filter(s=>s.id!==activeSplit.id);
-    setOwnPlan(prev=>({...prev,source:'custom',updatedAt:new Date().toISOString(),splits:next}));
-    setActiveSplitId(next[0]?.id??'');setSelectedExerciseId(next[0]?.exercises[0]?.id??'');
-  },[activeSplit,ownPlan,archiveBeforePlanChange,isSharedView]);
+    if (!activeSplit || ownPlan.splits.length <= 1 || isSharedView) return;
+    if (!window.confirm(`Excluir ${activeSplit.code}? A versão anterior da ficha ficará arquivada.`)) return;
+    setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+    dispatchTracking({ type: 'REMOVE_SPLIT_TRACKING', oldPlan: ownPlan, split: activeSplit });
+    const next = ownPlan.splits.filter(s => s.id !== activeSplit.id);
+    setOwnPlan(prev => ({ ...prev, source: 'custom', updatedAt: new Date().toISOString(), splits: next }));
+    setActiveSplitId(next[0]?.id ?? '');
+    setSelectedExerciseId(next[0]?.exercises[0]?.id ?? '');
+  }, [activeSplit, ownPlan, isSharedView]);
 
   const handleAddExerciseToActiveSplit = useCallback(
     (newExercise: WorkoutExercise) => {
@@ -480,18 +572,43 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
   const handleEditExercise = useCallback((updated: WorkoutExercise) => {
     if (!activeSplit || isSharedView) return;
-    const previous=activeSplit.exercises.find(ex=>ex.id===updated.id);
-    if (previous && (previous.templateId!==updated.templateId || previous.equipment!==updated.equipment || previous.name!==updated.name)) {
-      // Old workout is an immutable snapshot. A changed movement must not inherit its active series.
-      const current=getExerciseProgress(progressMap,previous);
-      if (current.completedSets.some(Boolean) && !window.confirm('Trocar exercício com séries marcadas? As marcações desse exercício serão reiniciadas; finalize o treino se quiser registrar o histórico antes.')) return;
-      setProgressMap(prev=>{const next={...prev};delete next[updated.id];return next;});
+    const previous = activeSplit.exercises.find(ex => ex.id === updated.id);
+    const identityChanged = Boolean(
+      previous && (previous.templateId !== updated.templateId || previous.equipment !== updated.equipment || previous.name !== updated.name)
+    );
+    const prevProg = previous ? getExerciseProgress(progressMap, previous) : null;
+    const previousHadMarks = Boolean(
+      prevProg && (prevProg.completedSets.some(Boolean) || prevProg.setEntries?.some(hasCompletedStage))
+    );
+    if (identityChanged && previousHadMarks) {
+      if (!window.confirm('Trocar este exercício reiniciará as marcações apenas deste card (as sessões já registradas seguem salvas no histórico). Continuar?')) return;
     }
-    setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s =>
-      s.id === activeSplit.id ? {...s,exercises:s.exercises.map(ex => ex.id===updated.id ? updated : ex)} : s
-    )}));
+    const detachFirst = Boolean(
+      splitSessionContext?.activeSession &&
+      (splitSessionContext.isComplete || splitSessionContext.isStalePreviousSession || (identityChanged && previousHadMarks))
+    );
+    if (detachFirst) {
+      dispatchTracking({ type: 'DETACH_SPLIT_SESSION', splitId: activeSplit.id });
+    }
+    const nextPlan: WorkoutPlan = {
+      ...ownPlan,
+      source: 'custom',
+      updatedAt: localDate(),
+      splits: ownPlan.splits.map(s =>
+        s.id === activeSplit.id
+          ? { ...s, exercises: s.exercises.map(ex => ex.id === updated.id ? updated : ex) }
+          : s
+      ),
+    };
+    const updatedSplit = nextPlan.splits.find(s => s.id === activeSplit.id)!;
+    setOwnPlan(nextPlan);
+    if (identityChanged) {
+      dispatchTracking({ type: 'CLEAR_EXERCISE_PROGRESS', plan: nextPlan, split: updatedSplit, exerciseId: updated.id });
+    } else if (!detachFirst) {
+      dispatchTracking({ type: 'SYNC_SPLIT', plan: nextPlan, split: updatedSplit });
+    }
     setEditingExerciseId(null);
-  }, [activeSplit,isSharedView,progressMap]);
+  }, [activeSplit, isSharedView, ownPlan, progressMap, splitSessionContext]);
 
   const handleMoveExercise = useCallback((id: string, delta: -1 | 1) => {
     if (!activeSplit || isSharedView) return;
@@ -504,15 +621,22 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     })}));
   }, [activeSplit,isSharedView]);
 
-  const handleRemoveExercise = useCallback((exerciseId:string) => {
+  const handleRemoveExercise = useCallback((exerciseId: string) => {
     if (!activeSplit || isSharedView) return;
-    if (!window.confirm('Remover este exercício da ficha? As sessões já salvas não serão alteradas.')) return;
-    setArchivedPlans(prev => [archivePlan(ownPlan),...prev]);
-    setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s =>
-      s.id===activeSplit.id ? {...s,exercises:s.exercises.filter(ex=>ex.id!==exerciseId)} : s
-    )}));
+    if (!window.confirm('Remover este exercício da ficha? As sessões já registradas no histórico continuam salvas.')) return;
+    setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+    const nextPlan: WorkoutPlan = {
+      ...ownPlan,
+      source: 'custom',
+      updatedAt: localDate(),
+      splits: ownPlan.splits.map(s =>
+        s.id === activeSplit.id ? { ...s, exercises: s.exercises.filter(ex => ex.id !== exerciseId) } : s
+      ),
+    };
+    setOwnPlan(nextPlan);
+    dispatchTracking({ type: 'REMOVE_EXERCISE', oldPlan: ownPlan, newPlan: nextPlan, splitId: activeSplit.id, exerciseId });
     setMobileDetailOpen(false);
-  }, [activeSplit,isSharedView,ownPlan]);
+  }, [activeSplit, isSharedView, ownPlan]);
 
   const handleEditSplit = useCallback(() => {
     if (!activeSplit || isSharedView) return;
@@ -530,8 +654,18 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const handleAddMeasurement = useCallback((entry:BodyMeasurement) => { setMeasurements(prev=>[entry,...prev]); },[]);
   const handleRestoreBackup = useCallback((doc:DiaryDocument) => {
     setArchivedPlans(doc.archivedPlans); // Both restore paths already merge and archive changed plans.
-    setOwnPlan(doc.plan);setProgressMap(doc.progress);setSessions(doc.sessions);
-    setMeasurements(doc.measurements);setSessionDates(doc.sessionDates);setActiveSplitId(doc.activeSplitId);
+    setOwnPlan(doc.plan);
+    dispatchTracking({
+      type: 'HYDRATE',
+      state: {
+        progressMap: doc.progress,
+        sessions: doc.sessions,
+        sessionDates: doc.sessionDates,
+        activeSessionIds: doc.activeSessionIds ?? {},
+      },
+    });
+    setMeasurements(doc.measurements);
+    setActiveSplitId(doc.activeSplitId);
   },[]);
 
   const handleExitSharedPreview = useCallback(() => {
@@ -542,13 +676,13 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         window.location.pathname + window.location.search
       );
       setSharedSession(null);
-      setProgressMap(ownProgressRef.current);
+      dispatchTracking({ type: 'HYDRATE', state: ownTrackingRef.current });
       setActiveSplitId(ownPlan.splits[0]?.id ?? '');
       setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
       setRestTimer(null);
       window.scrollTo({ top: 0 });
     }
-  }, [ownPlan, userId]);
+  }, [ownPlan]);
 
   const dismissNotice = () => {
     setNoticeDismissed(true);
@@ -574,7 +708,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
             </a>
             <button
               type="button"
-              onClick={() => setDarkMode((previous) => !previous)}
+              onClick={() => setThemeMode(darkMode ? 'light' : 'dark')}
               aria-label={darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
               title={darkMode ? 'Modo claro' : 'Modo escuro'}
               className="h-10 w-10 flex items-center justify-center rounded-xl text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100"
@@ -709,7 +843,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
             </section>
           </div>
         )}
-        {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Eu → Conta e exporte um backup agora.</button>}
+        {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Eu → Backup e sincronização e exporte uma cópia agora.</button>}
         {/* Quiet Contextual Notice when on default template */}
         {!isSharedView && plan.source === 'template' && !noticeDismissed && (
           <div className="mb-6 rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-3 flex items-center justify-between gap-3">
@@ -787,9 +921,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                           <span>Exercício</span>
                         </button>
 
-                        {activeSplit.exercises.length>0&&<button type="button" onClick={()=>{window.dispatchEvent(new Event("tf-rest-start"));setRestTimer(null);setGuidedOpen(true);}} className="min-h-10 px-3 rounded-xl border border-neutral-900 dark:border-neutral-200 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold">Treino guiado</button>}
-                        <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
-
                         <button
                           type="button"
                           onClick={() => setExportPdfOpen(true)}
@@ -817,7 +948,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                           <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 min-w-[220px] z-40 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-700 p-1.5 shadow-xl space-y-1">
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setGlossaryOpen(true); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><BookOpen size={14}/> Guia de siglas e métodos</button>
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
-                            <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleResetSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><RotateCcw size={14}/> Reiniciar marcações</button>
+                            {splitSessionContext?.hasMarks && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleStartNewSession(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><CheckCircle2 size={14}/> Iniciar nova sessão</button>}
                             {ownPlan.splits.length > 1 && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); removeSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">Excluir esta divisão</button>}
                           </div>
                         </details>
@@ -828,15 +959,36 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
                 {/* Progress Meter */}
                 <div className="space-y-2">
-                  <div className="flex items-baseline justify-between text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-                    <span>
-                      {splitSummary.completedExercises} de{' '}
-                      {splitSummary.totalExercises} exercícios concluídos
-                    </span>
-                    <span className="font-mono font-medium text-neutral-700 dark:text-neutral-300">
-                      {splitSummary.completedSets}/{splitSummary.totalSets} séries ·{' '}
-                      {splitSummary.percent}%
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span>
+                        {splitSummary.completedExercises} de{' '}
+                        {splitSummary.totalExercises} exercícios concluídos
+                      </span>
+                      {splitSummary.totalSets > 0 && splitSummary.percent === 100 && (
+                        <span
+                          role="status"
+                          className="inline-flex items-center gap-1 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 px-2.5 py-0.5 text-[11px] font-semibold"
+                        >
+                          <CheckCircle2 className="w-3 h-3" /> Treino concluído
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-medium text-neutral-700 dark:text-neutral-300">
+                        {splitSummary.completedSets}/{splitSummary.totalSets} séries ·{' '}
+                        {splitSummary.percent}%
+                      </span>
+                      {!isSharedView && splitSummary.totalSets > 0 && splitSummary.percent === 100 && (
+                        <button
+                          type="button"
+                          onClick={handleStartNewSession}
+                          className="text-xs font-medium text-neutral-900 dark:text-neutral-100 underline underline-offset-2 hover:opacity-75"
+                        >
+                          Nova sessão
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div
                     className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden"
@@ -847,40 +999,37 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                     aria-label="Progresso do treino atual"
                   >
                     <div
-                      className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-200"
+                      className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-200 motion-reduce:transition-none"
                       style={{ width: `${splitSummary.percent}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              {!isSharedView && sessionDates[activeSplit.id] && sessionDates[activeSplit.id] !== localDate() && splitSummary.completedSets > 0 && (
-                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 p-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-amber-900 dark:text-amber-300">Marcações de {sessionDates[activeSplit.id].split('-').reverse().join('/')}. Finalize para guardar o treino anterior antes de iniciar um novo dia.</p>
-                  <button type="button" onClick={handleFinishSplit} className="text-xs font-semibold text-amber-900 dark:text-amber-200 underline">Finalizar anterior</button>
-                </div>
-              )}
-              {/* Workout Complete Callout */}
-              {splitSummary.totalSets > 0 && splitSummary.percent === 100 && (
-                <div className="rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 px-4 py-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-5 h-5 text-neutral-900 dark:text-white shrink-0" />
-                    <div>
-                      <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                        {activeSplit.code} finalizado
-                      </p>
-                      <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                        Todas as {splitSummary.totalSets} séries foram concluídas.
-                      </p>
-                    </div>
+              {!isSharedView
+                && splitSessionContext?.isStalePreviousSession
+                && splitSessionContext.sessionDate
+                && dismissedStaleKey !== `${activeSplit.id}:${splitSessionContext.sessionDate}` && (
+                <div className="rounded-xl bg-neutral-50 dark:bg-[#171717] border border-neutral-300 dark:border-neutral-700 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <p className="text-xs text-neutral-700 dark:text-neutral-300">
+                    Sessão de {splitSessionContext.sessionDate.split('-').reverse().join('/')} já registrada no histórico.
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDismissedStaleKey(`${activeSplit.id}:${splitSessionContext.sessionDate}`)}
+                      className="min-h-9 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    >
+                      Continuar sessão
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStartNewSession}
+                      className="min-h-9 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-200"
+                    >
+                      Iniciar nova sessão
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleResetSplit}
-                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
-                  >
-                    Zerar treino
-                  </button>
                 </div>
               )}
 
@@ -1150,17 +1299,22 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         diary={diaryDocument} cloud={cloud} userId={userId} onClose={() => setDiaryOpen(false)}
         onAddMeasurement={handleAddMeasurement}
         onDeleteMeasurement={(id) => setMeasurements(prev => prev.filter(item => item.id !== id))}
-        onUpdateSession={(id, patch) => setSessions(prev => prev.map(s => s.id === id ? {...s,...patch} : s))}
-        onDeleteSession={(id) => setSessions(prev => prev.filter(s => s.id !== id))}
+        onUpdateSession={(id, patch) => dispatchTracking({ type: 'UPDATE_SESSION', id, patch })}
+        onDeleteSession={(id) => dispatchTracking({ type: 'DELETE_SESSION', id, plan: ownPlan })}
         onRestore={handleRestoreBackup}
         onExportPdf={() => { setDiaryOpen(false); setExportPdfOpen(true); }}
+        onSharePlan={() => { setDiaryOpen(false); setShareOpen(true); }}
+        onImportPlan={() => { setDiaryOpen(false); setImportOpen(true); }}
         onOpenGlossary={() => { setDiaryOpen(false); setGlossaryOpen(true); }}
+        themeMode={themeMode}
+        onThemeChange={setThemeMode}
+        chimeEnabled={chimeEnabled}
+        onChimeChange={setChimeEnabled}
       />}
       {!isSharedView && editingExerciseId && (() => {
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
-      {guidedOpen&&activeSplit&&!isSharedView&&<GuidedWorkout key={activeSplit.id} split={activeSplit} progress={progressMap} onChange={handleSetChange} previous={indexLastExerciseSets(sessions)} onClose={()=>setGuidedOpen(false)}/>}
       {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-[#0A0A0A] grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal

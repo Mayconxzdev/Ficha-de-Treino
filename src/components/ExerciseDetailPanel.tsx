@@ -8,7 +8,8 @@ import {getPrescription,prescriptionHeadline,recoveryHeadline} from '../utils/tr
 import { formatRestLabel } from '../utils/workoutLogic';
 import { ExerciseVisualStage } from './ExerciseVisualStage';
 import { MuscleMap } from './MuscleMap';
-import { resolveCatalogVisual } from '../data/exerciseCatalog';
+import { resolveCatalogIdentity, resolveCatalogVisual } from '../data/exerciseCatalog';
+import { isEquipmentCompatible } from '../utils/exerciseMediaSafety';
 
 interface ExerciseDetailPanelProps {
   exercise: WorkoutExercise;
@@ -42,13 +43,18 @@ export function ExerciseDetailPanel({
   const [viewMode, setViewMode] = useState<'execution' | 'anatomy'>('execution');
 
   const verifiedTemplate = resolveCatalogVisual(exercise);
-  // A stored template ID with mismatched equipment cannot authorize old guidance.
-  const allowsInstructions = !!verifiedTemplate || !exercise.templateId;
-  const steps = !allowsInstructions ? undefined : (exercise.steps?.filter(Boolean).length ? exercise.steps : verifiedTemplate?.steps);
-  const attentionTip = allowsInstructions ? (exercise.tip || verifiedTemplate?.tip) : undefined;
-  const primaryLabel = (allowsInstructions ? (verifiedTemplate?.primaryMuscles??exercise.primaryMuscles) : undefined)
-    ?.map((m) => MUSCLE_LABELS_PT[m])
-    .join(', ');
+  const identityTemplate = verifiedTemplate ?? resolveCatalogIdentity(exercise);
+  // Media remains locked to exact/compatible equipment, while known anatomical muscles persist honestly.
+  const allowsInstructions = Boolean(
+    verifiedTemplate || (identityTemplate && isEquipmentCompatible(identityTemplate, exercise.equipment)) || (!exercise.templateId && !identityTemplate)
+  );
+  const primaryMuscles = verifiedTemplate?.primaryMuscles ?? (exercise.primaryMuscles?.length ? exercise.primaryMuscles : identityTemplate?.primaryMuscles);
+  const secondaryMuscles = verifiedTemplate?.secondaryMuscles ?? (exercise.secondaryMuscles?.length ? exercise.secondaryMuscles : identityTemplate?.secondaryMuscles);
+  const steps = !allowsInstructions
+    ? (exercise.steps?.filter(Boolean).length ? exercise.steps : undefined)
+    : (exercise.steps?.filter(Boolean).length ? exercise.steps : (verifiedTemplate ?? identityTemplate)?.steps);
+  const attentionTip = allowsInstructions ? (exercise.tip || (verifiedTemplate ?? identityTemplate)?.tip) : exercise.tip;
+  const primaryLabel = primaryMuscles?.map((m) => MUSCLE_LABELS_PT[m]).join(', ');
 
   const prescriptionDisplay =
     prescriptionHeadline(exercise);
@@ -196,8 +202,8 @@ export function ExerciseDetailPanel({
         ) : (
           <div className="rounded-2xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] p-4">
             <MuscleMap
-              primary={allowsInstructions?(verifiedTemplate?.primaryMuscles??exercise.primaryMuscles):undefined}
-              secondary={allowsInstructions?(verifiedTemplate?.secondaryMuscles??exercise.secondaryMuscles):undefined}
+              primary={primaryMuscles}
+              secondary={secondaryMuscles}
             />
           </div>
         )}
@@ -233,7 +239,7 @@ export function ExerciseDetailPanel({
               Alvo principal
             </span>
             <p className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
-              {primaryLabel || 'Corpo todo'}
+              {primaryLabel || 'Não informado'}
             </p>
           </div>
         </div>

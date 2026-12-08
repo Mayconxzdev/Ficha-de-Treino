@@ -304,7 +304,7 @@ export const DEFAULT_WORKOUT_PLAN: WorkoutPlan = {
         }),
         buildExercise({
           id: 'b-6',
-          templateId: 'rosca-scott',
+          templateId: 'rosca-scott-barra-h',
           phase: 'workout',
           name: 'Rosca Scott HBH',
           plainSubtitle: 'Barra H (pegada neutra / palmas frente a frente)',

@@ -18,6 +18,7 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const active=useRef(true);
+  const fileInputRef=useRef<HTMLInputElement>(null);
   const current=useRef(diary);current.current=diary;
   const latestCloud=useRef(cloudStatus);latestCloud.current=cloudStatus;
   const pending=useRef(false);
@@ -81,7 +82,7 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
           },
         },assertCurrent);
         // restorePrivateBackup has checked current state after the last await.
-        onRestore(restored);setFile(null);
+        onRestore(restored);setFile(null);if(fileInputRef.current)fileInputRef.current.value='';
         setMessage('Backup importado. Mantenha o app aberto até a nuvem confirmar a sincronização.');
       }
     }catch(error){if(active.current)setMessage(error instanceof Error?error.message:'Não foi possível concluir o backup.');}
@@ -95,9 +96,13 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
         <input type="password" autoComplete="new-password" minLength={12} maxLength={512} disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 px-3 bg-white dark:bg-zinc-900" placeholder="Pelo menos 12 caracteres"/>
       </label>
       <button type="button" disabled={busy||password.length<12} onClick={()=>void run('export')} className="w-full min-h-11 rounded-xl border border-neutral-900 dark:border-neutral-100 text-sm font-semibold inline-flex gap-2 justify-center items-center text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"><Download size={16}/> Exportar backup completo</button>
-      <label className="block text-xs">Restaurar arquivo .tfbackup
-        <input type="file" accept=".tfbackup,application/octet-stream" disabled={busy} onChange={e=>setFile(e.target.files?.[0]??null)} className="block mt-1 w-full text-xs"/>
-      </label>
+      <div className="space-y-1.5">
+        <span className="block text-xs">Restaurar arquivo .tfbackup</span>
+        <input ref={fileInputRef} id="tfbackup-restore-input" type="file" accept=".tfbackup,application/octet-stream" tabIndex={-1} aria-hidden="true" disabled={busy} onChange={e=>setFile(e.target.files?.[0]??null)} className="hidden"/>
+        <button type="button" disabled={busy} onClick={()=>fileInputRef.current?.click()} className="w-full min-h-10 px-3 rounded-xl border border-neutral-200 dark:border-[#303030] hover:bg-neutral-100 dark:hover:bg-[#242424] disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-2">
+          {file ? `Selecionado: ${file.name}` : 'Selecionar arquivo .tfbackup'}
+        </button>
+      </div>
       <button type="button" disabled={busy||!file||!available||password.length<12} onClick={()=>void run('restore')} className="w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 text-sm font-semibold disabled:opacity-50">Restaurar backup cifrado</button>
       {!available&&<p className="text-xs text-amber-700 dark:text-amber-300">Resolva a conexão ou o conflito antes de restaurar.</p>}
       {busy&&<p role="status" className="text-xs">Processando backup. Mantenha esta tela aberta.</p>}

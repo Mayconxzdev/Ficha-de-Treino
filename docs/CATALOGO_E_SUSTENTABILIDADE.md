@@ -73,12 +73,13 @@ Uma nova versão só deve atualizar esses dois endereços juntos, após testes e
 
 ### Verificação da curadoria (auditoria semântica e visual)
 
-- **Total de exercícios curados:** `107`.
-- **Com fotografias passo a passo verificadas** (`free-exercise-db` revisão `1932bd844`): **103 exercícios** (**205 caminhos de imagem** conferidos por `npx tsx scripts/check-curated-media.ts`, **0 ausentes**). Catálogo externo: `880` registros, `873` com imagens válidas e `803` com equipamento conhecido.
-- **Com animação anatômica verificada (`kind: 'anatomical'`):** **0 exercícios** (`VERIFIED_ANATOMICAL_ANIMATIONS = {}`). Vídeos com pessoas reais do `wger.de` e GIFs externos sem licença confirmada (`JahelCuadrado/ExerciseGymGifsDB`) são excluídos por política.
+- **Total de exercícios curados:** `108`.
+- **Com fotografias passo a passo verificadas** (`free-exercise-db` revisão `1932bd844`): **102 exercícios** (**203 caminhos de imagem** conferidos por `npx tsx scripts/check-curated-media.ts`, **0 ausentes**). Catálogo externo: `880` registros, `873` com imagens válidas e `803` com equipamento conhecido.
+- **Com animação anatômica verificada (`kind: 'anatomical'`):** **0 exercícios** (`VERIFIED_ANATOMICAL_ANIMATIONS = {}`). Após investigação específica de `JahelCuadrado/ExerciseGymGifsDB@v1.1.0` (sem licença, disclaimer explícito de ausência de direitos, origem comercial tipo Gym Visual), `hasaneyldrm/exercises-dataset`, `RepDB/exercise-dataset` (ativos comerciais) e `wger.de` (vídeos de pessoas reais), nenhuma fonte aberta possui loops 2D anatômicos com destaque muscular licenciados; bases 3D (`AssiamahS/opengym3d` MIT/CC0 e `shlomorsh/desk-break` MIT) permanecem como opção futura de geração offline sem inflar o PWA.
 - **Com fotografia + animação anatômica:** **0 exercícios**.
-- **Sem correspondência visual exata (exibem apenas instruções passo a passo e aviso honesto):** **4 exercícios** (`abdominal-canoa`, `agachamento-sumo`, `burpee`, `polichinelo`).
-- **Correções semânticas aplicadas:** introdução do equipamento `'Barra T'` e ajuste de 12 correspondências na curadoria (`remada-cavalinho`, `desenvolvimento-arnold`, `rosca-direta-w`, `elevacao-lateral-polia`, `voador-inverso`, `rosca-inversa`, `roda-abdominal`, `caminhada-inclinada`, `agachamento-goblet`, `gluteo-quatro-apoios`), além da remoção de fotografias sem equivalência biomecânica em `agachamento-sumo` e `abdominal-canoa`.
+- **Sem correspondência visual exata (exibem instruções e músculos corretos, nunca `'Corpo todo'`):** **6 exercícios** (`rosca-scott-barra-h`, `abdominal-canoa`, `agachamento-sumo`, `kettlebell-swing`, `burpee`, `polichinelo`).
+- **Separação entre mídia e anatomia:** `resolveCatalogIdentity` preserva grupos musculares e instruções compatíveis independentemente de haver foto; `resolveCatalogVisual` continua exigindo equipamento exatamente compatível para qualquer imagem.
+- **Correções semânticas aplicadas:** inclusão de `'rosca-scott-barra-h'` (`Barra H`, pegada neutra, `b-6`), remoção da foto unilateral `One-Arm_Kettlebell_Swings` no `kettlebell-swing` bilateral, suporte a `'Barra H'` e `'Barra T'` no parser, além das `12` correções anteriores (`remada-cavalinho`, `desenvolvimento-arnold`, `rosca-direta-w`, `elevacao-lateral-polia`, `voador-inverso`, `rosca-inversa`, `roda-abdominal`, `caminhada-inclinada`, `agachamento-goblet`, `gluteo-quatro-apoios`, `agachamento-sumo`, `abdominal-canoa`).
 Entradas com equipamento desconhecido devem ser revisadas antes de aparecer
 como exercícios de execução confirmada.
 

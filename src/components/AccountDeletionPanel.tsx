@@ -45,7 +45,7 @@ export function AccountDeletionPanel({userId}:{userId:string}){
     <p className="text-xs text-stone-600 dark:text-zinc-400">A operação é definitiva. Exporte o backup antes. Exclui a conta do aplicativo, seus treinos, medidas, arquivos e links na nuvem; não exclui a conta Google. Cópias exportadas, recebidas por terceiros ou guardadas em outros aparelhos devem ser removidas separadamente. Backups administrativos seguem a política de retenção.</p>
     <label className="block text-xs">Digite EXCLUIR MINHA CONTA<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} autoComplete="off" className="mt-1 h-11 w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-transparent px-3 text-sm"/></label>
     <button type="button" disabled={busy||confirmation!==CONFIRM} onClick={()=>void removeAccount()} className="w-full min-h-11 rounded-xl bg-red-700 text-white font-semibold text-sm disabled:opacity-40">{busy?'Aguarde…':'Excluir definitivamente'}</button>
-    {reauth&&<button type="button" disabled={busy} onClick={()=>void signInAgain()} className="w-full min-h-11 rounded-xl border text-sm">Autenticar novamente com Google</button>}
+    {reauth&&<button type="button" disabled={busy} onClick={()=>void signInAgain()} className="w-full min-h-11 rounded-xl border border-neutral-300 dark:border-[#3A3A3A] text-sm">Autenticar novamente com Google</button>}
     {message&&<p role="alert" className="text-xs text-amber-800 dark:text-amber-300">{message}</p>}
     <a href="/privacidade.html" className="text-xs underline">Privacidade e direitos do titular</a>
   </div>}

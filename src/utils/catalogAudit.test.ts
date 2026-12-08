@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EXERCISE_CATALOG,findCatalogExerciseById,resolveCatalogVisual} from '../data/exerciseCatalog';
+import {EXERCISE_CATALOG,findCatalogExerciseById,resolveCatalogIdentity,resolveCatalogVisual} from '../data/exerciseCatalog';
 import {VERIFIED_EXERCISE_VIDEOS,resolveExerciseVideo} from '../data/exerciseMedia';
 import {matchCatalogExercise} from './workoutParser';
 import {DEFAULT_WORKOUT_PLAN} from '../data/defaultPlan';
@@ -84,6 +84,16 @@ test('semantic catalog audit: no cross-movement reused photos and corrected T-Ba
  assert.equal(findCatalogExerciseById('roda-abdominal')?.imagePaths?.[0],'Ab_Roller/0.jpg');
  assert.equal(findCatalogExerciseById('agachamento-sumo')?.imagePaths,undefined);
  assert.equal(findCatalogExerciseById('abdominal-canoa')?.imagePaths,undefined);
+ assert.equal(findCatalogExerciseById('kettlebell-swing')?.imagePaths,undefined);
+ assert.equal(findCatalogExerciseById('rosca-scott-barra-h')?.equipment,'Barra H');
+ assert.equal(findCatalogExerciseById('rosca-scott-barra-h')?.imagePaths,undefined);
+ // Rosca Scott HBH resolves its anatomical muscles (biceps/forearms) even without verified photos, including legacy b-6 templates
+ const b6=DEFAULT_WORKOUT_PLAN.splits.find(s=>s.id==='treino-b')!.exercises.find(e=>e.id==='b-6')!;
+ assert.equal(b6.templateId,'rosca-scott-barra-h');
+ assert.deepEqual(resolveCatalogIdentity(b6)?.primaryMuscles,['biceps']);
+ assert.deepEqual(resolveCatalogIdentity({name:'Rosca Scott HBH',templateId:'rosca-scott',equipment:'Barra H'})?.primaryMuscles,['biceps']);
+ assert.equal(resolveCatalogVisual(b6)?.id,'rosca-scott-barra-h');
+ assert.equal(resolveCatalogVisual(b6)?.imagePaths,undefined);
  // Compatible Barra label still resolves T-Bar Row on legacy prescriptions, whereas dumbbells never do
  assert.equal(resolveCatalogVisual({name:'Remada cavalinho',templateId:'remada-cavalinho',equipment:'Barra'})?.id,'remada-cavalinho');
  assert.equal(resolveCatalogVisual({name:'Remada cavalinho',templateId:'remada-cavalinho',equipment:'Halteres'}),null);

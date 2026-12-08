@@ -23,7 +23,9 @@ export interface LoggedExercise {
 export interface WorkoutSession {
   id: string;
   date: string; // YYYY-MM-DD, local calendar day
+  startedAt?: string; // ISO time
   finishedAt: string; // ISO time
+  status?: 'in_progress' | 'completed';
   splitId: string;
   splitLabel: string;
   planId: string;
@@ -61,6 +63,7 @@ export interface DiaryDocument {
   measurements: BodyMeasurement[];
   archivedPlans: PlanArchive[];
   sessionDates: Record<string, string>;
+  activeSessionIds?: Record<string, string>;
   activeSplitId: string;
 }
 export type EditExercise = Pick<WorkoutExercise, 'id' | 'name' | 'sets' | 'reps'> & WorkoutExercise;

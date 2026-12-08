@@ -561,8 +561,9 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'rosca-scott',
     name: 'Rosca Scott',
     englishName: 'Preacher Curl',
-    aliases: ['rosca scott', 'scott', 'scott barra', 'scott halter', 'preacher curl'],
+    aliases: ['rosca scott', 'scott', 'scott barra', 'scott barra w', 'scott hbw', 'preacher curl'],
     equipment: 'Barra W',
+    compatibleEquipment: ['Barra'],
     primaryMuscles: ['biceps'],
     secondaryMuscles: ['forearms'],
     imagePaths: ['Preacher_Curl/0.jpg', 'Preacher_Curl/1.jpg'],
@@ -572,6 +573,21 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
       'Desça devagar sem hiperestender bruscamente o cotovelo no fundo.',
     ],
     tip: 'Como o banco elimina o impulso, use uma carga que permita controle total.',
+  },
+  {
+    id: 'rosca-scott-barra-h',
+    name: 'Rosca Scott com barra H (pegada neutra)',
+    englishName: 'Neutral-Grip Preacher Curl',
+    aliases: ['rosca scott hbh', 'rosca scott barra h', 'scott barra h', 'scott pegada neutra', 'rosca scott neutra'],
+    equipment: 'Barra H',
+    primaryMuscles: ['biceps'],
+    secondaryMuscles: ['forearms'],
+    steps: [
+      'Segure a barra H com pegada neutra (palmas voltadas uma para a outra) e encaixe as axilas no banco Scott.',
+      'Flexione os cotovelos elevando a barra de forma controlada até a contração máxima de bíceps e braquial.',
+      'Desça devagar sem desencostar os braços do estofado e sem hiperestender o cotovelo no fundo.',
+    ],
+    tip: 'A pegada neutra da barra H reduz a tensão nos punhos e aumenta o trabalho no braquial e antebraço.',
   },
   {
     id: 'rosca-concentrada',
@@ -1632,7 +1648,6 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Kettlebell',
     primaryMuscles: ['glutes'],
     secondaryMuscles: ['hamstrings', 'lower_back', 'shoulders', 'abdominals'],
-    imagePaths: ['One-Arm_Kettlebell_Swings/0.jpg', 'One-Arm_Kettlebell_Swings/1.jpg'],
     steps: [
       'Afaste os pés um pouco além dos ombros e leve o quadril para trás projetando o kettlebell entre as pernas.',
       'Estenda o quadril de forma explosiva contraindo glúteos e abdômen para lançar o peso até a linha do peito.',
@@ -1794,10 +1809,32 @@ export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefin
   return EXERCISE_CATALOG.find((item) => item.id === id) ?? cachedExtendedCatalog().find((item)=>item.id===id);
 }
 
+function normalizeIdentityText(value: string): string {
+  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * Resolves the movement's anatomical identity (muscles and safe variant migration)
+ * even when equipment lacks a matching visual photo/video. Never authorizes media.
+ */
+export function resolveCatalogIdentity(
+  exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>
+): ExerciseTemplate | undefined {
+  if (exercise.templateId === 'rosca-scott' && exercise.equipment === 'Barra H') {
+    return findCatalogExerciseById('rosca-scott-barra-h');
+  }
+  const direct = findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
+  if (direct) return direct;
+  const cleanName = normalizeIdentityText(exercise.name);
+  if (!cleanName) return undefined;
+  return EXERCISE_CATALOG.find(
+    (item) => normalizeIdentityText(item.name) === cleanName || item.aliases.some((a) => normalizeIdentityText(a) === cleanName)
+  );
+}
 
 /** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
 export function resolveCatalogVisual(exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>) : ExerciseTemplate | null {
-  const selected=findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
-  if(!selected || !isEquipmentCompatible(selected, exercise.equipment)) return null;
+  const selected = findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
+  if (!selected || !isEquipmentCompatible(selected, exercise.equipment)) return null;
   return selected;
 }

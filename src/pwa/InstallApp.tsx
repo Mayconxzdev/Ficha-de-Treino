@@ -102,7 +102,7 @@ export function InstallSuggestion() {
   },[]);
   if(!visible)return null;
   return <aside className="rounded-2xl px-4 py-3 border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#171717] flex items-center justify-between gap-3 text-xs" aria-label="Sugestão de instalação">
-    <div className="flex items-center gap-2 min-w-0"><Download size={18} className="text-neutral-900 dark:text-neutral-100 shrink-0"/><span><strong>Use como aplicativo no celular.</strong> Quando quiser, acesse <strong>Eu → Conta</strong> para instalar.</span></div>
+    <div className="flex items-center gap-2 min-w-0"><Download size={18} className="text-neutral-900 dark:text-neutral-100 shrink-0"/><span><strong>Use como aplicativo no celular.</strong> Quando quiser, acesse <strong>Eu → Instalar aplicativo</strong>.</span></div>
     <button aria-label="Dispensar sugestão de instalação" type="button" className="min-h-9 min-w-9 rounded-lg hover:bg-neutral-200 dark:hover:bg-[#262626] grid place-content-center shrink-0" onClick={()=>{setVisible(false);try{window.localStorage.setItem('ficha_install_tip_dismissed_v1','1');}catch{}}}><X size={15}/></button>
   </aside>;
 }

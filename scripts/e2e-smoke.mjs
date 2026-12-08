@@ -98,16 +98,17 @@ try {
   await snapshot(app,'05b-mobile-320');
   await app.setViewportSize({width:390,height:844});
 
-  // Record an actual set, finalize it and verify the comparison is attached to that same set.
+  // Record set 1 (automatically persists partial session to history), complete remaining sets, then start next session cleanly.
   const exercise='Movimento fictício de QA';
   const load=()=>app.getByRole('textbox',{name:`${exercise}, 1ª série, carga em kg`});
   const reps=()=>app.getByRole('textbox',{name:`${exercise}, 1ª série, repetições realizadas`});
   await load().fill('42,5');await reps().fill('11');
   await app.getByRole('button',{name:`${exercise}, 1ª série pendente`}).click();
+  await app.getByRole('button',{name:`${exercise}, 2ª série pendente`}).click();
+  await app.getByRole('button',{name:`${exercise}, 3ª série pendente`}).click();
+  await app.getByText('Treino concluído').waitFor({timeout:10000});
   app.on('dialog',d=>void d.accept(d.type()==='prompt'?'Aluno QA personal':undefined));
-  await app.getByRole('button',{name:'Finalizar',exact:true}).click();
-  await app.getByRole('dialog',{name:'Área pessoal Eu'}).waitFor({timeout:10000});
-  await app.getByRole('button',{name:'Fechar área pessoal'}).click();
+  await app.getByRole('button',{name:'Nova sessão',exact:true}).click();
   await app.getByLabel('1ª série anterior: 42,5 kg · 11 reps').waitFor({timeout:10000});
   await snapshot(app,'06-ultima-carga-por-serie');
 
@@ -135,10 +136,13 @@ try {
   await snapshot(app,'07-offline-indexeddb-recuperado');
   await logged.setOffline(false);
 
-  // Personal area Eu holds evolution, measurements, PDF/app controls, and truthful backup options.
+  // Personal area Eu uses stacked list navigation: inspect Minha evolução then export encrypted backup under Backup e sincronização.
   await app.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
   await app.getByRole('dialog',{name:'Área pessoal Eu'}).waitFor({timeout:10000});
-  await app.getByRole('button',{name:'Conta',exact:true}).click();
+  await app.getByRole('button',{name:/Minha evolução/}).click();
+  await app.getByText('Concluído',{exact:true}).first().waitFor({timeout:10000});
+  await app.getByRole('button',{name:'Voltar para Eu',exact:true}).click();
+  await app.getByRole('button',{name:/Backup e sincronização/}).click();
   await app.getByRole('button',{name:/Exportar ficha e histórico/}).waitFor({timeout:10000});
   await app.getByText('Backup com fotos (cifrado)',{exact:true}).click();
   await app.getByLabel('Senha exclusiva do arquivo').fill('qa-only-backup-passphrase');
@@ -239,17 +243,12 @@ try {
   assert.equal(await composed.getByRole('textbox',{name:/carga em kg/}).count(),0);
   await composed.getByRole('button',{name:/1ª série pendente/}).click();
   await composed.getByText('Dentro da meta',{exact:true}).waitFor();
-  await app.getByRole('button',{name:'Treino guiado',exact:true}).click();
-  const guided=app.getByRole('dialog',{name:'Treino guiado'});
-  await guided.getByRole('heading',{name:'Tração QA',exact:true}).waitFor();
-  await guided.getByRole('textbox',{name:'Guiado, Potência (W)'}).fill('180');
-  await guided.getByRole('button',{name:'Confirmar execução'}).click();
-  await guided.getByRole('heading',{name:'Recuperar QA',exact:true}).waitFor();
-  await guided.getByRole('button',{name:'Iniciar',exact:true}).click();
-  await guided.getByRole('button',{name:'Confirmar execução'}).click();
-  await guided.getByRole('button',{name:'Voltar à ficha'}).click();
   const stagesCard=card('Etapas combinadas QA');
-  await stagesCard.getByRole('button',{name:/1ª série concluída/}).waitFor();
+  await stagesCard.getByRole('textbox',{name:'Tração QA, Potência (W)'}).fill('180');
+  await stagesCard.getByRole('button',{name:'Tração QA pendente'}).click();
+  await stagesCard.getByRole('button',{name:'Recuperar QA pendente'}).click();
+  await stagesCard.getByRole('button',{name:'Tração QA concluída'}).waitFor();
+  await stagesCard.getByRole('button',{name:'Recuperar QA concluída'}).waitFor();
   assert.equal(await stagesCard.getByRole('textbox',{name:'Tração QA, Potência (W)'}).inputValue(),'180');
   await app.setViewportSize({width:320,height:700});
   await composed.scrollIntoViewIfNeeded();await snapshot(app,'17-composable-mobile');
