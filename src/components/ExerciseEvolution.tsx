@@ -1,3 +1,4 @@
+import {fieldNumber} from '../utils/metricDefinitions';
 import {useMemo,useState} from 'react';
 import {TrendingUp} from 'lucide-react';
 import type {WorkoutSession} from '../types/diary';
@@ -8,26 +9,35 @@ export function ExerciseEvolution({sessions}:{sessions:WorkoutSession[]}){
  const groups=useMemo(()=>opened?buildExerciseHistory(sessions):[],[opened,sessions]);
  const [key,setKey]=useState('');
  const [routine,setRoutine]=useState('');
+ const [metricKey,setMetricKey]=useState('');
  const group=groups.find(g=>g.key===key)??groups[0];
  const options=group?[...new Map(group.points.map(p=>[p.splitId,p.splitLabel])).entries()]:[];
  const selectedRoutine=options.some(([id])=>id===routine)?routine:'';
  const points=group?.points.filter(p=>!selectedRoutine||p.splitId===selectedRoutine)??[];
- const weights=points.flatMap(p=>p.load===null?[]:[p.load]);
- const best=weights.length?Math.max(...weights):null;
- const aggregate=(key:'distanceKm'|'speedKmh'|'totalSeconds'|'rounds'|'assistanceKg'|'reps'|'seconds',min=false)=>{const values=points.flatMap(p=>typeof p[key]==='number'?[p[key] as number]:[]);return values.length?(min?Math.min(...values):Math.max(...values)):null;};
- const assistance=aggregate('assistanceKg',true),distance=aggregate('distanceKm'),speed=aggregate('speedKmh'),seconds=aggregate('totalSeconds')??aggregate('seconds'),rounds=aggregate('rounds'),reps=aggregate('reps');
- const metric=assistance!==null?{label:'Menor assistência registrada',value:fmt(assistance)+' kg'}:distance!==null?{label:'Maior distância registrada',value:fmt(distance)+' km'}:speed!==null?{label:'Maior velocidade registrada',value:fmt(speed)+' km/h'}:best!==null?{label:'Maior carga registrada',value:fmt(best)+' kg'}:rounds!==null?{label:'Maior número de voltas',value:fmt(rounds)}:seconds!==null?{label:'Maior tempo registrado',value:fmt(seconds)+' s'}:reps!==null?{label:'Maior número de reps',value:fmt(reps)}:{label:'Valores realizados',value:'—'};
+ const metricOptions=[...new Map(points.flatMap(p=>p.metrics.map(m=>[m.key,m] as const))).values()];
+ const metric=metricOptions.find(m=>m.key===metricKey)??metricOptions[0];
+ const metricPoints=metric?points.flatMap(p=>{const m=p.metrics.find(v=>v.key===metric.key);return m?[{point:p,metric:m}]:[];}):[];
+ const numeric=metricPoints.flatMap(p=>{const n=fieldNumber(p.metric.value);return n===null?[]:[n];});
+ const latest=metricPoints[0]?.metric;
+ const minValue=numeric.length?Math.min(...numeric):0,maxValue=numeric.length?Math.max(...numeric):0;
+ const stride=Math.max(1,Math.ceil(numeric.length/160)),chart=[...numeric].reverse().filter((_,i)=>i%stride===0||i===numeric.length-1);
+ const [shown,setShown]=useState(60);
+ const best=metric?.direction==='higher'&&numeric.length?maxValue:metric?.direction==='lower'&&numeric.length?minValue:null;
+ const label=best!==null?(metric?.direction==='lower'?'Menor valor registrado':'Maior valor registrado'):'Último valor registrado';
+ const display=(value:string,kind:string,unit:string)=>{const n=fieldNumber(value);return (kind!=='text'&&n!==null?fmt(n):value)+(unit?' '+unit:'');};
+ const summary=metric?.aggregate==='sum'?'Soma na sessão':metric?.aggregate==='max'?'Máximo por sessão':metric?.aggregate==='min'?'Mínimo por sessão':'Último valor da sessão';
  return <details onToggle={e=>setOpened(e.currentTarget.open)} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3">
   <summary className="cursor-pointer text-sm font-semibold inline-flex items-center gap-2"><TrendingUp size={16}/> Evolução por exercício</summary>
   {opened&&<div className="mt-3 space-y-3">
    {!group?<p className="text-xs text-stone-500">Finalize treinos com séries registradas para acompanhar a evolução.</p>:<>
-    <label className="block text-xs">Exercício<select value={group.key} onChange={e=>{setKey(e.target.value);setRoutine('');}} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 bg-transparent px-2 text-sm">{groups.map(g=><option key={g.key} value={g.key}>{g.name}{g.equipment?' · '+g.equipment:''}</option>)}</select></label>
+    <label className="block text-xs">Exercício<select value={group.key} onChange={e=>{setKey(e.target.value);setRoutine('');setMetricKey('');}} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 bg-transparent px-2 text-sm">{groups.map(g=><option key={g.key} value={g.key}>{g.name}{g.equipment?' · '+g.equipment:''}</option>)}</select></label>
     {options.length>1&&<label className="block text-xs">Treino<select value={selectedRoutine} onChange={e=>setRoutine(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 bg-transparent px-2 text-sm"><option value="">Todos os treinos</option>{options.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}
-    <div className="grid grid-cols-2 gap-2"><div className="rounded-lg bg-stone-50 dark:bg-zinc-900 p-3"><p className="text-xs text-stone-500">Registros</p><p className="text-lg font-bold">{points.length}</p></div><div className="rounded-lg bg-stone-50 dark:bg-zinc-900 p-3"><p className="text-xs text-stone-500">{metric.label}</p><p className="text-lg font-bold">{metric.value}</p></div></div>
-    <p className="text-[11px] text-stone-500">Apenas valores efetivamente registrados em séries concluídas. Compare protocolos, duração e esforço equivalentes; totais podem ser parciais.</p>
-    <div className="max-h-72 overflow-auto divide-y divide-stone-100 dark:divide-zinc-800">
-     {points.map((p,i)=><div key={p.sessionId+'-'+i} className="flex items-center justify-between gap-2 py-2.5 text-xs"><div><strong>{p.date.split('-').reverse().join('/')}</strong><p className="text-stone-500">{p.splitLabel} · {p.sets} série(s)</p></div><div className="text-right font-medium">{p.assistanceKg!==undefined?<span>{fmt(p.assistanceKg)} kg assistência</span>:p.distanceKm!==undefined||p.speedKmh!==undefined||p.rounds!==undefined||p.totalSeconds!==undefined?<span>{[p.distanceKm!==undefined?fmt(p.distanceKm)+" km":null,p.speedKmh!==undefined?fmt(p.speedKmh)+" km/h (máx.)":null,p.totalSeconds!==undefined?fmt(p.totalSeconds)+" s":null,p.rounds!==undefined?fmt(p.rounds)+" voltas":null,p.load!==null?fmt(p.load)+" kg":null,p.reps!==null?fmt(p.reps)+" reps (máx.)":null].filter(Boolean).join(" · ")}</span>:p.load!==null?<span>{fmt(p.load)} kg{p.repsAtLoad!==null?' × '+fmt(p.repsAtLoad)+' reps':''}</span>:p.seconds!==null?<span>{fmt(p.seconds)} s</span>:p.reps!==null?<span>{fmt(p.reps)} reps</span>:<span>Sem valores</span>}</div></div>)}
-    </div>
+    {metricOptions.length>0?<><label className="block text-xs">Variável de evolução<select value={metric?.key??''} onChange={e=>setMetricKey(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 bg-transparent px-2 text-sm">{metricOptions.map(m=><option key={m.key} value={m.key}>{m.label}{m.unit?' ('+m.unit+')':''} · {m.scope}</option>)}</select></label>
+    <div className="grid grid-cols-2 gap-2"><div className="rounded-lg bg-stone-50 dark:bg-zinc-900 p-3"><p className="text-xs text-stone-500">Sessões com dados</p><p className="text-lg font-bold">{metricPoints.length}</p></div><div className="rounded-lg bg-stone-50 dark:bg-zinc-900 p-3"><p className="text-xs text-stone-500">{label}</p><p className="text-lg font-bold break-words">{best!==null&&metric?display(String(best),metric.kind,metric.unit):latest?display(latest.value,latest.kind,latest.unit):'—'}</p></div></div>
+    <p className="text-[11px] text-stone-500">{summary}. Compare protocolos e esforços equivalentes; somente valores registrados são usados. Totais podem ser parciais.</p>
+    {numeric.length>1&&metric?.kind!=='text'&&<div className="rounded-lg border p-2" aria-label="Gráfico de evolução"><svg viewBox="0 0 300 100" role="img" aria-label="Linha dos valores registrados, do mais antigo ao mais recente" className="w-full h-24"><polyline fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinejoin="round" points={chart.map((v,i)=>(10+i*280/Math.max(1,chart.length-1))+','+(90-(maxValue===minValue?.5:(v-minValue)/(maxValue-minValue))*80)).join(' ')}/></svg><div className="flex justify-between text-[10px] text-stone-500"><span>Mais antigo</span><span>Mais recente</span></div></div>}
+    <div className="max-h-72 overflow-auto divide-y divide-stone-100 dark:divide-zinc-800">{metricPoints.slice(0,shown).map(({point:p,metric:m},i)=><div key={p.sessionId+'-'+i} className="flex items-center justify-between gap-2 py-2.5 text-xs"><div><strong>{p.date.split('-').reverse().join('/')}</strong><p className="text-stone-500">{p.splitLabel} · {m.count}/{m.expected} registro(s){m.count<m.expected?' · parcial':''}</p>{m.evaluated>0&&<p className="text-stone-500">{m.met}/{m.evaluated} metas atendidas</p>}</div><strong className="text-right break-words">{display(m.value,m.kind,m.unit)}</strong></div>)}</div>{shown<metricPoints.length&&<button type="button" className="min-h-11 text-xs text-teal-700" onClick={()=>setShown(n=>n+60)}>Mostrar mais sessões</button>}
+    </>:<p className="text-xs text-stone-500">Sessões sem valores medidos nesta seleção.</p>}
    </>}
   </div>}
  </details>;

@@ -39,6 +39,9 @@ export type TrainingMethod =
   | 'failure' | 'tempo' | 'emom' | 'amrap' | 'myoreps' | 'mechanical_dropset' | 'gvt' | 'fst7' | 'method21' | 'custom';
 
 export interface SetSegment {
+  stageId?: string;
+  completed?: boolean;
+  metrics?: Record<string,string>;
   loadKg: string;
   actualReps: string;
   durationSeconds?: string;
@@ -46,6 +49,7 @@ export interface SetSegment {
   note?: string;
 }
 export interface SetEntry {
+  metrics?: Record<string,string>;
   completed: boolean;
   loadKg: string;
   actualReps: string;

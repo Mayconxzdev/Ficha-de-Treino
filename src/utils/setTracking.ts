@@ -67,6 +67,7 @@ export function normalizeCount(raw: string): string { return raw.replace(/[^\d]/
 
 export function getSetEntries(progress: ExerciseProgress, ex: WorkoutExercise): SetEntry[] {
   return Array.from({length: Math.max(1,ex.sets)}, (_, index) => ({
+    metrics: progress.setEntries?.[index]?.metrics,
     completed: Boolean(progress.setEntries?.[index]?.completed ?? progress.completedSets?.[index]),
     loadKg: progress.setEntries?.[index]?.loadKg ?? (progress.setEntries? '':progress.weightKg ?? ''),
     actualReps: progress.setEntries?.[index]?.actualReps ?? '',
@@ -90,7 +91,7 @@ export function editSetEntry(progress: ExerciseProgress, ex: WorkoutExercise, in
 }
 
 export function snapshotSets(progress: ExerciseProgress, ex: WorkoutExercise): SetEntry[] {
-  return getSetEntries(progress,ex).map(s=>({...s,sideEntries:s.sideEntries?structuredClone(s.sideEntries):undefined,segments:s.segments?.map(v=>({...v})) ?? []}));
+  return getSetEntries(progress,ex).map(s=>({...s,metrics:s.metrics?{...s.metrics}:undefined,sideEntries:s.sideEntries?structuredClone(s.sideEntries):undefined,segments:s.segments?.map(v=>structuredClone(v)) ?? []}));
 }
 
 /** Index a diary once instead of sorting all historical sessions for every card and edit. */
@@ -103,7 +104,7 @@ export function indexLastExerciseSets(sessions:WorkoutSession[]):(exercise:Worko
  let rank=0;
  for(const session of sessions.filter(s=>!isRecoveredDraft(s)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))){
   for(const log of session.exercises){
-   if(log.setsCompleted<=0)continue;
+   if(log.setsCompleted<=0&&!log.setEntries?.some(r=>r.segments?.some(seg=>seg.completed)))continue;
    const value={log,rank:rank++};
    add(fallback,fallbackKey(log),value);
    if(log.templateId)add(catalog,catalogKey(log),value);else add(withoutTemplate,fallbackKey(log),value);

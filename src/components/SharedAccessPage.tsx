@@ -1,3 +1,6 @@
+import {HistoricalMetricRows} from './HistoricalMetricRows';
+import {MetricRows} from './MetricRows';
+import {hasCompletedStage} from '../utils/metricHistory';
 import {useCallback,useEffect,useState} from 'react';
 import {ArrowLeft,FolderPlus,LockKeyhole,Plus,RefreshCw,Save,ShieldCheck,Sun,Moon,UserRoundCheck} from 'lucide-react';
 import type {User} from '@supabase/supabase-js';
@@ -147,7 +150,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
           {canEdit&&<span className="text-xs text-teal-800 dark:text-teal-200 flex gap-1 items-center"><Save size={14}/> Edições salvas na nuvem</span>}
         </div>
         <nav aria-label="Áreas compartilhadas" className="flex flex-wrap gap-2 mb-6">
-          {([{id:'ficha',label:'Ficha de treino'},{id:'historico',label:'Treinos e cargas'},{id:'medidas',label:'Medidas e fotos'}] as const).map(t=><button key={t.id} type="button" onClick={()=>setTab(t.id)} aria-current={tab===t.id?'page':undefined} className={`min-h-10 px-3.5 rounded-xl border text-sm font-medium ${tab===t.id?'bg-stone-900 dark:bg-white text-white dark:text-black border-stone-900 dark:border-white':'border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 hover:border-teal-600'}`}>{t.label}</button>)}
+          {([{id:'ficha',label:'Ficha de treino'},{id:'historico',label:'Treinos e resultados'},{id:'medidas',label:'Medidas e fotos'}] as const).map(t=><button key={t.id} type="button" onClick={()=>setTab(t.id)} aria-current={tab===t.id?'page':undefined} className={`min-h-10 px-3.5 rounded-xl border text-sm font-medium ${tab===t.id?'bg-stone-900 dark:bg-white text-white dark:text-black border-stone-900 dark:border-white':'border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 hover:border-teal-600'}`}>{t.label}</button>)}
         </nav>
         {tab==='ficha'&&active&&<div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
           <section className="lg:col-span-7 space-y-5" aria-label="Exercícios da divisão">
@@ -187,13 +190,13 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
           </aside>
         </div>}
         {tab==='historico'&&<section className="space-y-4 max-w-4xl">
-          <h1 className="text-2xl font-bold">Treinos e cargas</h1>
+          <h1 className="text-2xl font-bold">Treinos e resultados</h1>
           {!canSeeSets?<div className={box}>O aluno não autorizou a visualização das cargas e sessões neste link.</div>:<>
-            {data.progress&&<div className={box}><h2 className="font-semibold text-sm">Registros em andamento</h2><div className="space-y-3 mt-3">{data.plan.splits.flatMap(s=>s.exercises).filter(ex=>(data.progress?.[ex.id] as ExerciseProgress|undefined)?.setEntries?.some(x=>x.loadKg||x.actualReps||x.completed)).map(ex=>{
+            {data.progress&&<div className={box}><h2 className="font-semibold text-sm">Registros em andamento</h2><div className="space-y-3 mt-3">{data.plan.splits.flatMap(s=>s.exercises).filter(ex=>(data.progress?.[ex.id] as ExerciseProgress|undefined)?.setEntries?.some(x=>x.completed||hasCompletedStage(x)||Object.values(x.metrics??{}).some(Boolean)||x.loadKg||x.actualReps||x.durationSeconds||x.speedKmh||x.distanceKm||x.actualRounds||x.rpe||x.rir||x.notes||x.segments?.length)).map(ex=>{
               const sets=(data.progress?.[ex.id] as ExerciseProgress).setEntries??[];
-              return <div key={ex.id} className="border-t border-stone-200 dark:border-zinc-800 pt-2 text-xs"><b>{ex.name}</b><p className="text-stone-500 dark:text-zinc-400 mt-1">{sets.map((s,i)=>s.completed||s.loadKg||s.actualReps?`${i+1}ª: ${s.loadKg||'—'} kg × ${s.actualReps||'—'} reps${s.completed?' ✓':''}`:null).filter(Boolean).join(' · ')}</p></div>;
+              return <div key={ex.id} className="border-t border-stone-200 dark:border-zinc-800 pt-2 text-xs"><b>{ex.name}</b><MetricRows exercise={ex} entries={sets} showLoads/></div>;
             })}</div></div>}
-            {data.sessions.map(s=><details key={s.id} className={box}><summary className="cursor-pointer"><b>{s.splitLabel}</b><span className="text-xs text-stone-500 dark:text-zinc-400 block mt-1">{humanDate(s.date)} · {s.completedSets}/{s.totalSets} séries</span></summary><div className="space-y-2 mt-3">{s.exercises.filter(ex=>ex.setsCompleted).map(ex=><div key={ex.exerciseId} className="border-t border-stone-200 dark:border-zinc-800 pt-2"><b className="text-sm">{ex.name}</b><p className="text-xs text-stone-500 mt-1">{ex.setEntries?.filter(row=>row.completed).map((row,i)=>`${i+1}ª: ${row.loadKg||'—'} kg × ${row.actualReps||'—'}`).join(' · ')||`${ex.weightKg||'—'} kg · ${ex.setsCompleted} séries`}</p></div>)}</div></details>)}
+            {data.sessions.map(s=><details key={s.id} className={box}><summary className="cursor-pointer"><b>{s.splitLabel}</b><span className="text-xs text-stone-500 dark:text-zinc-400 block mt-1">{humanDate(s.date)} · {s.completedSets}/{s.totalSets} séries</span></summary><div className="space-y-2 mt-3">{s.exercises.filter(ex=>ex.setsCompleted||ex.setEntries?.some(hasCompletedStage)).map(ex=><div key={ex.exerciseId} className="border-t border-stone-200 dark:border-zinc-800 pt-2"><b className="text-sm">{ex.name}</b><HistoricalMetricRows exercise={ex}/></div>)}</div></details>)}
             {!data.sessions.length&&!data.progress&&<div className={box}>Ainda não existem registros.</div>}
           </>}
         </section>}

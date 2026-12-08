@@ -105,7 +105,7 @@ try {
   await app.getByRole('button',{name:'Finalizar',exact:true}).click();
   await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
   await app.getByRole('button',{name:'Fechar evolução'}).click();
-  await app.getByLabel('1ª série anterior: 42,5 kg × 11 reps').waitFor({timeout:10000});
+  await app.getByLabel('1ª série anterior: 42,5 kg · 11 reps').waitFor({timeout:10000});
   await snapshot(app,'06-ultima-carga-por-serie');
 
   // Service worker serves only static shell. Force actual browser offline mode, change a
@@ -128,7 +128,7 @@ try {
   await load().waitFor({timeout:15000});
   assert.equal((await load().inputValue()).replace(',','.'),'47.5','Offline IndexedDB recovery lost current load');
   assert.equal(await reps().inputValue(),'9','Offline IndexedDB recovery lost actual reps');
-  await app.getByLabel('1ª série anterior: 42,5 kg × 11 reps').waitFor({timeout:10000});
+  await app.getByLabel('1ª série anterior: 42,5 kg · 11 reps').waitFor({timeout:10000});
   await snapshot(app,'07-offline-indexeddb-recuperado');
   await logged.setOffline(false);
 
@@ -178,6 +178,7 @@ try {
   offered.splits[0].title='Treino recebido';
   offered.splits[0].exercises[0].name='Exercício do personal QA';
   offered.splits[0].exercises.push(
+    {id:'qa-composable',name:'Transporte e potência QA',sets:2,reps:'',restSeconds:0,phase:'workout',prescription:{fields:[{id:'power',goal:{min:'180',max:'220'}},{id:'custom-force'}],customFields:[{id:'custom-force',label:'Força de tração',unit:'N',kind:'decimal',aggregate:'max',direction:'higher'}],targets:[{}, {fields:[{id:'distanceM'}]}]}},
     {id:'qa-hiit',name:'Corrida HIIT QA',sets:4,reps:'1 min',restSeconds:180,equipment:'Esteira',trainingMethod:'interval',phase:'workout'},
     {id:'qa-tabata',name:'Abdominal remador QA',sets:8,reps:'20s',restSeconds:10,equipment:'Peso corporal',trainingMethod:'interval',prescription:{protocol:'tabata'},phase:'workout'},
     {id:'qa-pyramid',name:'Desenvolvimento QA',sets:3,reps:'12-10-8',restSeconds:120,equipment:'Máquina',trainingMethod:'pyramid_up',prescription:{targets:[{load:'15 kg'},{load:'20 kg'},{load:'25 kg'}]},phase:'workout'}
@@ -226,7 +227,20 @@ try {
   assert.equal(await pyramid.getByRole('textbox',{name:/carga em kg/}).count(),3);
   await pyramid.getByText('Alvo: 20 kg',{exact:true}).waitFor();
   assert.equal(await pyramid.getByRole('textbox',{name:/2ª série, carga em kg/}).inputValue(),'');
+  const composed=card('Transporte e potência QA');
+  await composed.getByRole('textbox',{name:/1ª série, Potência/}).fill('200');
+  await composed.getByRole('textbox',{name:/1ª série, Força de tração/}).fill('12,5');
+  await composed.getByRole('textbox',{name:/2ª série, Distância/}).fill('400');
+  assert.equal(await composed.getByRole('textbox',{name:/2ª série, Potência/}).count(),0);
+  assert.equal(await composed.getByRole('textbox',{name:/carga em kg/}).count(),0);
+  await composed.getByRole('button',{name:/1ª série pendente/}).click();
+  await composed.getByText('Dentro da meta',{exact:true}).waitFor();
+  await app.getByRole('button',{name:'Treino guiado',exact:true}).click();
+  const guided=app.getByRole('dialog',{name:'Treino guiado'});
+  await guided.getByRole('button',{name:'Confirmar execução'}).waitFor();
+  await guided.getByRole('button',{name:'Voltar à ficha'}).click();
   await app.setViewportSize({width:320,height:700});
+  await composed.scrollIntoViewIfNeeded();await snapshot(app,'17-composable-mobile');
   assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=322,'Protocols overflow narrow mobile');
   await hiit.scrollIntoViewIfNeeded();await snapshot(app,'13-hiit-mobile');
   await tabata.scrollIntoViewIfNeeded();await snapshot(app,'14-tabata-mobile');
@@ -253,13 +267,21 @@ try {
   assert.equal(await editor.getByLabel('Recuperação (s)').inputValue(),'15');
   await editor.getByRole('button',{name:/Personalizar alvos de cada rodada/}).click();
   await editor.getByLabel('Tempo alvo (s)',{exact:true}).first().fill('30');
+  await editor.getByRole('button',{name:'Configurar variáveis'}).click();
+  await editor.getByLabel('Modo de registro').selectOption('custom');
+  await editor.getByLabel('Adicionar variável do exercício').selectOption('heartRate');
+  await editor.getByRole('button',{name:'Criar variável própria'}).click();
+  await editor.getByLabel('Nome da variável').fill('Tensão do elástico');
+  await editor.getByLabel('Unidade',{exact:true}).fill('N');
+  await editor.getByRole('button',{name:'Criar e adicionar'}).click();
+  await editor.getByRole('button',{name:'Recolher',exact:true}).click();
   await snapshot(app,'16-personal-editor');
   // Simulate the real hosting badge in local CI; do not replace the production iframe.
   await app.evaluate(()=>{if(!document.querySelector('#nl-badge-frame')){const f=document.createElement('iframe');f.id='nl-badge-frame';f.title='Hosting badge fixture';f.style.cssText='position:fixed;right:0;bottom:0;width:197px;height:64px;z-index:2147483645;border:0';document.body.append(f);}});
   await editor.getByRole('button',{name:'Salvar alteração'}).click();
   await workspace.getByText('Salva no Supabase',{exact:true}).waitFor({timeout:15000});
   const coach=trainerWrites.at(-1).plan.splits[0].exercises[0];
-  assert.equal(coach.prescription.protocol,'tabata');assert.equal(coach.prescription.workSeconds,25);assert.equal(coach.prescription.targets[0].durationSeconds,30);
+  assert.equal(coach.prescription.protocol,'tabata');assert.equal(coach.prescription.workSeconds,25);assert.equal(coach.prescription.targets[0].durationSeconds,30);assert.ok(coach.prescription.fields.some(f=>f.id==='heartRate'));assert.ok(coach.prescription.customFields.some(f=>f.label==='Tensão do elástico'&&f.unit==='N'));
   await workspace.getByRole('button',{name:'Minha ficha',exact:true}).click();
   await app.setViewportSize({width:1280,height:800});
   await delay(400);await snapshot(app,'12-desktop');

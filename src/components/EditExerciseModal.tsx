@@ -25,6 +25,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   const [showCatalog, setShowCatalog] = useState(false);
   useEffect(()=>{if(!showCatalog)return;let alive=true;loadExtendedCatalog().then(v=>{if(alive)setExtra(v);}).catch(()=>{});return()=>{alive=false;};},[showCatalog]);
   const [advanced, setAdvanced] = useState(false);
+  const [saveError,setSaveError]=useState("");
   useEffect(() => { setDraft({ ...exercise }); setQuery(''); setShowCatalog(false); setAdvanced(false); }, [exercise.id]);
 
   const catalog = useMemo(() => mergeCatalogs(EXERCISE_CATALOG, extra), [extra]);
@@ -66,7 +67,8 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const name = draft.name.trim();
-    if (!name || !Number.isInteger(draft.sets) || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()||!validPrescription(draft.prescription)) return;
+    if (!name || !Number.isInteger(draft.sets) || draft.sets < 1 || draft.sets > 30 || (!draft.reps.trim()&&!draft.prescription?.fields&&!draft.prescription?.stages?.length&&!draft.prescription?.endCondition)||!validPrescription(draft.prescription)) {setSaveError("Confira nome, número de blocos, metas e etapas. Há uma configuração inválida ou incompleta.");return;}
+    setSaveError("");
     const matchedTemplate = catalog.find(item=>item.id === draft.templateId);
     const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps || draft.trainingMethod!==exercise.trainingMethod || JSON.stringify(draft.prescription)!==JSON.stringify(exercise.prescription);
     const manuallyEditedLabel = draft.prescriptionLabel !== exercise.prescriptionLabel;
@@ -120,10 +122,11 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div><label className={label} htmlFor="edit-sets">{getPrescription(draft).rowName}s</label><input id="edit-sets" type="number" min="1" max="30" className={field} value={draft.sets} onChange={(e) => setDraft(v=>({...v,sets:Math.max(1,Math.min(30,Number(e.target.value))),setLabels:undefined,prescription:v.prescription?{...v.prescription,targets:v.prescription.targets?.slice(0,Math.max(1,Number(e.target.value)))}:undefined}))} required /></div>
-          <div><label className={label} htmlFor="edit-reps">Reps/tempo</label><input id="edit-reps" className={field} value={draft.reps} maxLength={40} onChange={(e) => setDraft(v=>({...v,reps:e.target.value,setLabels:undefined,prescription:v.prescription?{...v.prescription,workSeconds:undefined}:undefined}))} required /></div>
+          <div><label className={label} htmlFor="edit-reps">Reps/tempo</label><input id="edit-reps" className={field} value={draft.reps} maxLength={100} onChange={(e) => setDraft(v=>({...v,reps:e.target.value,setLabels:undefined,prescription:v.prescription?{...v.prescription,workSeconds:undefined}:undefined}))} /></div>
           <div><label className={label} htmlFor="edit-rest">Descanso (s)</label><input id="edit-rest" type="number" min="0" max="36000" className={field} value={draft.restSeconds} onChange={(e) => setDraft(v=>({...v,restSeconds:Number(e.target.value),restLabel:undefined,prescription:v.prescription?{...v.prescription,recoverySeconds:undefined}:undefined}))}/></div>
         </div>
         <div><label className={label} htmlFor="edit-note">Orientações pessoais</label><textarea id="edit-note" rows={2} maxLength={1500} value={draft.notes ?? ''} onChange={(e) => update('notes', e.target.value)} className={field+' py-2'}/></div>
+        {saveError&&<p role="alert" className="text-xs text-red-600 dark:text-red-300">{saveError}</p>}
         <PrescriptionEditor exercise={draft} onChange={setDraft}/>
         <button type="button" onClick={() => setAdvanced(v => !v)} className="text-xs font-semibold text-teal-700 dark:text-teal-300">{advanced ? 'Ocultar' : 'Mostrar'} opções avançadas</button>
         {advanced && <div className="space-y-3 border-t border-stone-200 dark:border-zinc-800 pt-3">

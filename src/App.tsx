@@ -1,3 +1,5 @@
+import {hasCompletedStage} from './utils/metricHistory';
+import {GuidedWorkout} from './components/GuidedWorkout';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -209,6 +211,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
   const [trainerOpen, setTrainerOpen] = useState(false);
+  const [guidedOpen,setGuidedOpen]=useState(false);
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [diaryOpen, setDiaryOpen] = useState(false);
@@ -395,8 +398,8 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
   const handleFinishSplit = useCallback(() => {
     if (!activeSplit || isSharedView) return;
-    if (!activeSplit.exercises.some(ex => getExerciseProgress(progressMap,ex).completedSets.some(Boolean))) {
-      window.alert('Marque ao menos uma série antes de finalizar o treino.'); return;
+    if (!activeSplit.exercises.some(ex => {const v=getExerciseProgress(progressMap,ex);return v.completedSets.some(Boolean)||v.setEntries?.some(hasCompletedStage);})) {
+      window.alert('Confirme ao menos uma série ou etapa antes de finalizar o treino.'); return;
     }
     if (!window.confirm('Finalizar e salvar esta sessão no histórico? Suas cargas serão mantidas para o próximo treino.')) return;
     handleResetSplit(); setDiaryOpen(true);
@@ -792,6 +795,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                     )}
 
                     {!isSharedView && <>
+                      {activeSplit.exercises.length>0&&<button type="button" onClick={()=>{window.dispatchEvent(new Event("tf-rest-start"));setRestTimer(null);setGuidedOpen(true);}} className="min-h-10 px-3 rounded-xl border border-teal-700 text-teal-700 dark:text-teal-300 text-xs font-semibold">Treino guiado</button>}
                       <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
                     </>}
                     {!isSharedView && (
@@ -1129,6 +1133,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
+      {guidedOpen&&activeSplit&&!isSharedView&&<GuidedWorkout key={activeSplit.id} split={activeSplit} progress={progressMap} onChange={handleSetChange} previous={indexLastExerciseSets(sessions)} onClose={()=>setGuidedOpen(false)}/>}
       {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-zinc-950 grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal

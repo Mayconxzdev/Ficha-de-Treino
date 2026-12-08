@@ -87,7 +87,7 @@ export function resetSplitProgress(
     next[ex.id] = {
       ...current,
       completedSets: Array.from({ length: Math.max(1, ex.sets) }, () => false),
-      setEntries: getSetEntries(current,ex).map(entry=>({...entry,completed:false,actualReps:'',durationSeconds:'',speedKmh:'',distanceKm:'',actualRounds:'',rir:'',sideEntries:undefined,rpe:'',notes:'',segments:[]})),
+      setEntries: getSetEntries(current,ex).map(entry=>({...entry,completed:false,metrics:undefined,actualReps:'',durationSeconds:'',speedKmh:'',distanceKm:'',actualRounds:'',rir:'',sideEntries:undefined,rpe:'',notes:'',segments:[]})),
     };
   }
   return next;
