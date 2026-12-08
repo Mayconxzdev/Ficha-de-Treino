@@ -166,13 +166,14 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) progress[id] = value;
   }
   const remotePlanArchived = stableStringify(local.plan) !== stableStringify(remote.plan) ? [archivePlan(remote.plan)] : [];
+  const remoteMeasurements=new Map(remote.measurements.map(m=>[m.id,m]));
   return {
     schemaVersion: 3,
     plan: structuredClone(local.plan),
     progress,
     sessions: byId([...remote.sessions, ...remotePending], local.sessions).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)),
     measurements: byId(remote.measurements, local.measurements).map(m=>{
-      const other=remote.measurements.find(x=>x.id===m.id);
+      const other=remoteMeasurements.get(m.id);
       const photoPaths=[...new Set([...(other?.photoPaths??[]),...(m.photoPaths??[])])];
       return photoPaths.length?{...m,photoPaths}:m;
     }).sort((a,b)=>b.date.localeCompare(a.date)),
