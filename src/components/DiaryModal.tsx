@@ -1,3 +1,4 @@
+import { AccountDeletionPanel } from './AccountDeletionPanel';
 import { PrivateBackupPanel } from './PrivateBackupPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownToLine, Cloud, Database, Download, ImagePlus, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
@@ -208,6 +209,7 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
             <label className="min-h-11 flex items-center justify-center gap-2 rounded-xl border border-stone-200 dark:border-zinc-700 cursor-pointer text-xs"><ArrowDownToLine className="w-4 h-4"/> Restaurar backup JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>void restoreFile(e.target.files?.[0])}/></label>
           </div>
           <PrivateBackupPanel diary={diary} userId={userId} cloudStatus={cloud.status} onRestore={onRestore}/>
+          <AccountDeletionPanel userId={userId}/>
           {diary.archivedPlans.length>0 && <p className="text-xs text-stone-500 dark:text-zinc-400">Fichas anteriores preservadas: {diary.archivedPlans.length}. O arquivo de backup inclui essas versões.</p>}
         </>}
       </div>
