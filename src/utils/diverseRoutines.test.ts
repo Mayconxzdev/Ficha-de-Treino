@@ -56,7 +56,8 @@ Caminhada inclinada na esteira 25 min inclinação 10%
   };
 
   assert.equal(byName('sumô').templateId, 'agachamento-sumo');
-  assert.equal(byName('pélvica').templateId, 'elevacao-pelvica');
+  // Máquina e barra não são a mesma execução: nunca mostrar vídeo de barra para a máquina.
+  assert.equal(byName('pélvica').templateId, undefined);
   assert.equal(byName('Glúteo na polia').templateId, 'gluteo-polia');
   assert.equal(byName('4 apoios').templateId, 'gluteo-quatro-apoios');
   assert.equal(byName('abdutora').templateId, 'cadeira-abdutora');

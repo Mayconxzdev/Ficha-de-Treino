@@ -184,7 +184,8 @@ function explicitEquipment(name: string): ExerciseTemplate['equipment'] | null {
   if (/\bsmith\b/.test(norm)) return 'Smith';
   if (/\b(?:esteira|treadmill)\b/.test(norm)) return 'Esteira';
   // A barra W pode ser um acessório de uma estação de cabos; a estação define a animação.
-  if (/\b(?:polia|cabo|cable|corda)\b/.test(norm)) return 'Polia';
+  if (/\b(?:polia|cabo|cable)\b/.test(norm) ||
+      (/\bcorda\b/.test(norm) && /\b(?:triceps|puxada|pulldown|remada|face\s*pull|rosca)\b/.test(norm))) return 'Polia';
   if (/\bbarra\s*(?:w|ez)\b/.test(norm)) return 'Barra W';
   if (/\b(?:halteres?|dumbbells?)\b/.test(norm)) return 'Halteres';
   if (/\b(?:maquina|maquinas|machine)\b/.test(norm)) return 'Máquina';
