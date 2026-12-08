@@ -25,7 +25,7 @@ export function AccountDeletionPanel({userId}:{userId:string}){
    const result=await response.json();
    if(result.accountDeleted===true){
     if(result.code==='cleanup')window.alert('A conta foi removida. A limpeza final de arquivos ainda precisa ser conferida pelo responsável.');
-    markAccountDeleted(userId);
+    await markAccountDeleted(userId);
     await client.auth.signOut({scope:'local'}).catch(()=>{});
     return;
    }
