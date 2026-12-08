@@ -29,8 +29,9 @@ import {InstallApp, InstallSuggestion} from './pwa/InstallApp';
 import {secondsRemaining} from './pwa/clock';
 import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
-import { userStorageKey } from './cloud/scopedStorage';
-import { archivePlan, createWorkoutSession, DIARY_STORAGE_KEY, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate, nextWorkoutProgress } from './utils/diary';
+import { userStorageKey, isLocallyDeleted } from './cloud/scopedStorage';
+import {loadLocalDiary,persistLocalDiary,type LocalDiaryRecord} from './cloud/localDiaryStore';
+import { archivePlan, createWorkoutSession, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate, nextWorkoutProgress } from './utils/diary';
 import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from './types/diary';
 import type {
   ProgressMap,
@@ -102,7 +103,20 @@ interface RestTimerState {
   deadlineMs?: number;
 }
 
-export default function App({ userId, userEmail }: { userId: string; userEmail: string }) {
+export default function App(props:{userId:string;userEmail:string}){
+  const [loaded,setLoaded]=useState<{userId:string;record:LocalDiaryRecord|null}|null>(null);
+  useEffect(()=>{
+    let active=true;
+    void loadLocalDiary(props.userId).then(record=>{if(active)setLoaded({userId:props.userId,record});});
+    return()=>{active=false;};
+  },[props.userId]);
+  if(!loaded||loaded.userId!==props.userId)return <main className="min-h-dvh grid place-items-center text-sm" role="status">Recuperando seus registros neste aparelho…</main>;
+  return <AppContent key={props.userId} {...props} initialRecord={loaded.record}/>;
+}
+function readLocalString(key:string):string|null{try{return window.localStorage.getItem(key);}catch{return null;}}
+function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:string;initialRecord:LocalDiaryRecord|null}) {
+  const initial=initialRecord?.diary;
+  const lastLocalWrite=useRef(initialRecord?.savedAt??0);
   const [sharedSession, setSharedSession] = useState<{
     plan: WorkoutPlan;
     isPreview: boolean;
@@ -111,7 +125,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   );
 
   const [ownPlan, setOwnPlan] = useState<WorkoutPlan>(() =>
-    loadJson<WorkoutPlan>(STORAGE_KEYS.plan, DEFAULT_WORKOUT_PLAN, userId)
+    initial?.plan??loadJson<WorkoutPlan>(STORAGE_KEYS.plan, DEFAULT_WORKOUT_PLAN, userId)
   );
   const plan = sharedSession ? sharedSession.plan : ownPlan;
   const isSharedView = sharedSession !== null;
@@ -122,18 +136,20 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     : STORAGE_KEYS.progress;
 
   const [progressMap, setProgressMap] = useState<ProgressMap>(() =>
-    loadJson<ProgressMap>(progressStorageKey, {}, userId)
+    (!isSharedView?initial?.progress:undefined)??loadJson<ProgressMap>(progressStorageKey, {}, userId)
   );
-  const [sessions, setSessions] = useState<WorkoutSession[]>(() => loadJson(HISTORY_STORAGE_KEY, [], userId));
-  const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => loadJson(MEASURES_STORAGE_KEY, [], userId));
-  const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => loadJson(ARCHIVES_STORAGE_KEY, [], userId));
-  const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => loadJson(DATES_STORAGE_KEY, {}, userId));
+  const ownProgressRef=useRef(initial?.progress??loadJson<ProgressMap>(STORAGE_KEYS.progress,{},userId));
+  if(!isSharedView)ownProgressRef.current=progressMap;
+  const [sessions, setSessions] = useState<WorkoutSession[]>(() => initial?.sessions??loadJson(HISTORY_STORAGE_KEY, [], userId));
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => initial?.measurements??loadJson(MEASURES_STORAGE_KEY, [], userId));
+  const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => initial?.archivedPlans??loadJson(ARCHIVES_STORAGE_KEY, [], userId));
+  const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => initial?.sessionDates??loadJson(DATES_STORAGE_KEY, {}, userId));
   const [activeSplitId, setActiveSplitId] = useState<string>(() => {
     if (sharedSession) {
       return sharedSession.plan.splits[0]?.id ?? '';
     }
-    const saved = window.localStorage.getItem(userStorageKey(userId, STORAGE_KEYS.activeSplit));
-    const initialPlan = loadJson<WorkoutPlan>(
+    const saved = initial?.activeSplitId??readLocalString(userStorageKey(userId, STORAGE_KEYS.activeSplit));
+    const initialPlan = initial?.plan??loadJson<WorkoutPlan>(
       STORAGE_KEYS.plan,
       DEFAULT_WORKOUT_PLAN,
       userId
@@ -144,11 +160,11 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     return initialPlan.splits[0]?.id ?? '';
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEYS.theme);
+    const saved = readLocalString(STORAGE_KEYS.theme);
     return saved === 'dark';
   });
   const [noticeDismissed, setNoticeDismissed] = useState<boolean>(() => {
-    return window.localStorage.getItem(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
+    return readLocalString(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
   });
 
   // React to URL hash changes (e.g., entering/exiting a shared link)
@@ -164,7 +180,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         );
         setRestTimer(null);
       } else {
-        setProgressMap(loadJson<ProgressMap>(STORAGE_KEYS.progress, {}, userId));
+        setProgressMap(ownProgressRef.current);
         setActiveSplitId(ownPlan.splits[0]?.id ?? '');
         setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
         setRestTimer(null);
@@ -187,7 +203,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [onboardingOpen,setOnboardingOpen] = useState(() => !window.localStorage.getItem(userStorageKey(userId,'ficha_onboarding_v1')));
+  const [onboardingOpen,setOnboardingOpen] = useState(() => !readLocalString(userStorageKey(userId,'ficha_onboarding_v1')));
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
   const [trainerOpen, setTrainerOpen] = useState(false);
@@ -217,16 +233,15 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
-    if (isSharedView) return;
-    try {
-      window.localStorage.setItem(userStorageKey(userId, DIARY_STORAGE_KEY), JSON.stringify(diaryDocument));
-      window.localStorage.setItem(userStorageKey(userId, HISTORY_STORAGE_KEY), JSON.stringify(sessions));
-      window.localStorage.setItem(userStorageKey(userId, MEASURES_STORAGE_KEY), JSON.stringify(measurements));
-      window.localStorage.setItem(userStorageKey(userId, ARCHIVES_STORAGE_KEY), JSON.stringify(archivedPlans));
-      window.localStorage.setItem(userStorageKey(userId, DATES_STORAGE_KEY), JSON.stringify(sessionDates));
-      setStorageError(false);
-    } catch { setStorageError(true); }
-  }, [diaryDocument, sessions, measurements, archivedPlans, sessionDates, isSharedView, userId]);
+    if(isSharedView||isLocallyDeleted(userId))return;
+    let active=true;
+    const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
+    lastLocalWrite.current=savedAt;
+    void persistLocalDiary(userId,diaryDocument,savedAt).then(result=>{
+      if(active)setStorageError(!result.local&&!result.indexed);
+    });
+    return()=>{active=false;};
+  },[diaryDocument,isSharedView,userId]);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -242,35 +257,11 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     }
   }, [darkMode]);
 
-  // Persist own plan (never overwrite when viewing a shared link)
-  useEffect(() => {
-    if (isSharedView) return;
-    try {
-      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.plan), JSON.stringify(ownPlan));
-    } catch {
-      // ignore
-    }
-  }, [ownPlan, isSharedView, userId]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        userStorageKey(userId, progressStorageKey),
-        JSON.stringify(progressMap)
-      );
-    } catch {
-      // ignore
-    }
-  }, [progressMap, progressStorageKey, userId]);
-
-  useEffect(() => {
-    if (!activeSplit || isSharedView) return;
-    try {
-      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.activeSplit), activeSplit.id);
-    } catch {
-      // ignore
-    }
-  }, [activeSplit, isSharedView, userId]);
+  // Shared previews are isolated; the personal journal is the only current personal snapshot.
+  useEffect(()=>{
+    if(!isSharedView)return;
+    try{window.localStorage.setItem(userStorageKey(userId,progressStorageKey),JSON.stringify(progressMap));}catch{}
+  },[isSharedView,progressMap,progressStorageKey,userId]);
 
   // Keep selected exercise valid when switching split or deleting
   useEffect(() => {
@@ -547,7 +538,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         window.location.pathname + window.location.search
       );
       setSharedSession(null);
-      setProgressMap(loadJson<ProgressMap>(STORAGE_KEYS.progress, {}, userId));
+      setProgressMap(ownProgressRef.current);
       setActiveSplitId(ownPlan.splits[0]?.id ?? '');
       setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
       setRestTimer(null);
