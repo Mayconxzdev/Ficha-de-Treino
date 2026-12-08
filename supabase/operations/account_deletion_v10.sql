@@ -25,6 +25,17 @@ $$;
 revoke all on function treinoficha_private.account_active() from public, anon, authenticated, service_role;
 grant execute on function treinoficha_private.account_active() to authenticated;
 
+-- Service-only version for capability-link Edge Functions that bypass RLS.
+create or replace function public.treinoficha_account_is_active(p_user_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $
+ select p_user_id is not null
+   and exists(select 1 from auth.users u where u.id=p_user_id)
+   and not exists(select 1 from treinoficha_private.account_deletions d where d.user_id=p_user_id);
+$;
+revoke all on function public.treinoficha_account_is_active(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.treinoficha_account_is_active(uuid) to service_role;
+
 -- Restrictive policies are ANDed with existing owner-scoped permissive RLS.
 drop policy if exists tf_account_active on public.treino_diary;
 create policy tf_account_active on public.treino_diary as restrictive for all to authenticated
@@ -86,7 +97,7 @@ returns boolean language plpgsql security definer set search_path = ''
 as $$
 begin
  if exists(select 1 from auth.users u where u.id=p_user_id)
-   or exists(select 1 from public.treinoficha_account_deletion_objects(p_user_id)) then return false; end if;
+   or exists(select 1 from storage.objects o where o.owner_id=p_user_id::text or o.owner=p_user_id or (o.bucket_id in ('body-photos','body-progress-private') and split_part(o.name,'/',1)=p_user_id::text)) then return false; end if;
  update treinoficha_private.account_deletions set completed_at=coalesce(completed_at,now()) where user_id=p_user_id;
  return found;
 end;
