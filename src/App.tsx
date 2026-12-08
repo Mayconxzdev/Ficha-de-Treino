@@ -39,7 +39,7 @@ import type {
   WorkoutExercise,
   WorkoutPlan,
 } from './types/workout';
-import { findLastExerciseSets } from './utils/setTracking';
+import { indexLastExerciseSets } from './utils/setTracking';
 import { hasUserData } from './utils/diary';
 import { parseShareHash } from './utils/shareLink';
 import { nextSplitCode } from './utils/splitNaming';
@@ -141,6 +141,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const ownProgressRef=useRef(initial?.progress??loadJson<ProgressMap>(STORAGE_KEYS.progress,{},userId));
   if(!isSharedView)ownProgressRef.current=progressMap;
   const [sessions, setSessions] = useState<WorkoutSession[]>(() => initial?.sessions??loadJson(HISTORY_STORAGE_KEY, [], userId));
+  const lastExerciseSet=useMemo(()=>indexLastExerciseSets(sessions),[sessions]);
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => initial?.measurements??loadJson(MEASURES_STORAGE_KEY, [], userId));
   const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => initial?.archivedPlans??loadJson(ARCHIVES_STORAGE_KEY, [], userId));
   const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => initial?.sessionDates??loadJson(DATES_STORAGE_KEY, {}, userId));
@@ -564,9 +565,9 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           <div className="flex items-center gap-1.5 shrink-0">
             <a
               href="#treino"
-              className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap"
+              className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap" aria-label="TreinoFicha — início"
             >
-              Ficha
+              <img src="/brand.svg" width="30" height="30" alt="" className="shrink-0"/><span className="hidden sm:inline">TreinoFicha</span>
             </a>
             <button
               type="button"
@@ -615,18 +616,18 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
               <InstallApp compact/>
-              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" className="min-h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden sm:inline">Personal</span></button>
-              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
+              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden sm:inline">Personal</span></button>
+              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
                 <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
                 <span className="hidden sm:inline">Evolução</span>
               </button>
             <button
               type="button"
-              onClick={() => setImportOpen(true)}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+              onClick={() => setImportOpen(true)} aria-label="Importar ficha" title="Importar ficha"
+              className="min-h-[40px] min-w-10 justify-center px-2 sm:px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Importar ficha</span><span className="sm:hidden">Ficha</span>
+              <span className="hidden sm:inline">Importar ficha</span>
             </button>
             </div>
           ) : isSharedPreview ? (
@@ -683,10 +684,10 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       >
         {!isSharedView && onboardingOpen && plan.source==='template' && !hasUserData(diaryDocument) && cloud.status!=='verificando' && (
           <div role="dialog" aria-modal="true" aria-label="Comece sua ficha de treino" className="fixed inset-0 z-40 bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-4 py-10 overflow-auto">
-            <section className="max-w-xl w-full rounded-3xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] p-6 sm:p-10 shadow-lg">
-              <span className="text-xs tracking-wide font-semibold text-teal-700 dark:text-teal-400">SUA FICHA, DO SEU JEITO</span>
+            <section className="max-w-xl w-full rounded-3xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] p-6 sm:p-10 ">
+              <span className="text-xs tracking-wide font-semibold text-teal-700 dark:text-teal-400">COMEÇAR</span>
               <h1 className="text-2xl sm:text-3xl font-bold mt-3 tracking-tight">Vamos montar seu treino?</h1>
-              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-2">Esta conta começa sem a ficha de outra pessoa. Escolha como deseja cadastrar seus exercícios. Depois de salvar, os registros ficam vinculados à sua conta Google.</p>
+              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-2">Importe a ficha que já recebeu ou crie uma nova. Você pode alterá-la depois sem perder o histórico.</p>
               <div className="grid gap-3 mt-7 sm:grid-cols-2">
                 <button type="button" onClick={()=>setImportOpen(true)} className="rounded-2xl min-h-32 p-5 bg-teal-700 text-white text-left hover:bg-teal-800 transition-colors">
                   <Upload className="h-6 w-6 mb-4"/>
@@ -915,7 +916,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                                 handleWeightChange(exercise, val)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={findLastExerciseSets(sessions,exercise)}
+                              previous={lastExerciseSet(exercise)}
                             />
                           ))}
                         </div>
@@ -951,7 +952,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                                 handleWeightChange(exercise, val)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={findLastExerciseSets(sessions,exercise)}
+                              previous={lastExerciseSet(exercise)}
                             />
                           ))}
                         </div>
@@ -983,7 +984,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                                 handleWeightChange(exercise, val)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={findLastExerciseSets(sessions,exercise)}
+                              previous={lastExerciseSet(exercise)}
                             />
                           ))}
                         </div>

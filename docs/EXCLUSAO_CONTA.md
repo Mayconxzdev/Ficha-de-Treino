@@ -1,10 +1,10 @@
-# Exclusão de conta V10 — ativação coordenada
+# Exclusão de conta — ativação coordenada
 
 **Não disponível em produção nesta rodada.** A migração foi validada em PostgreSQL descartável; as Edge Functions passaram na checagem de tipos. Não houve remoção de contas reais.
 
 ## Ordem obrigatória de ativação
 
-1. Confirmar backup administrativo cifrado, recuperação isolada e canal privado para solicitações de privacidade; consultar OPERACAO_BACKUP_V10.md.
+1. Confirmar backup administrativo cifrado, recuperação isolada e canal privado para solicitações de privacidade; consultar OPERACAO_BACKUP.md.
 2. Em ambiente de teste separado, versionar uma cópia de supabase/operations/account_deletion_v10.sql como nova migração com timestamp único, revisar diff e aplicar. A migração cria proteções e RPCs; não inicia exclusões.
 3. Publicar as três funções account-delete, training-share e training-offer no ambiente de teste. As funções compartilham o novo guard de conta ativa; a SQL precisa estar aplicada antes. Usar o mecanismo de verificação JWT compatível com as chaves do projeto. Caso seja necessário --no-verify-jwt, manter obrigatoriamente as verificações de token, identidade e autorização feitas no servidor; não retirar nenhuma delas. As funções de compartilhamento possuem ações públicas por token de convite.
 4. Configurar VITE_ENABLE_ACCOUNT_DELETION=true somente no build de homologação. Conferir confirmação digitada, autenticação Google recente, erros recuperáveis, retirada de convites, inventário de objetos, descarte de cache e rejeição de token antigo.

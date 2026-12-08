@@ -24,3 +24,5 @@ necessário instalar Git, programar ou criar conta no GitHub.
 a branch `main` após revisão e aprovação dos testes.
 
 Código: MIT em LICENSE. Terceiros: veja THIRD_PARTY_NOTICES.md.
+
+Consulte [Testes](docs/TESTES.md) e execute também npm run verify:bundle.

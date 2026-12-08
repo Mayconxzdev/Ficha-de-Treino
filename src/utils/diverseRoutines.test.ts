@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
-import { getExerciseGifUrl, PHOTO_ONLY_TEMPLATES } from '../data/exerciseGifs';
+import { getExerciseGifUrl } from '../data/exerciseGifs';
 import { buildPracticalGuide, inferMovementPattern } from './exerciseInterpreter';
 import { decodeSharedPlan, encodeSharedPlan } from './shareLink';
 import { parseWorkoutText } from './workoutParser';
@@ -87,13 +87,13 @@ Caminhada inclinada na esteira 25 min inclinação 10%
   assert.match(buildPracticalGuide(abductor).whatToDo, /reduza a carga/i);
 
   const gluteCable = byName('Glúteo na polia');
-  assert.match(getExerciseGifUrl(gluteCable) ?? '', /cable-standing-hip-extension\.gif/);
+  assert.equal(getExerciseGifUrl(gluteCable), null);
   assert.match(buildPracticalGuide(gluteCable).whatToDo, /unilateral/i);
 
   const stairs = byName('Escada');
   assert.equal(stairs.name, 'Escada simulador');
   assert.equal(stairs.reps, '20 min');
-  assert.match(getExerciseGifUrl(stairs) ?? '', /walking-on-stepmill\.gif/);
+  assert.equal(getExerciseGifUrl(stairs), null);
   assert.match(buildPracticalGuide(stairs).whatToDo, /20 min/);
 });
 
@@ -241,10 +241,10 @@ Elíptico 25 min
   assert.doesNotMatch(ropeGuide.intensityCue, /No minuto do tiro/i);
 
   // Verify real cardio machine GIFs
-  assert.match(getExerciseGifUrl(byName('Bicicleta ergométrica')) ?? '', /stationary-bike/);
-  assert.match(getExerciseGifUrl(byName('Elíptico')) ?? '', /elliptical/);
-  assert.match(getExerciseGifUrl(byName('Burpee')) ?? '', /burpee\.gif/);
-  assert.match(getExerciseGifUrl(byName('Roda abdominal')) ?? '', /wheel-rollerout\.gif/);
+  assert.equal(getExerciseGifUrl(byName('Bicicleta ergométrica')), null);
+  assert.equal(getExerciseGifUrl(byName('Elíptico')), null);
+  assert.equal(getExerciseGifUrl(byName('Burpee')), null);
+  assert.equal(getExerciseGifUrl(byName('Roda abdominal')), null);
 });
 
 test('Ficha 4 — Edge cases, exercícios desconhecidos (sem falso positivo) e round-trip de compartilhamento', () => {
@@ -285,7 +285,7 @@ Equilíbrio no bosu 3x30s 45s
   assert.equal(decoded.splits[0].exercises[1].templateId, undefined);
 });
 
-test('Every catalog exercise has accurate visuals and zero hardcoded Maycon-specific numbers in steps/tips', () => {
+test('Every catalog exercise has safe media behavior and zero hardcoded Maycon-specific numbers in steps/tips', () => {
   for (const tpl of EXERCISE_CATALOG) {
     const joined = `${tpl.steps.join(' ')} ${tpl.tip}`;
     assert.doesNotMatch(joined, /10 a 12 km\/h|25 minutos|nos 4 tiros|no ritmo do Tabata|\(4x5\)/i, `Catalog template ${tpl.id} still has hardcoded routine text`);
@@ -300,11 +300,7 @@ test('Every catalog exercise has accurate visuals and zero hardcoded Maycon-spec
       imagePaths: tpl.imagePaths,
       gifPath: tpl.gifPath,
     });
-    if (PHOTO_ONLY_TEMPLATES.has(tpl.id)) {
-      assert.equal(gif, null);
-      assert.ok(tpl.imagePaths && tpl.imagePaths.length === 2);
-    } else {
-      assert.ok(gif && gif.endsWith('.gif'), `Missing verified GIF for catalog template ${tpl.id}`);
-    }
+    assert.equal(gif, null);
+    assert.ok(tpl.steps.length > 0);
   }
 });

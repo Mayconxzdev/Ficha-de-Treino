@@ -6,3 +6,13 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local QA and private recovery files
+artifacts/
+*.tfbackup
+*.sql.dump
+*.dump
+.netlify/
+
+# Reproducible OCR assets are copied from pinned npm dependencies.
+public/ocr/

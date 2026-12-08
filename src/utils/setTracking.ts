@@ -85,12 +85,30 @@ export function snapshotSets(progress: ExerciseProgress, ex: WorkoutExercise): S
   return getSetEntries(progress,ex).map(s=>({...s,segments:s.segments?.map(v=>({...v})) ?? []}));
 }
 
-export function findLastExerciseSets(sessions: WorkoutSession[], exercise: WorkoutExercise): LoggedExercise | null {
-  const similar = (logged: LoggedExercise) => logged.templateId && exercise.templateId
-    ? logged.templateId === exercise.templateId && logged.equipment === exercise.equipment
-    : logged.exerciseId === exercise.id && logged.name === exercise.name && logged.equipment === exercise.equipment;
-  return sessions.filter(s=>!isRecoveredDraft(s)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))
-    .flatMap(s=>s.exercises).find(v=>v.setsCompleted>0 && similar(v)) ?? null;
+/** Index a diary once instead of sorting all historical sessions for every card and edit. */
+export function indexLastExerciseSets(sessions:WorkoutSession[]):(exercise:WorkoutExercise)=>LoggedExercise|null{
+ type Ranked={log:LoggedExercise;rank:number};
+ const catalog=new Map<string,Ranked>(),fallback=new Map<string,Ranked>(),withoutTemplate=new Map<string,Ranked>();
+ const catalogKey=(ex:LoggedExercise|WorkoutExercise)=>JSON.stringify([ex.templateId,ex.equipment??null]);
+ const fallbackKey=(ex:LoggedExercise|WorkoutExercise)=>JSON.stringify(['exerciseId'in ex?ex.exerciseId:ex.id,ex.name,ex.equipment??null]);
+ const add=(map:Map<string,Ranked>,key:string,value:Ranked)=>{if(!map.has(key))map.set(key,value);};
+ let rank=0;
+ for(const session of sessions.filter(s=>!isRecoveredDraft(s)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))){
+  for(const log of session.exercises){
+   if(log.setsCompleted<=0)continue;
+   const value={log,rank:rank++};
+   add(fallback,fallbackKey(log),value);
+   if(log.templateId)add(catalog,catalogKey(log),value);else add(withoutTemplate,fallbackKey(log),value);
+  }
+ }
+ return ex=>{
+  if(!ex.templateId)return fallback.get(fallbackKey(ex))?.log??null;
+  const a=catalog.get(catalogKey(ex)),b=withoutTemplate.get(fallbackKey(ex));
+  return (!a?b:!b?a:a.rank<=b.rank?a:b)?.log??null;
+ };
+}
+export function findLastExerciseSets(sessions:WorkoutSession[],exercise:WorkoutExercise):LoggedExercise|null{
+ return indexLastExerciseSets(sessions)(exercise);
 }
 
 export type SetInputMode = 'load' | 'time' | 'reps-only';

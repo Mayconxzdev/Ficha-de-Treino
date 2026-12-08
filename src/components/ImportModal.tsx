@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import type { WorkoutPlan } from '../types/workout';
 import { parseWorkoutText } from '../utils/workoutParser';
@@ -32,6 +32,10 @@ export function ImportModal({
   const [isReadingPdf, setIsReadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedPdf,setSelectedPdf]=useState<File|null>(null);
+  const [ocrProgress,setOcrProgress]=useState('');
+  const ocrAbort=useRef<AbortController|null>(null);
+  useEffect(()=>{if(!isOpen)ocrAbort.current?.abort();return()=>ocrAbort.current?.abort();},[isOpen]);
 
   const preview = useMemo(() => {
     if (!rawText.trim()) return null;
@@ -46,12 +50,14 @@ export function ImportModal({
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
+    setSelectedPdf(null);setOcrProgress('');
 
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       setError('Selecione um arquivo PDF válido ou cole o texto da sua ficha abaixo.');
       return;
     }
 
+    setSelectedPdf(file);
     setIsReadingPdf(true);
     try {
       // PDF parser is loaded only when importing a PDF, keeping the workout screen lighter.
@@ -59,7 +65,7 @@ export function ImportModal({
       const extracted = await extractTextFromPdfFile(file);
       if (!extracted.trim()) {
         setError(
-          'Este PDF não tem texto selecionável. Se havia texto anterior, ele foi preservado e não veio deste arquivo. Cole ou edite o texto para prosseguir.'
+          'Este PDF parece escaneado. Reconheça o texto neste aparelho ou cole o conteúdo da ficha. O texto anterior não foi alterado.'
         );
       } else {
         setFileName(file.name);
@@ -72,6 +78,18 @@ export function ImportModal({
     }
   };
 
+  const handleOcr=async()=>{
+    if(!selectedPdf||isReadingPdf)return;
+    const controller=new AbortController();ocrAbort.current=controller;
+    setIsReadingPdf(true);setError(null);setOcrProgress('Preparando reconhecimento…');
+    try{
+      const {recognizeScannedPdf}=await import('../utils/ocrPdf');
+      const result=await recognizeScannedPdf(selectedPdf,setOcrProgress,controller.signal);
+      if(controller.signal.aborted)return;
+      setFileName(selectedPdf.name);setRawText(result);setOcrProgress('Texto reconhecido. Revise todos os exercícios, séries e cargas antes de aplicar.');
+    }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'Não foi possível reconhecer o PDF.');setOcrProgress('');}else setOcrProgress('Leitura cancelada. O texto anterior foi preservado.');}
+    finally{if(ocrAbort.current===controller){ocrAbort.current=null;setIsReadingPdf(false);}}
+  };
   const handleApply = () => {
     if(isReadingPdf||error)return;
     if (!preview || preview.totalExercises === 0) {
@@ -83,7 +101,7 @@ export function ImportModal({
     if (uncertain.length && !window.confirm(`${uncertain.length} exercícios não possuem correspondência visual exata. Eles serão importados sem animação; você poderá escolher a variação correta depois. Continuar?`)) return;
     if (!onApplyPlan(preview.plan)) return;
     setRawText('');
-    setFileName(undefined);
+    setFileName(undefined);setSelectedPdf(null);setOcrProgress('');
     setError(null);
     onClose();
   };
@@ -106,7 +124,7 @@ export function ImportModal({
               Importar ficha do personal
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
-              Envie um PDF com texto ou cole sua ficha. Associações visuais precisam ser conferidas.
+              Importe um PDF ou cole sua ficha. Confira as séries e os exercícios antes de aplicar.
             </p>
           </div>
           <button
@@ -146,11 +164,16 @@ export function ImportModal({
                   : 'Selecionar arquivo PDF da ficha'}
               </span>
               <span className="text-xs text-stone-500 dark:text-zinc-400">
-                Processado no seu dispositivo · PDF com texto selecionável ou texto colado
+                Processamento no aparelho · PDF com texto ou escaneado
               </span>
             </button>
           </div>
 
+          {selectedPdf&&<div className="space-y-2">
+            {ocrAbort.current?<button type="button" onClick={()=>ocrAbort.current?.abort()} className="min-h-11 w-full rounded-xl border text-xs font-semibold">Cancelar reconhecimento</button>:<button type="button" onClick={()=>void handleOcr()} disabled={isReadingPdf} className="min-h-11 w-full rounded-xl border border-stone-300 dark:border-zinc-700 text-xs font-semibold disabled:opacity-50">Reconhecer texto de PDF escaneado</button>}
+            <p className="text-xs text-stone-500 dark:text-zinc-400">Opcional · até 10 páginas. O PDF não sai deste aparelho; o primeiro uso pode precisar baixar o motor de reconhecimento.</p>
+          </div>}
+          {ocrProgress&&<p role="status" className="text-xs text-teal-700 dark:text-teal-300">{ocrProgress}</p>}
           {/* Text Paste / Edit Field */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">

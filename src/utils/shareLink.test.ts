@@ -4,7 +4,6 @@ import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
 import {
   getExerciseGifUrl,
-  PHOTO_ONLY_TEMPLATES,
   resolveExerciseGifPath,
 } from '../data/exerciseGifs';
 import {
@@ -15,46 +14,14 @@ import {
 } from './shareLink';
 import { parseWorkoutText } from './workoutParser';
 
-test('every exercise in DEFAULT_WORKOUT_PLAN and EXERCISE_CATALOG resolves to accurate real visuals', () => {
-  for (const tpl of EXERCISE_CATALOG) {
-    if (PHOTO_ONLY_TEMPLATES.has(tpl.id)) {
-      assert.equal(tpl.gifPath, undefined, `${tpl.id} should use accurate real photos only`);
-      assert.equal(tpl.imagePaths?.length, 2);
-    } else {
-      assert.ok(
-        tpl.gifPath && tpl.gifPath.endsWith('.gif'),
-        `${tpl.id} must have a real .gif path`
-      );
-    }
-  }
-
-  const remador = EXERCISE_CATALOG.find((t) => t.id === 'abdominal-remador');
+test('catalog and shared plans never render unapproved GIF references', () => {
+  for (const tpl of EXERCISE_CATALOG) assert.equal(tpl.gifPath, undefined);
+  const remador = EXERCISE_CATALOG.find(t => t.id === 'abdominal-remador');
   assert.deepEqual(remador?.imagePaths, ['Cocoons/0.jpg', 'Cocoons/1.jpg']);
-  assert.equal(remador?.gifPath, 'abs/cocoons.gif');
-
-  for (const split of DEFAULT_WORKOUT_PLAN.splits) {
-    for (const ex of split.exercises) {
-      const url = getExerciseGifUrl(ex);
-      if (ex.templateId && PHOTO_ONLY_TEMPLATES.has(ex.templateId)) {
-        assert.equal(url, null);
-      } else {
-        assert.match(
-          url ?? '',
-          /^https:\/\/cdn\.jsdelivr\.net\/gh\/JahelCuadrado\/ExerciseGymGifsDB@v1\.1\.0\/.+\.gif$/
-        );
-      }
-    }
+  for (const split of DEFAULT_WORKOUT_PLAN.splits) for (const ex of split.exercises) {
+    assert.equal(getExerciseGifUrl(ex), null);
+    assert.equal(resolveExerciseGifPath({...ex, gifPath: 'https://example.invalid/unsafe.gif'}), null);
   }
-
-  // Unknown custom movement deliberately has NO guessed exercise animation
-  const customPath = resolveExerciseGifPath({
-    id: 'x',
-    name: 'Exercício Especial de Búlgaro Unilateral',
-    sets: 3,
-    reps: '10',
-    restSeconds: 60,
-  });
-  assert.equal(customPath, null);
 });
 
 test('encodeSharedPlan / decodeSharedPlan round-trips DEFAULT_WORKOUT_PLAN compactly', () => {
@@ -97,7 +64,7 @@ test('encodeSharedPlan / decodeSharedPlan preserves arbitrary custom imported ro
 
   const bulgaro = parsed.plan.splits[0].exercises[0];
   assert.equal(bulgaro.name, 'Agachamento búlgaro');
-  assert.ok(bulgaro.gifPath?.endsWith('.gif'));
+  assert.equal(bulgaro.gifPath, undefined);
   assert.ok(bulgaro.steps && bulgaro.steps.length === 3);
 
   const extensora = parsed.plan.splits[0].exercises[1];

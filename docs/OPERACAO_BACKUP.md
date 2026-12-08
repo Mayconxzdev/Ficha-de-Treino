@@ -1,6 +1,6 @@
-# Operação de backup V10 (administrador)
+# Operação de backup (administrador)
 
-**Estado:** ferramenta adicionada à branch V10. O ensaio CI usa apenas dados sintéticos. O destino privado e a restauração de um backup real ainda precisam ser configurados e homologados antes de lançamento amplo.
+**Estado:** ferramenta versionada no projeto. O ensaio CI usa apenas dados sintéticos. O destino privado e a restauração de um backup real ainda precisam ser configurados e homologados antes de lançamento amplo.
 
 ## Escopo
 

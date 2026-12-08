@@ -45,12 +45,13 @@ export function acceptPlan(existing: DiaryDocument | null, offered: WorkoutPlan)
   const plan=cloneForStudent(offered);
   if (!existing) return {schemaVersion:3,plan,progress:{},sessions:[],measurements:[],archivedPlans:[],sessionDates:{},activeSplitId:plan.splits[0]?.id??''};
   const shouldArchive = existing.plan.source !== 'template' || hasUserData(existing);
+  if(shouldArchive&&existing.archivedPlans.length>=500)throw new Error('Limite de fichas arquivadas alcançado. Exporte e revise o histórico antes de substituir a ficha.');
   const archived = archivePlan(existing.plan);
   archived.progress = structuredClone(existing.progress);
   archived.sessionDates = structuredClone(existing.sessionDates);
   return {
     ...existing, plan, progress:{}, sessionDates:{}, activeSplitId:plan.splits[0]?.id??'',
-    archivedPlans:shouldArchive ? [archived,...existing.archivedPlans].slice(0,500) : [...existing.archivedPlans],
+    archivedPlans:shouldArchive ? [archived,...existing.archivedPlans] : [...existing.archivedPlans],
     sessions:[...existing.sessions],measurements:[...existing.measurements],
   };
 }

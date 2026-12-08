@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {indexLastExerciseSets} from './setTracking';
+import {mergeDiaries} from './diary';
+import {DEFAULT_WORKOUT_PLAN} from '../data/defaultPlan';
+import type {WorkoutSession,LoggedExercise,DiaryDocument} from '../types/diary';
+import type {WorkoutExercise} from '../types/workout';
+const ex:WorkoutExercise={id:'same-id',templateId:'bench',name:'Supino',equipment:'Barra',sets:3,reps:'12',restSeconds:60};
+const log=(over:Partial<LoggedExercise>={}):LoggedExercise=>({exerciseId:ex.id,templateId:ex.templateId,name:ex.name,equipment:ex.equipment,setsPlanned:3,setsCompleted:1,completedSets:[true,false,false],reps:'12',weightKg:'40',...over});
+const session=(id:string,date:string,l:LoggedExercise):WorkoutSession=>({id,date,finishedAt:date+'T12:00:00Z',splitId:'a',splitLabel:'A',planId:'p',exercises:[l],completedSets:1,totalSets:3});
+test('indexed history keeps exact equipment, ranked legacy fallback and catalog identity',()=>{
+ const wrong=log({templateId:'other',weightKg:'100'}),legacy=log({templateId:undefined,weightKg:'50'}),catalog=log({exerciseId:'old',weightKg:'45'}),dumbbell=log({equipment:'Halteres',weightKg:'99'});
+ const find=indexLastExerciseSets([session('a','2026-12-01',catalog),session('b','2026-12-02',legacy),session('c','2026-12-03',wrong),session('d','2026-12-04',dumbbell)]);
+ assert.equal(find(ex),legacy);
+ assert.equal(find({...ex,id:'new-id'}),catalog);
+ assert.equal(find({...ex,templateId:undefined}),wrong);
+ assert.equal(find({...ex,equipment:'Halteres'}),dumbbell);
+});
+test('merging different plans preserves the remote unfinished work inside an archive, without duplicate archive on repeat',()=>{
+ const doc=():DiaryDocument=>({schemaVersion:3,plan:structuredClone(DEFAULT_WORKOUT_PLAN),sessions:[],measurements:[],archivedPlans:[],sessionDates:{},activeSplitId:'treino-a',progress:{}});
+ const local=doc(),remote=doc();
+ remote.plan.id='different';remote.plan.planTitle='Remote routine';
+ remote.progress={'remote-only':{weightKg:'55',completedSets:[true,false]}};
+ remote.sessionDates={'treino-a':'2026-12-08'};
+ const first=mergeDiaries(local,remote);
+ assert.equal(first.archivedPlans.length,1);
+ assert.deepEqual(first.archivedPlans[0].progress,remote.progress);
+ assert.deepEqual(first.archivedPlans[0].sessionDates,remote.sessionDates);
+ assert.equal(mergeDiaries(first,remote).archivedPlans.length,1);
+});

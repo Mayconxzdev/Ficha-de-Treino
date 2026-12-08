@@ -3,9 +3,12 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 interface PositionedItem {str:string;x:number;y:number}
 const MAX_BYTES=20*1024*1024,MAX_PAGES=50,MAX_TEXT=100000;
-export async function extractTextFromPdfFile(file:File):Promise<string>{
+export async function openPdfForImport(file:File){
  if(file.size>MAX_BYTES)throw new Error('Limite do PDF: 20 MB por arquivo. Divida o documento ou cole o texto da ficha.');
- const loadingTask=pdfjsLib.getDocument({data:await file.arrayBuffer()});
+ return pdfjsLib.getDocument({data:await file.arrayBuffer()});
+}
+export async function extractTextFromPdfFile(file:File):Promise<string>{
+ const loadingTask=await openPdfForImport(file);
  try{
   const pdf=await loadingTask.promise;
   if(pdf.numPages>MAX_PAGES)throw new Error('Limite do PDF: 50 páginas por arquivo. Divida o documento.');

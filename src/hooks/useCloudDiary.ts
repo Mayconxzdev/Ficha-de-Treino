@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../cloud/supabase';
 import type { DiaryDocument } from '../types/diary';
 import { hasUserData, isDiaryDocument, stableStringify } from '../utils/diary';
@@ -15,6 +15,7 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const [message, setMessage] = useState('');
   const [lastSync, setLastSync] = useState('');
   const [remoteConflict, setRemoteConflict] = useState<DiaryDocument | null>(null);
+  const serializedDiary=useMemo(()=>stableStringify(diary),[diary]);
   const latestDoc = useRef(diary);
   latestDoc.current = diary;
   const latestApply = useRef(onApply);
@@ -208,10 +209,10 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
 
   useEffect(() => {
     if (disabled || !supabase || !userId.current || hydrating.current || status !== 'sincronizado') return;
-    if (stableStringify(diary) === lastSynced.current) return;
+    if (serializedDiary === lastSynced.current) return;
     const timer = window.setTimeout(() => void persist(latestDoc.current), 1250);
     return () => window.clearTimeout(timer);
-  }, [diary, status, disabled, persist]);
+  }, [serializedDiary, status, disabled, persist]);
 
   const loginWithLink = async (mail: string) => {
     if (!supabase) return;
@@ -268,7 +269,7 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   // The write state can remain internally ready while the debounce is pending.
   // Never advertise this newer local snapshot as confirmed by the server.
   const displayStatus: CloudDisplayStatus = status === 'sincronizado' && !disabled &&
-    stableStringify(diary) !== lastSynced.current ? 'pendente' : status;
+    serializedDiary !== lastSynced.current ? 'pendente' : status;
   return { status: displayStatus, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
     resolveConflict, retry, syncNow: () => { if (status === 'offline') {setMessage('Conecte-se à internet para sincronizar. Os registros locais continuam guardados.');return;} if (status === 'erro') { setMessage('Recarregue a página antes de tentar novamente. Exporte uma cópia se o erro persistir.'); return; } void persist(latestDoc.current); } };
 }

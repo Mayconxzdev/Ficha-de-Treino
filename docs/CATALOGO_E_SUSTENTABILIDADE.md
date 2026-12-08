@@ -31,7 +31,7 @@ O repositório aberto existe para transparência e contribuições.
 - **wger/OpenExerciseDB**: útil para conferência de anatomia, categorias e
   proveniência, mas licenças por entrada exigem auditoria e atribuição.
 - **RepDB**: não importar automaticamente: há restrições de republicação.
-- **GIFs externos**: rever propriedade e licença conforme THIRD_PARTY_NOTICES.md.
+- **GIFs externos**: desabilitados enquanto os direitos de uso não forem comprovados. Campos históricos permanecem legíveis; o aplicativo usa fotos correspondentes e instruções.
 
 ## Atualizações sustentáveis
 

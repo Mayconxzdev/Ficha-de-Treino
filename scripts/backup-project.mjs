@@ -83,7 +83,7 @@ async function backup(stage){
     const checked=await verifySnapshot(summary.snapshot_id,stage);
     if(checked.files!==count.files||checked.bytes!==count.bytes)fail('A cópia restaurada não coincide com o manifesto.');
     console.log('Snapshot cifrado e restauração de arquivos verificados:',summary.snapshot_id,'arquivos:',checked.files,'bytes:',checked.bytes);
-    console.log('Ainda é necessário restaurar o banco em ambiente isolado e testar as permissões; consulte docs/OPERACAO_BACKUP_V10.md.');
+    console.log('Ainda é necessário restaurar o banco em ambiente isolado e testar as permissões; consulte docs/OPERACAO_BACKUP.md.');
   }finally{await rm(work,{recursive:true,force:true});}
 }
 try{

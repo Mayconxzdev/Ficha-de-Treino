@@ -165,7 +165,17 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length));
     if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) progress[id] = value;
   }
-  const remotePlanArchived = stableStringify(local.plan) !== stableStringify(remote.plan) ? [archivePlan(remote.plan)] : [];
+  const remotePlanArchived:PlanArchive[]=[];
+  if(stableStringify(local.plan)!==stableStringify(remote.plan)){
+    const archived=archivePlan(remote.plan);
+    // Different plans can have disjoint exercise IDs. Preserve the complete
+    // pending remote routine, not just its name and exercise prescription.
+    archived.progress=structuredClone(remote.progress);
+    archived.sessionDates=structuredClone(remote.sessionDates);
+    const signature=(a:PlanArchive)=>stableStringify([a.plan,a.progress??{},a.sessionDates??{}]);
+    const target=signature(archived);
+    if(![...remote.archivedPlans,...local.archivedPlans].some(a=>signature(a)===target))remotePlanArchived.push(archived);
+  }
   const remoteMeasurements=new Map(remote.measurements.map(m=>[m.id,m]));
   return {
     schemaVersion: 3,

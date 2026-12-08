@@ -8,7 +8,7 @@ async function files(path){const results=[];for(const name of await readdir(path
 const all=await files(output);
 const assets=[];
 for(const file of all){const normalized='/'+relative(output,file).split(sep).join('/');
- if (/\/(?:assets\/.*\.(?:js|css|mjs)|icon-[^/]*\.png|apple-touch-icon\.png|manifest\.webmanifest)$/.test(normalized) && !normalized.includes('service-worker')) assets.push(normalized);
+ if (/\/(?:assets\/.*\.(?:js|css|mjs)|icon-[^/]*\.png|apple-touch-icon\.png|brand\.svg|manifest\.webmanifest)$/.test(normalized) && !normalized.includes('service-worker')) assets.push(normalized);
 }
 assets.push('/');
 assets.sort();
