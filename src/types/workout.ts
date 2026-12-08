@@ -1,0 +1,135 @@
+export type MuscleGroup =
+  | 'chest'
+  | 'shoulders'
+  | 'triceps'
+  | 'lats'
+  | 'middle_back'
+  | 'lower_back'
+  | 'traps'
+  | 'biceps'
+  | 'forearms'
+  | 'quadriceps'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'abdominals'
+  | 'abductors'
+  | 'adductors';
+
+export type EquipmentType =
+  | 'Barra'
+  | 'Halteres'
+  | 'Máquina'
+  | 'Polia'
+  | 'Peso corporal'
+  | 'Barra W'
+  | 'Barra H'
+  | 'Smith'
+  | 'Esteira'
+  | 'Bastão'
+  | 'Kettlebell'
+  | 'Cardio'
+  | 'Acessório';
+
+export type ExercisePhase = 'warmup' | 'workout';
+
+export interface TermExplanation {
+  term: string;
+  meaning: string;
+}
+
+export interface ExerciseTemplate {
+  id: string;
+  name: string;
+  englishName: string;
+  aliases: string[];
+  equipment: EquipmentType;
+  primaryMuscles: MuscleGroup[];
+  secondaryMuscles: MuscleGroup[];
+  /** Verified paths inside yuhonas/free-exercise-db/main/exercises/ (optional if verified GIF-only) */
+  imagePaths?: [string, string];
+  /** Verified animated GIF path inside JahelCuadrado/ExerciseGymGifsDB@v1.1.0/ (omitted if real photos are more accurate) */
+  gifPath?: string;
+  steps: [string, string, string];
+  tip: string;
+}
+
+export interface WorkoutExercise {
+  id: string;
+  templateId?: string;
+  phase?: ExercisePhase;
+  name: string;
+  /** Plain-language subtitle decoding abbreviations right on the list row */
+  plainSubtitle?: string;
+  sets: number;
+  reps: string;
+  /** Exact per-set labels when sets vary (e.g. ['12', '10', '8'] or ['15', '12'] or ['5+5+5', ...]) */
+  setLabels?: string[];
+  /** Raw human-readable prescription from the PDF (e.g. "1x15 + 1x12", "20s - 8x", "4 tiros de 1min") */
+  prescriptionLabel?: string;
+  restSeconds: number;
+  /** Custom rest display when non-standard (e.g. "10\" entre reps e 3'", "1' após completar 2 lados") */
+  restLabel?: string;
+  /** Optional prescribed load/intensity cue (e.g. "Leve e progressiva", "10 a 12 km/h") */
+  prescribedLoad?: string;
+  weightKg?: string;
+  /** Hide numeric kg box for pure mobility/cardio/bodyweight time exercises */
+  hideWeightInput?: boolean;
+  notes?: string;
+  /** Plain-Portuguese decoding of abbreviations/methods specific to this exercise */
+  explanations?: TermExplanation[];
+  equipment?: EquipmentType;
+  primaryMuscles?: MuscleGroup[];
+  secondaryMuscles?: MuscleGroup[];
+  imagePaths?: [string, string];
+  gifPath?: string;
+  steps?: string[];
+  tip?: string;
+}
+
+export interface WorkoutSplit {
+  id: string;
+  code: string;
+  title: string;
+  focus: string;
+  exercises: WorkoutExercise[];
+}
+
+export interface WorkoutPlan {
+  id: string;
+  studentName: string;
+  goal?: string;
+  cycle?: string;
+  planTitle: string;
+  source: 'template' | 'pdf' | 'text' | 'custom';
+  sourceFileName?: string;
+  updatedAt: string;
+  splits: WorkoutSplit[];
+}
+
+export interface ExerciseProgress {
+  completedSets: boolean[];
+  weightKg: string;
+  notes?: string;
+}
+
+export type ProgressMap = Record<string, ExerciseProgress>;
+
+export const MUSCLE_LABELS_PT: Record<MuscleGroup, string> = {
+  chest: 'Peitoral',
+  shoulders: 'Ombros',
+  triceps: 'Tríceps',
+  lats: 'Dorsal',
+  middle_back: 'Costas médias',
+  lower_back: 'Lombar',
+  traps: 'Trapézio',
+  biceps: 'Bíceps',
+  forearms: 'Antebraço',
+  quadriceps: 'Quadríceps',
+  hamstrings: 'Posterior de coxa',
+  glutes: 'Glúteos',
+  calves: 'Panturrilha',
+  abdominals: 'Abdômen',
+  abductors: 'Abdutores',
+  adductors: 'Adutores',
+};

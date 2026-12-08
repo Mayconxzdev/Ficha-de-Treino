@@ -1,0 +1,1071 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Moon,
+  Pencil,
+  Cloud,
+  Plus,
+  RotateCcw,
+  Share2,
+  Sun,
+  Upload,
+  X,
+} from 'lucide-react';
+import { AddExerciseModal } from './components/AddExerciseModal';
+import { EditExerciseModal } from './components/EditExerciseModal';
+import { DiaryModal } from './components/DiaryModal';
+import { ExerciseDetailPanel } from './components/ExerciseDetailPanel';
+import { ExerciseRow } from './components/ExerciseRow';
+import { GlossaryModal } from './components/GlossaryModal';
+import { ImportModal } from './components/ImportModal';
+import { RestTimerBar } from './components/RestTimerBar';
+import { ShareModal } from './components/ShareModal';
+import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
+import { useCloudDiary } from './hooks/useCloudDiary';
+import { userStorageKey } from './cloud/scopedStorage';
+import { archivePlan, createWorkoutSession, DIARY_STORAGE_KEY, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate, nextWorkoutProgress } from './utils/diary';
+import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from './types/diary';
+import type {
+  ProgressMap,
+  WorkoutExercise,
+  WorkoutPlan,
+} from './types/workout';
+import { parseShareHash } from './utils/shareLink';
+import {
+  calculateSplitProgress,
+  getExerciseProgress,
+  resetSplitProgress,
+  toggleSetCompletion,
+  updateExerciseWeight,
+} from './utils/workoutLogic';
+
+const STORAGE_KEYS = {
+  plan: 'ficha_plan_v2',
+  progress: 'ficha_progress_v2',
+  activeSplit: 'ficha_active_split_v2',
+  theme: 'ficha_theme_v1',
+  noticeDismissed: 'ficha_notice_dismissed_v2',
+};
+
+function loadJson<T>(key: string, fallback: T, userId: string): T {
+  try {
+    const raw = window.localStorage.getItem(userStorageKey(userId, key));
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function playGentleChime() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.16);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+  } catch {
+    // Ignore audio context restrictions
+  }
+}
+
+interface RestTimerState {
+  remaining: number;
+  total: number;
+  isRunning: boolean;
+  exerciseName: string;
+}
+
+export default function App({ userId, userEmail }: { userId: string; userEmail: string }) {
+  const [sharedSession, setSharedSession] = useState<{
+    plan: WorkoutPlan;
+    isPreview: boolean;
+  } | null>(() =>
+    typeof window !== 'undefined' ? parseShareHash(window.location.hash) : null
+  );
+
+  const [ownPlan, setOwnPlan] = useState<WorkoutPlan>(() =>
+    loadJson<WorkoutPlan>(STORAGE_KEYS.plan, DEFAULT_WORKOUT_PLAN, userId)
+  );
+  const plan = sharedSession ? sharedSession.plan : ownPlan;
+  const isSharedView = sharedSession !== null;
+  const isSharedPreview = sharedSession?.isPreview === true;
+
+  const progressStorageKey = isSharedView
+    ? `ficha_shared_progress_${plan.id}`
+    : STORAGE_KEYS.progress;
+
+  const [progressMap, setProgressMap] = useState<ProgressMap>(() =>
+    loadJson<ProgressMap>(progressStorageKey, {}, userId)
+  );
+  const [sessions, setSessions] = useState<WorkoutSession[]>(() => loadJson(HISTORY_STORAGE_KEY, [], userId));
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => loadJson(MEASURES_STORAGE_KEY, [], userId));
+  const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => loadJson(ARCHIVES_STORAGE_KEY, [], userId));
+  const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => loadJson(DATES_STORAGE_KEY, {}, userId));
+  const [activeSplitId, setActiveSplitId] = useState<string>(() => {
+    if (sharedSession) {
+      return sharedSession.plan.splits[0]?.id ?? '';
+    }
+    const saved = window.localStorage.getItem(userStorageKey(userId, STORAGE_KEYS.activeSplit));
+    const initialPlan = loadJson<WorkoutPlan>(
+      STORAGE_KEYS.plan,
+      DEFAULT_WORKOUT_PLAN,
+      userId
+    );
+    if (saved && initialPlan.splits.some((s) => s.id === saved)) {
+      return saved;
+    }
+    return initialPlan.splits[0]?.id ?? '';
+  });
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    const saved = window.localStorage.getItem(STORAGE_KEYS.theme);
+    return saved === 'dark';
+  });
+  const [noticeDismissed, setNoticeDismissed] = useState<boolean>(() => {
+    return window.localStorage.getItem(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
+  });
+
+  // React to URL hash changes (e.g., entering/exiting a shared link)
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseShareHash(window.location.hash);
+      setSharedSession(parsed);
+      if (parsed) {
+        setActiveSplitId(parsed.plan.splits[0]?.id ?? '');
+        setSelectedExerciseId(parsed.plan.splits[0]?.exercises[0]?.id ?? '');
+        setProgressMap(
+          loadJson<ProgressMap>(`ficha_shared_progress_${parsed.plan.id}`, {}, userId)
+        );
+        setRestTimer(null);
+      } else {
+        setProgressMap(loadJson<ProgressMap>(STORAGE_KEYS.progress, {}, userId));
+        setActiveSplitId(ownPlan.splits[0]?.id ?? '');
+        setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
+        setRestTimer(null);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [ownPlan, userId]);
+
+  const activeSplit = useMemo(
+    () =>
+      plan.splits.find((s) => s.id === activeSplitId) ??
+      plan.splits[0] ??
+      null,
+    [plan.splits, activeSplitId]
+  );
+
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
+    () => activeSplit?.exercises[0]?.id ?? ''
+  );
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [addExerciseOpen, setAddExerciseOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [diaryOpen, setDiaryOpen] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null);
+  const [restTimer, setRestTimer] = useState<RestTimerState | null>(null);
+  const prevRemainingRef = useRef<number>(0);
+
+  const diaryDocument = useMemo<DiaryDocument>(() => ({
+    schemaVersion: 3, plan: ownPlan, progress: progressMap, sessions, measurements,
+    archivedPlans, sessionDates, activeSplitId,
+  }), [ownPlan, progressMap, sessions, measurements, archivedPlans, sessionDates, activeSplitId]);
+
+  const applyDiary = useCallback((doc: DiaryDocument) => {
+    setOwnPlan(doc.plan); setProgressMap(doc.progress); setSessions(doc.sessions);
+    setMeasurements(doc.measurements); setArchivedPlans(doc.archivedPlans);
+    setSessionDates(doc.sessionDates);
+    setActiveSplitId(doc.plan.splits.some(s => s.id === doc.activeSplitId) ? doc.activeSplitId : (doc.plan.splits[0]?.id ?? ''));
+    setSelectedExerciseId(doc.plan.splits[0]?.exercises[0]?.id ?? '');
+    setRestTimer(null);
+  }, []);
+
+  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView);
+
+  useEffect(() => {
+    if (isSharedView) return;
+    try {
+      window.localStorage.setItem(userStorageKey(userId, DIARY_STORAGE_KEY), JSON.stringify(diaryDocument));
+      window.localStorage.setItem(userStorageKey(userId, HISTORY_STORAGE_KEY), JSON.stringify(sessions));
+      window.localStorage.setItem(userStorageKey(userId, MEASURES_STORAGE_KEY), JSON.stringify(measurements));
+      window.localStorage.setItem(userStorageKey(userId, ARCHIVES_STORAGE_KEY), JSON.stringify(archivedPlans));
+      window.localStorage.setItem(userStorageKey(userId, DATES_STORAGE_KEY), JSON.stringify(sessionDates));
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  }, [diaryDocument, sessions, measurements, archivedPlans, sessionDates, isSharedView, userId]);
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.theme,
+        darkMode ? 'dark' : 'light'
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [darkMode]);
+
+  // Persist own plan (never overwrite when viewing a shared link)
+  useEffect(() => {
+    if (isSharedView) return;
+    try {
+      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.plan), JSON.stringify(ownPlan));
+    } catch {
+      // ignore
+    }
+  }, [ownPlan, isSharedView, userId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        userStorageKey(userId, progressStorageKey),
+        JSON.stringify(progressMap)
+      );
+    } catch {
+      // ignore
+    }
+  }, [progressMap, progressStorageKey, userId]);
+
+  useEffect(() => {
+    if (!activeSplit || isSharedView) return;
+    try {
+      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.activeSplit), activeSplit.id);
+    } catch {
+      // ignore
+    }
+  }, [activeSplit, isSharedView, userId]);
+
+  // Keep selected exercise valid when switching split or deleting
+  useEffect(() => {
+    if (!activeSplit) {
+      setSelectedExerciseId('');
+      return;
+    }
+    if (!activeSplit.exercises.some((ex) => ex.id === selectedExerciseId)) {
+      setSelectedExerciseId(activeSplit.exercises[0]?.id ?? '');
+    }
+  }, [activeSplit, selectedExerciseId]);
+
+  // Escape key closes mobile sheet / modals
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileDetailOpen(false);
+        setImportOpen(false);
+        setShareOpen(false);
+        setAddExerciseOpen(false);
+        setGlossaryOpen(false);
+        setDiaryOpen(false);
+        setEditingExerciseId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Rest countdown ticker
+  useEffect(() => {
+    if (!restTimer || !restTimer.isRunning || restTimer.remaining <= 0) return;
+
+    const id = window.setInterval(() => {
+      setRestTimer((curr) => {
+        if (!curr || !curr.isRunning) return curr;
+        const next = Math.max(0, curr.remaining - 1);
+        return {
+          ...curr,
+          remaining: next,
+          isRunning: next > 0,
+        };
+      });
+    }, 1000);
+
+    return () => window.clearInterval(id);
+  }, [restTimer?.isRunning, restTimer !== null]);
+
+  // Gentle chime when rest hits zero
+  useEffect(() => {
+    const currRemaining = restTimer?.remaining ?? 0;
+    if (prevRemainingRef.current > 0 && currRemaining === 0 && restTimer) {
+      playGentleChime();
+    }
+    prevRemainingRef.current = currRemaining;
+  }, [restTimer?.remaining]);
+
+  const selectedExercise = useMemo(() => {
+    if (!activeSplit) return null;
+    return (
+      activeSplit.exercises.find((e) => e.id === selectedExerciseId) ??
+      activeSplit.exercises[0] ??
+      null
+    );
+  }, [activeSplit, selectedExerciseId]);
+
+  const splitSummary = useMemo(() => {
+    if (!activeSplit) {
+      return {
+        completedSets: 0,
+        totalSets: 0,
+        completedExercises: 0,
+        totalExercises: 0,
+        percent: 0,
+      };
+    }
+    return calculateSplitProgress(activeSplit, progressMap);
+  }, [activeSplit, progressMap]);
+
+  const startRest = useCallback((seconds: number, exerciseName: string) => {
+    const safeSeconds = Math.max(10, seconds);
+    setRestTimer({
+      remaining: safeSeconds,
+      total: safeSeconds,
+      isRunning: true,
+      exerciseName,
+    });
+  }, []);
+
+  const handleToggleSet = useCallback(
+    (exercise: WorkoutExercise, setIndex: number) => {
+      if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
+      setProgressMap((prev) => {
+        const { nextProgress, completedNow } = toggleSetCompletion(
+          prev,
+          exercise,
+          setIndex
+        );
+        if (completedNow) {
+          startRest(exercise.restSeconds, exercise.name);
+        }
+        return nextProgress;
+      });
+    },
+    [startRest,activeSplit,isSharedView]
+  );
+
+  const handleWeightChange = useCallback(
+    (exercise: WorkoutExercise, weight: string) => {
+      if (activeSplit && !isSharedView) setSessionDates(prev => prev[activeSplit.id] ? prev : {...prev,[activeSplit.id]:localDate()});
+      setProgressMap((prev) => updateExerciseWeight(prev, exercise, weight));
+    },
+    [activeSplit, isSharedView]
+  );
+
+  const archiveCurrentMarks = useCallback((split = activeSplit, planSnapshot = plan) => {
+    if (!split || isSharedView) return false;
+    const session = createWorkoutSession(split, planSnapshot, progressMap, sessionDates[split.id] ?? localDate());
+    if (!session) return false;
+    setSessions(prev => [session, ...prev]);
+    return true;
+  }, [activeSplit, plan, progressMap, sessionDates, isSharedView]);
+
+  const handleResetSplit = useCallback(() => {
+    if (!activeSplit) return;
+    archiveCurrentMarks();
+    setProgressMap(prev => nextWorkoutProgress(prev, activeSplit));
+    setSessionDates(prev => ({...prev,[activeSplit.id]:localDate()}));
+    setRestTimer(null);
+  }, [activeSplit, archiveCurrentMarks]);
+
+  const handleFinishSplit = useCallback(() => {
+    if (!activeSplit || isSharedView) return;
+    if (!activeSplit.exercises.some(ex => getExerciseProgress(progressMap,ex).completedSets.some(Boolean))) {
+      window.alert('Marque ao menos uma série antes de finalizar o treino.'); return;
+    }
+    if (!window.confirm('Finalizar e salvar esta sessão no histórico? Suas cargas serão mantidas para o próximo treino.')) return;
+    handleResetSplit(); setDiaryOpen(true);
+  }, [activeSplit, progressMap, handleResetSplit, isSharedView]);
+
+  const handleSelectExercise = useCallback((exerciseId: string) => {
+    setSelectedExerciseId(exerciseId);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileDetailOpen(true);
+    }
+  }, []);
+
+  const archiveBeforePlanChange = useCallback(() => {
+    setArchivedPlans(prev => [archivePlan(ownPlan),...prev]);
+    ownPlan.splits.forEach(split => archiveCurrentMarks(split, ownPlan));
+  }, [ownPlan, archiveCurrentMarks]);
+
+  const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan) => {
+    if (!window.confirm('Importar esta ficha? A anterior e as séries marcadas serão arquivadas.')) return;
+    archiveBeforePlanChange(); setOwnPlan(newPlan); setProgressMap({}); setSessionDates({});
+    setActiveSplitId(newPlan.splits[0]?.id ?? '');
+    setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id ?? '');
+    setRestTimer(null); window.scrollTo({top:0});
+  }, [archiveBeforePlanChange]);
+
+  const handleResetDefaultPlan = useCallback(() => {
+    if (!window.confirm('Voltar à ficha original? A atual ficará arquivada.')) return;
+    archiveBeforePlanChange(); setOwnPlan(DEFAULT_WORKOUT_PLAN); setProgressMap({}); setSessionDates({});
+    setActiveSplitId(DEFAULT_WORKOUT_PLAN.splits[0].id);
+    setSelectedExerciseId(DEFAULT_WORKOUT_PLAN.splits[0].exercises[0].id);
+    setRestTimer(null); window.scrollTo({top:0});
+  }, [archiveBeforePlanChange]);
+
+  const handleAddExerciseToActiveSplit = useCallback(
+    (newExercise: WorkoutExercise) => {
+      if (!activeSplit || isSharedView) return;
+      setOwnPlan((prev) => ({
+        ...prev,
+        source: 'custom', updatedAt: localDate(),
+        splits: prev.splits.map((s) =>
+          s.id === activeSplit.id
+            ? { ...s, exercises: [...s.exercises, newExercise] }
+            : s
+        ),
+      }));
+      setSelectedExerciseId(newExercise.id);
+    },
+    [activeSplit, isSharedView]
+  );
+
+  const handleEditExercise = useCallback((updated: WorkoutExercise) => {
+    if (!activeSplit || isSharedView) return;
+    setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s =>
+      s.id === activeSplit.id ? {...s,exercises:s.exercises.map(ex => ex.id===updated.id ? updated : ex)} : s
+    )}));
+    setEditingExerciseId(null);
+  }, [activeSplit,isSharedView]);
+
+  const handleMoveExercise = useCallback((id: string, delta: -1 | 1) => {
+    if (!activeSplit || isSharedView) return;
+    setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s => {
+      if (s.id !== activeSplit.id) return s;
+      const arr=[...s.exercises]; const i=arr.findIndex(ex=>ex.id===id); const next=i+delta;
+      if (i<0 || next<0 || next>=arr.length) return s;
+      [arr[i],arr[next]]=[arr[next],arr[i]];
+      return {...s,exercises:arr};
+    })}));
+  }, [activeSplit,isSharedView]);
+
+  const handleRemoveExercise = useCallback((exerciseId:string) => {
+    if (!activeSplit || isSharedView) return;
+    if (!window.confirm('Remover este exercício da ficha? As sessões já salvas não serão alteradas.')) return;
+    setArchivedPlans(prev => [archivePlan(ownPlan),...prev]);
+    setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s =>
+      s.id===activeSplit.id ? {...s,exercises:s.exercises.filter(ex=>ex.id!==exerciseId)} : s
+    )}));
+    setMobileDetailOpen(false);
+  }, [activeSplit,isSharedView,ownPlan]);
+
+  const handleEditSplit = useCallback(() => {
+    if (!activeSplit || isSharedView) return;
+    const title = window.prompt('Nome do treino:',activeSplit.title);
+    if (title === null || !title.trim()) return;
+    const focus=window.prompt('Foco do treino:',activeSplit.focus);
+    if (focus === null) return;
+    setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s=>
+      s.id===activeSplit.id ? {...s,title:title.trim().slice(0,60),focus:focus.trim().slice(0,200)} : s
+    )}));
+  }, [activeSplit,isSharedView]);
+
+  const handleAddMeasurement = useCallback((entry:BodyMeasurement) => { setMeasurements(prev=>[entry,...prev]); },[]);
+  const handleRestoreBackup = useCallback((doc:DiaryDocument) => {
+    setArchivedPlans(prev => [...doc.archivedPlans,archivePlan(ownPlan),...prev.filter(p=>!doc.archivedPlans.some(old=>old.id===p.id))]);
+    setOwnPlan(doc.plan);setProgressMap(doc.progress);setSessions(doc.sessions);
+    setMeasurements(doc.measurements);setSessionDates(doc.sessionDates);setActiveSplitId(doc.activeSplitId);
+  },[ownPlan]);
+
+  const handlePreviewShared = useCallback((previewUrl: string) => {
+    const hashIdx = previewUrl.indexOf('#');
+    if (hashIdx >= 0 && typeof window !== 'undefined') {
+      window.location.hash = previewUrl.slice(hashIdx);
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  const handleExitSharedPreview = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search
+      );
+      setSharedSession(null);
+      setProgressMap(loadJson<ProgressMap>(STORAGE_KEYS.progress, {}, userId));
+      setActiveSplitId(ownPlan.splits[0]?.id ?? '');
+      setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
+      setRestTimer(null);
+      window.scrollTo({ top: 0 });
+    }
+  }, [ownPlan, userId]);
+
+  const dismissNotice = () => {
+    setNoticeDismissed(true);
+    try {
+      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.noticeDismissed), '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[#FAFAF9] dark:bg-[#0D0D0E] text-[#141413] dark:text-[#F4F4F3]">
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-30 h-14 bg-[#FAFAF9]/90 dark:bg-[#0D0D0E]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-zinc-800/90">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <a
+            href="#treino"
+            className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap shrink-0"
+          >
+            Ficha
+          </a>
+
+          {/* Zone 2: Clean Single-Line Workout Split Links (Desktop) */}
+          <nav
+            aria-label="Divisões do treino"
+            className="hidden md:flex items-center gap-6 overflow-x-auto no-scrollbar"
+          >
+            {plan.splits.map((split) => {
+              const isActive = split.id === activeSplit?.id;
+              return (
+                <button
+                  key={split.id}
+                  type="button"
+                  onClick={() => setActiveSplitId(split.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-600 ${
+                    isActive
+                      ? 'text-stone-900 dark:text-zinc-100'
+                      : 'text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {split.code}
+                  {isActive && (
+                    <span
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-700 dark:bg-teal-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Primary Action (hidden in Shared Guest View) */}
+          {!isSharedView ? (
+            <div className="flex gap-2 items-center shrink-0">
+              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
+                <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
+                <span className="hidden sm:inline">Evolução</span>
+              </button>
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Importar ficha</span><span className="sm:hidden">Ficha</span>
+            </button>
+            </div>
+          ) : isSharedPreview ? (
+            <button
+              type="button"
+              onClick={handleExitSharedPreview}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 text-stone-800 dark:text-zinc-100 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Sair da prévia</span>
+            </button>
+          ) : (
+            <span className="text-xs font-medium text-stone-500 dark:text-zinc-400 whitespace-nowrap shrink-0">
+              Ficha compartilhada
+            </span>
+          )}
+        </div>
+      </header>
+
+      {/* Mobile Horizontal Split Tabs (scrolls naturally, keeps sticky height compact) */}
+      <div className="md:hidden border-b border-stone-200/80 dark:border-zinc-800/80 bg-[#FAFAF9] dark:bg-[#0D0D0E]">
+        <nav
+          aria-label="Selecionar treino"
+          className="px-4 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar"
+        >
+          {plan.splits.map((split) => {
+            const isActive = split.id === activeSplit?.id;
+            return (
+              <button
+                key={split.id}
+                type="button"
+                onClick={() => setActiveSplitId(split.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`min-h-[44px] px-4 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-stone-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                    : 'bg-stone-100 dark:bg-zinc-900 text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200'
+                }`}
+              >
+                {split.code}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Main Content */}
+      <main
+        id="treino"
+        className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24"
+      >
+        {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Evolução → Nuvem e backup e exporte um backup agora.</button>}
+        {/* Quiet Contextual Notice when on default template */}
+        {!isSharedView && plan.source === 'template' && !noticeDismissed && (
+          <div className="mb-6 rounded-2xl bg-stone-100/80 dark:bg-zinc-900/70 border border-stone-200/80 dark:border-zinc-800 px-4 py-3 flex items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-stone-600 dark:text-zinc-300 leading-relaxed">
+              Exibindo ficha modelo pronta para uso. Para carregar sua ficha exata do personal,{' '}
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="font-medium text-teal-700 dark:text-teal-400 underline underline-offset-2 hover:text-teal-800 dark:hover:text-teal-300"
+              >
+                envie o arquivo PDF ou cole o texto aqui
+              </button>
+              .
+            </p>
+            <button
+              type="button"
+              onClick={dismissNotice}
+              aria-label="Dispensar aviso"
+              className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-xl text-stone-400 hover:text-stone-700 dark:text-zinc-500 dark:hover:text-zinc-200 transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {activeSplit ? (
+          <div className="lg:grid lg:grid-cols-12 lg:gap-8 items-start">
+            {/* Left Column: Workout Overview & Minimalist Exercise Checklist */}
+            <section
+              aria-labelledby="active-split-heading"
+              className="lg:col-span-7 space-y-5"
+            >
+              {/* Split Title, Progress & Minimal Utility Row */}
+              <div className="space-y-4">
+                <div className="flex flex-col gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-stone-500 dark:text-zinc-400">
+                      {plan.studentName}
+                      {plan.goal ? ` · ${plan.goal}` : ''}
+                      {plan.cycle ? ` · ${plan.cycle}` : ''}
+                    </p>
+                    <h1
+                      id="active-split-heading"
+                      className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-zinc-100"
+                    >
+                      {activeSplit.code} — {activeSplit.title}
+                    </h1>
+                    {activeSplit.focus && activeSplit.focus !== activeSplit.title && (
+                      <p className="mt-0.5 text-xs sm:text-sm text-stone-500 dark:text-zinc-400">
+                        {activeSplit.focus}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Clean Secondary Controls */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setGlossaryOpen(true)}
+                      aria-label="Abrir guia de siglas e métodos da ficha"
+                      className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-teal-800 dark:text-teal-300 hover:bg-teal-50/70 dark:hover:bg-teal-950/30 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Guia</span>
+                    </button>
+
+                    {!isSharedView && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShareOpen(true)}
+                          aria-label="Compartilhar esta ficha"
+                          className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <Share2 className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                          <span>Compartilhar</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setAddExerciseOpen(true)}
+                          className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Exercício</span>
+                        </button>
+                      </>
+                    )}
+
+                    {!isSharedView && <>
+                      <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
+                      <button type="button" onClick={handleEditSplit} title="Editar nome e foco do treino" className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5"/> <span className="hidden sm:inline">Editar divisão</span></button>
+                    </>}
+                    <button
+                      type="button"
+                      onClick={handleResetSplit}
+                      aria-label={`Reiniciar marcações do ${activeSplit.code}`}
+                      className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reiniciar</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDarkMode((prev) => !prev)}
+                      aria-label={
+                        darkMode ? 'Mudar para tema claro' : 'Mudar para tema escuro'
+                      }
+                      className="min-h-[40px] min-w-[40px] rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors flex items-center justify-center shrink-0"
+                    >
+                      {darkMode ? (
+                        <Sun className="w-4 h-4" />
+                      ) : (
+                        <Moon className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Progress Meter */}
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between text-xs text-stone-500 dark:text-zinc-400 tabular-nums">
+                    <span>
+                      {splitSummary.completedExercises} de{' '}
+                      {splitSummary.totalExercises} exercícios concluídos
+                    </span>
+                    <span className="font-mono font-medium text-stone-700 dark:text-zinc-300">
+                      {splitSummary.completedSets}/{splitSummary.totalSets} séries ·{' '}
+                      {splitSummary.percent}%
+                    </span>
+                  </div>
+                  <div
+                    className="h-1.5 w-full rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden"
+                    role="progressbar"
+                    aria-valuenow={splitSummary.percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Progresso do treino atual"
+                  >
+                    <div
+                      className="h-full rounded-full bg-teal-700 dark:bg-teal-400 transition-[width] duration-200"
+                      style={{ width: `${splitSummary.percent}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {!isSharedView && sessionDates[activeSplit.id] && sessionDates[activeSplit.id] !== localDate() && splitSummary.completedSets > 0 && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 p-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-amber-900 dark:text-amber-300">Marcações de {sessionDates[activeSplit.id].split('-').reverse().join('/')}. Finalize para guardar o treino anterior antes de iniciar um novo dia.</p>
+                  <button type="button" onClick={handleFinishSplit} className="text-xs font-semibold text-amber-900 dark:text-amber-200 underline">Finalizar anterior</button>
+                </div>
+              )}
+              {/* Workout Complete Callout */}
+              {splitSummary.totalSets > 0 && splitSummary.percent === 100 && (
+                <div className="rounded-2xl bg-teal-50 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-900/60 px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold text-teal-950 dark:text-teal-100">
+                        {activeSplit.code} finalizado
+                      </p>
+                      <p className="text-xs text-teal-800/80 dark:text-teal-300/80">
+                        Todas as {splitSummary.totalSets} séries foram concluídas.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetSplit}
+                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-teal-900 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors whitespace-nowrap"
+                  >
+                    Zerar treino
+                  </button>
+                </div>
+              )}
+
+              {/* Exercise Checklist */}
+              {activeSplit.exercises.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 py-12 px-6 text-center space-y-3">
+                  <p className="text-sm text-stone-600 dark:text-zinc-400">
+                    Nenhum exercício neste treino ainda.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAddExerciseOpen(true)}
+                    className="min-h-[44px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 text-sm font-medium inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Adicionar exercício</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-6" data-testid="exercise-list">
+                  {(() => {
+                    const warmupList = activeSplit.exercises.filter(
+                      (e) => e.phase === 'warmup'
+                    );
+                    const mainList = activeSplit.exercises.filter(
+                      (e) => e.phase !== 'warmup'
+                    );
+                    const hasPhases = warmupList.length > 0 && mainList.length > 0;
+
+                    if (!hasPhases) {
+                      return (
+                        <div className="space-y-3">
+                          {activeSplit.exercises.map((exercise, index) => (
+                            <ExerciseRow
+                              key={exercise.id}
+                              index={index}
+                              exercise={exercise}
+                              progress={getExerciseProgress(progressMap, exercise)}
+                              isSelected={selectedExercise?.id === exercise.id}
+                              onSelect={() => handleSelectExercise(exercise.id)}
+                              onEdit={isSharedView ? undefined : () => setEditingExerciseId(exercise.id)}
+                              onToggleSet={(setIdx) =>
+                                handleToggleSet(exercise, setIdx)
+                              }
+                              onWeightChange={(val) =>
+                                handleWeightChange(exercise, val)
+                              }
+                            />
+                          ))}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <>
+                        {/* Aquecimento Section */}
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-3">
+                            <h2 className="text-xs font-semibold text-stone-500 dark:text-zinc-400">
+                              Aquecimento
+                            </h2>
+                            <div
+                              className="h-px flex-1 bg-stone-200/80 dark:bg-zinc-800"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          {warmupList.map((exercise, idx) => (
+                            <ExerciseRow
+                              key={exercise.id}
+                              index={idx}
+                              exercise={exercise}
+                              progress={getExerciseProgress(progressMap, exercise)}
+                              isSelected={selectedExercise?.id === exercise.id}
+                              onSelect={() => handleSelectExercise(exercise.id)}
+                              onEdit={isSharedView ? undefined : () => setEditingExerciseId(exercise.id)}
+                              onToggleSet={(setIdx) =>
+                                handleToggleSet(exercise, setIdx)
+                              }
+                              onWeightChange={(val) =>
+                                handleWeightChange(exercise, val)
+                              }
+                            />
+                          ))}
+                        </div>
+
+                        {/* Treino Principal Section */}
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-3">
+                            <h2 className="text-xs font-semibold text-stone-900 dark:text-zinc-200">
+                              Treino principal
+                            </h2>
+                            <div
+                              className="h-px flex-1 bg-stone-200/80 dark:bg-zinc-800"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          {mainList.map((exercise, idx) => (
+                            <ExerciseRow
+                              key={exercise.id}
+                              index={warmupList.length + idx}
+                              exercise={exercise}
+                              progress={getExerciseProgress(progressMap, exercise)}
+                              isSelected={selectedExercise?.id === exercise.id}
+                              onSelect={() => handleSelectExercise(exercise.id)}
+                              onEdit={isSharedView ? undefined : () => setEditingExerciseId(exercise.id)}
+                              onToggleSet={(setIdx) =>
+                                handleToggleSet(exercise, setIdx)
+                              }
+                              onWeightChange={(val) =>
+                                handleWeightChange(exercise, val)
+                              }
+                            />
+                          ))}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+            </section>
+
+            {/* Right Column: Sticky Visual Execution Guide (Desktop) */}
+            <aside
+              aria-label="Demonstração visual do exercício selecionado"
+              className="hidden lg:block lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto no-scrollbar"
+            >
+              {selectedExercise ? (
+                <ExerciseDetailPanel
+                  exercise={selectedExercise}
+                  progress={getExerciseProgress(progressMap, selectedExercise)}
+                  onStartRest={startRest}
+                  onWeightChange={(val) =>
+                    handleWeightChange(selectedExercise, val)
+                  }
+                  onEdit={isSharedView ? undefined : () => setEditingExerciseId(selectedExercise.id)}
+                  onMoveUp={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, -1)}
+                  onMoveDown={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, 1)}
+                  onRemove={
+                    isSharedView
+                      ? undefined
+                      : () => handleRemoveExercise(selectedExercise.id)
+                  }
+                />
+              ) : (
+                <div className="rounded-2xl bg-white dark:bg-[#141416] border border-stone-200/80 dark:border-zinc-800 p-8 text-center text-sm text-stone-500 dark:text-zinc-400">
+                  Selecione um exercício para ver a demonstração e os músculos ativados.
+                </div>
+              )}
+            </aside>
+          </div>
+        ) : null}
+      </main>
+
+      {/* Mobile Bottom Sheet for Visual Execution Guide */}
+      {mobileDetailOpen && selectedExercise && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex items-end bg-black/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Execução de ${selectedExercise.name}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileDetailOpen(false);
+          }}
+        >
+          <div className="w-full rounded-t-3xl bg-white dark:bg-[#141416] border-t border-stone-200 dark:border-zinc-800 overflow-hidden shadow-2xl">
+            <ExerciseDetailPanel
+              exercise={selectedExercise}
+              progress={getExerciseProgress(progressMap, selectedExercise)}
+              onStartRest={startRest}
+              onWeightChange={(val) =>
+                handleWeightChange(selectedExercise, val)
+              }
+              onEdit={isSharedView ? undefined : () => setEditingExerciseId(selectedExercise.id)}
+              onMoveUp={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, -1)}
+              onMoveDown={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, 1)}
+              onRemove={
+                isSharedView
+                  ? undefined
+                  : () => handleRemoveExercise(selectedExercise.id)
+              }
+              onCloseMobile={() => setMobileDetailOpen(false)}
+              isSheet
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Floating Compact Rest Timer */}
+      {restTimer && (
+        <RestTimerBar
+          remainingSeconds={restTimer.remaining}
+          totalSeconds={restTimer.total}
+          isRunning={restTimer.isRunning}
+          exerciseName={restTimer.exerciseName}
+          onTogglePause={() =>
+            setRestTimer((curr) =>
+              curr ? { ...curr, isRunning: !curr.isRunning } : null
+            )
+          }
+          onAddSeconds={(delta) =>
+            setRestTimer((curr) =>
+              curr
+                ? {
+                    ...curr,
+                    remaining: curr.remaining + delta,
+                    total: Math.max(curr.total, curr.remaining + delta),
+                    isRunning: true,
+                  }
+                : null
+            )
+          }
+          onDismiss={() => setRestTimer(null)}
+        />
+      )}
+
+      {/* Import Routine Modal (PDF or Text) — disabled in Shared Guest View */}
+      {!isSharedView && (
+        <ImportModal
+          isOpen={importOpen}
+          onClose={() => setImportOpen(false)}
+          onApplyPlan={handleApplyImportedPlan}
+          onResetDefault={handleResetDefaultPlan}
+        />
+      )}
+
+      {/* Share Routine Modal */}
+      {!isSharedView && (
+        <ShareModal
+          open={shareOpen}
+          plan={ownPlan}
+          onClose={() => setShareOpen(false)}
+          onPreviewShared={handlePreviewShared}
+        />
+      )}
+
+      {/* Add Exercise Catalog Modal */}
+      {!isSharedView && (
+        <AddExerciseModal
+          isOpen={addExerciseOpen}
+          splitCode={activeSplit?.code ?? 'Treino'}
+          onClose={() => setAddExerciseOpen(false)}
+          onAdd={handleAddExerciseToActiveSplit}
+        />
+      )}
+
+      {diaryOpen && !isSharedView && <DiaryModal
+        diary={diaryDocument} cloud={cloud} onClose={() => setDiaryOpen(false)}
+        onAddMeasurement={handleAddMeasurement}
+        onDeleteMeasurement={(id) => setMeasurements(prev => prev.filter(item => item.id !== id))}
+        onUpdateSession={(id, patch) => setSessions(prev => prev.map(s => s.id === id ? {...s,...patch} : s))}
+        onDeleteSession={(id) => setSessions(prev => prev.filter(s => s.id !== id))}
+        onRestore={handleRestoreBackup}
+      />}
+      {!isSharedView && editingExerciseId && (() => {
+        const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
+        return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
+      })()}
+      {/* Glossary / Personal Jargon Guide Modal */}
+      <GlossaryModal
+        isOpen={glossaryOpen}
+        onClose={() => setGlossaryOpen(false)}
+      />
+    </div>
+  );
+}

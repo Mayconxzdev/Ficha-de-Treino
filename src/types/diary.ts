@@ -1,0 +1,53 @@
+import type { ProgressMap, WorkoutPlan, WorkoutExercise } from './workout';
+
+export interface LoggedExercise {
+  exerciseId: string;
+  name: string;
+  equipment?: string;
+  templateId?: string;
+  setsPlanned: number;
+  setsCompleted: number;
+  completedSets: boolean[];
+  reps: string;
+  weightKg: string;
+  notes?: string;
+}
+export interface WorkoutSession {
+  id: string;
+  date: string; // YYYY-MM-DD, local calendar day
+  finishedAt: string; // ISO time
+  splitId: string;
+  splitLabel: string;
+  planId: string;
+  exercises: LoggedExercise[];
+  completedSets: number;
+  totalSets: number;
+  note?: string;
+}
+export interface BodyMeasurement {
+  id: string;
+  date: string;
+  weightKg?: number;
+  waistCm?: number;
+  chestCm?: number;
+  hipsCm?: number;
+  armCm?: number;
+  shoulderCm?: number;
+  notes?: string;
+}
+export interface PlanArchive {
+  id: string;
+  archivedAt: string;
+  plan: WorkoutPlan;
+}
+export interface DiaryDocument {
+  schemaVersion: 3;
+  plan: WorkoutPlan;
+  progress: ProgressMap;
+  sessions: WorkoutSession[];
+  measurements: BodyMeasurement[];
+  archivedPlans: PlanArchive[];
+  sessionDates: Record<string, string>;
+  activeSplitId: string;
+}
+export type EditExercise = Pick<WorkoutExercise, 'id' | 'name' | 'sets' | 'reps'> & WorkoutExercise;

@@ -1,0 +1,249 @@
+import { useMemo, useRef, useState } from 'react';
+import { FileText, RotateCcw, Upload, X } from 'lucide-react';
+import type { WorkoutPlan } from '../types/workout';
+import { extractTextFromPdfFile } from '../utils/pdfExtractor';
+import { parseWorkoutText } from '../utils/workoutParser';
+
+interface ImportModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onApplyPlan: (plan: WorkoutPlan) => void;
+  onResetDefault: () => void;
+}
+
+const EXAMPLE_TEXT = `TREINO A - Peito, Ombros e Tríceps
+Supino reto barra 4x10 90s
+Supino inclinado halteres 3x12 75s
+Peck deck 3x15 60s
+Elevação lateral 4x12 60s
+Tríceps corda 3x12 60s
+
+TREINO B - Costas e Bíceps
+Puxada frente aberta 4x10 90s
+Remada baixa triângulo 4x12 75s
+Rosca direta barra 3x10 60s
+Rosca martelo 3x12 60s`;
+
+export function ImportModal({
+  isOpen,
+  onClose,
+  onApplyPlan,
+  onResetDefault,
+}: ImportModalProps) {
+  const [rawText, setRawText] = useState('');
+  const [fileName, setFileName] = useState<string | undefined>(undefined);
+  const [isReadingPdf, setIsReadingPdf] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const preview = useMemo(() => {
+    if (!rawText.trim()) return null;
+    return parseWorkoutText(rawText, {
+      source: fileName ? 'pdf' : 'text',
+      sourceFileName: fileName,
+    });
+  }, [rawText, fileName]);
+
+  if (!isOpen) return null;
+
+  const handleFileChange = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      setError('Selecione um arquivo PDF válido ou cole o texto da sua ficha abaixo.');
+      return;
+    }
+
+    setIsReadingPdf(true);
+    try {
+      const extracted = await extractTextFromPdfFile(file);
+      if (!extracted.trim()) {
+        setError(
+          'Este PDF parece ser uma imagem escaneada sem texto selecionável. Cole o texto dos exercícios abaixo para importar.'
+        );
+      } else {
+        setFileName(file.name);
+        setRawText(extracted);
+      }
+    } catch {
+      setError(
+        'Não foi possível ler este PDF automaticamente. Você pode copiar o texto da ficha e colar no campo abaixo.'
+      );
+    } finally {
+      setIsReadingPdf(false);
+    }
+  };
+
+  const handleApply = () => {
+    if (!preview || preview.totalExercises === 0) {
+      setError('Nenhum exercício reconhecido. Use o formato "Nome do exercício 3x12 60s".');
+      return;
+    }
+    onApplyPlan(preview.plan);
+    setRawText('');
+    setFileName(undefined);
+    setError(null);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="import-modal-title"
+    >
+      <div className="w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#141416] border border-stone-200 dark:border-zinc-800 overflow-hidden">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3">
+          <div>
+            <h2
+              id="import-modal-title"
+              className="text-base font-semibold text-stone-900 dark:text-zinc-100"
+            >
+              Importar ficha do personal
+            </h2>
+            <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
+              Envie o PDF ou cole o texto — as demonstrações visuais são vinculadas automaticamente.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar janela de importação"
+            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-stone-500 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto p-5 space-y-4">
+          {/* PDF Upload Area */}
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(e) => handleFileChange(e.target.files?.[0])}
+              className="sr-only"
+              id="pdf-upload-input"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isReadingPdf}
+              className="w-full rounded-2xl border border-dashed border-stone-300 dark:border-zinc-700 hover:border-teal-600 dark:hover:border-teal-400 bg-stone-50/70 dark:bg-zinc-900/50 px-4 py-5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-teal-600"
+            >
+              <Upload className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+              <span className="text-sm font-medium text-stone-900 dark:text-zinc-100">
+                {isReadingPdf
+                  ? 'Lendo PDF...'
+                  : fileName
+                  ? `Arquivo carregado: ${fileName}`
+                  : 'Selecionar arquivo PDF da ficha'}
+              </span>
+              <span className="text-xs text-stone-500 dark:text-zinc-400">
+                Processado localmente no seu dispositivo · aceita qualquer ficha em PDF ou texto
+              </span>
+            </button>
+          </div>
+
+          {/* Text Paste / Edit Field */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="workout-text-input"
+                className="text-xs font-medium text-stone-700 dark:text-zinc-300"
+              >
+                Texto da ficha (editável antes de aplicar)
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setFileName(undefined);
+                  setRawText(EXAMPLE_TEXT);
+                  setError(null);
+                }}
+                className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline inline-flex items-center gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Ver formato exemplo</span>
+              </button>
+            </div>
+            <textarea
+              id="workout-text-input"
+              rows={7}
+              value={rawText}
+              onChange={(e) => {
+                setRawText(e.target.value);
+                setError(null);
+              }}
+              placeholder={`TREINO A - Peito e Tríceps\nSupino reto barra 4x10 90s\nPeck deck 3x12 60s\nTríceps corda 3x12 60s`}
+              className="w-full rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 px-3.5 py-2.5 text-sm text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-600 font-mono focus:outline-none focus:border-teal-600 dark:focus:border-teal-400"
+            />
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="text-xs font-medium text-red-600 dark:text-red-400"
+            >
+              {error}
+            </p>
+          )}
+
+          {/* Live Detection Summary */}
+          {preview && preview.totalExercises > 0 && (
+            <div className="rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900/60 px-4 py-3 space-y-1">
+              <p className="text-xs font-semibold text-teal-900 dark:text-teal-200 tabular-nums">
+                Detectados {preview.plan.splits.length}{' '}
+                {preview.plan.splits.length === 1 ? 'treino' : 'treinos'} ·{' '}
+                {preview.totalExercises} exercícios · {preview.matchedVisuals} com demonstração visual
+              </p>
+              <p className="text-xs text-teal-800/80 dark:text-teal-300/80 truncate">
+                {preview.plan.splits
+                  .map((s) => `${s.code} (${s.exercises.length})`)
+                  .join(' · ')}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3.5 border-t border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 bg-stone-50/50 dark:bg-zinc-950/30">
+          <button
+            type="button"
+            onClick={() => {
+              onResetDefault();
+              onClose();
+            }}
+            className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Ficha original</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] px-4 rounded-xl text-sm font-medium text-stone-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleApply}
+              disabled={!preview || preview.totalExercises === 0}
+              className="min-h-[44px] px-5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
+            >
+              Aplicar ficha
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

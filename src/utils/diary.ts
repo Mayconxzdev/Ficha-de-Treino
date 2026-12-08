@@ -1,0 +1,184 @@
+import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from '../types/diary';
+import type { ProgressMap, WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
+import { getExerciseProgress, resetSplitProgress } from './workoutLogic';
+import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
+
+export const DIARY_STORAGE_KEY = 'ficha_diary_v3';
+export const HISTORY_STORAGE_KEY = 'ficha_sessions_v3';
+export const MEASURES_STORAGE_KEY = 'ficha_measurements_v3';
+export const ARCHIVES_STORAGE_KEY = 'ficha_archives_v3';
+export const DATES_STORAGE_KEY = 'ficha_session_dates_v3';
+
+export function localDate(input: Date = new Date()): string {
+  const y = input.getFullYear();
+  const m = String(input.getMonth() + 1).padStart(2, '0');
+  const d = String(input.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function createWorkoutSession(
+  split: WorkoutSplit,
+  plan: WorkoutPlan,
+  progress: ProgressMap,
+  date: string = localDate(),
+  note: string = '',
+  now: string = new Date().toISOString()
+): WorkoutSession | null {
+  const exercises = split.exercises.map((exercise) => {
+    const value = getExerciseProgress(progress, exercise);
+    return {
+      exerciseId: exercise.id,
+      templateId: exercise.templateId,
+      name: exercise.name,
+      equipment: exercise.equipment,
+      setsPlanned: exercise.sets,
+      setsCompleted: value.completedSets.filter(Boolean).length,
+      completedSets: [...value.completedSets],
+      reps: exercise.prescriptionLabel ?? exercise.reps,
+      weightKg: value.weightKg,
+      notes: value.notes,
+    };
+  });
+  const completedSets = exercises.reduce((sum, ex) => sum + ex.setsCompleted, 0);
+  if (completedSets === 0) return null;
+  return {
+    id: `session-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`,
+    date,
+    finishedAt: now,
+    splitId: split.id,
+    splitLabel: `${split.code} · ${split.title}`,
+    planId: plan.id,
+    exercises,
+    completedSets,
+    totalSets: exercises.reduce((sum, ex) => sum + ex.setsPlanned, 0),
+    note,
+  };
+}
+
+export function nextWorkoutProgress(progress: ProgressMap, split: WorkoutSplit): ProgressMap {
+  // Completed marks reset, but the last load is retained to make the next workout easier.
+  return resetSplitProgress(progress, split);
+}
+
+export function archivePlan(plan: WorkoutPlan, date: string = new Date().toISOString()): PlanArchive {
+  return { id: `plan-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, archivedAt: date, plan: structuredClone(plan) };
+}
+
+export function replaceExercisePreservingId(oldExercise: WorkoutExercise, replacement: WorkoutExercise): WorkoutExercise {
+  return { ...replacement, id: oldExercise.id };
+}
+
+/** Deterministic JSON for comparisons against PostgreSQL jsonb (whose key order differs). */
+export function stableStringify(value: unknown): string {
+  const sorted = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(sorted);
+    if (v && typeof v === 'object') return Object.fromEntries(
+      Object.entries(v).sort(([a],[b]) => a.localeCompare(b)).map(([k,x]) => [k,sorted(x)])
+    );
+    return v;
+  };
+  return JSON.stringify(sorted(value));
+}
+
+export function hasUserData(doc: DiaryDocument): boolean {
+  return doc.sessions.length > 0 || doc.measurements.length > 0 || doc.archivedPlans.length > 0 ||
+    Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim())) ||
+    stableStringify(doc.plan) !== stableStringify(DEFAULT_WORKOUT_PLAN);
+}
+
+export function isDiaryDocument(input: unknown): input is DiaryDocument {
+  if (!input || typeof input !== 'object') return false;
+  const v = input as Record<string, unknown>;
+  const p = v.plan as Record<string, unknown> | undefined;
+  return v.schemaVersion === 3 && Boolean(p && typeof p === 'object' && Array.isArray(p.splits)) &&
+    Boolean(v.progress && typeof v.progress === 'object' && !Array.isArray(v.progress)) &&
+    Array.isArray(v.sessions) && Array.isArray(v.measurements) && Array.isArray(v.archivedPlans) &&
+    Boolean(v.sessionDates && typeof v.sessionDates === 'object');
+}
+
+export function parseDiaryBackup(text: string): DiaryDocument {
+  const data: unknown = JSON.parse(text);
+  if (!isDiaryDocument(data)) throw new Error('Arquivo de backup inválido. Use um JSON exportado pelo aplicativo.');
+  const doc = data as DiaryDocument;
+  if (doc.sessions.length > 20000 || doc.measurements.length > 20000 || doc.archivedPlans.length > 500 || doc.plan.splits.length > 80) {
+    throw new Error('Backup excede os limites de segurança.');
+  }
+  for (const session of doc.sessions) {
+    if (!session || typeof session.id !== 'string' || !Array.isArray(session.exercises) ||
+        session.exercises.length > 250 || !/^\d{4}-\d{2}-\d{2}$/.test(session.date)) {
+      throw new Error('O backup contém um registro de sessão inválido.');
+    }
+  }
+  for (const measure of doc.measurements) {
+    if (!measure || typeof measure.id !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(measure.date)) {
+      throw new Error('O backup contém uma medição inválida.');
+    }
+  }
+  for (const split of doc.plan.splits) {
+    if (!split || typeof split.id !== 'string' || !Array.isArray(split.exercises) || split.exercises.length > 250) {
+      throw new Error('O backup contém um treino inválido.');
+    }
+    for (const ex of split.exercises) {
+      if (!ex || typeof ex.id !== 'string' || typeof ex.name !== 'string' || !Number.isInteger(ex.sets) || ex.sets < 1 || ex.sets > 30) {
+        throw new Error('O backup contém um exercício inválido.');
+      }
+    }
+  }
+  return doc;
+}
+
+export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): DiaryDocument {
+  // Explicit merge: prefer editable local plan, but do not discard records or in-progress
+  // workouts from another device. Completed sessions are immutable snapshots by ID.
+  const byId = <T extends { id: string }>(a: T[], b: T[]): T[] => Array.from(
+    new Map([...a, ...b].map((v) => [v.id, v])).values()
+  );
+  const hasChecks = (value: ProgressMap, split: WorkoutSplit) =>
+    split.exercises.some(ex => getExerciseProgress(value, ex).completedSets.some(Boolean));
+
+  // Archive remote pending work ONLY when both devices independently marked the
+  // same split. If only the remote phone has marked series, carry them forward
+  // as the pending workout without inventing an already-finished session.
+  const remotePending = remote.plan.splits.flatMap(split => {
+    if (!hasChecks(remote.progress, split) || !hasChecks(local.progress, split)) return [];
+    const remoteForSplit = split.exercises.map(ex => remote.progress[ex.id]);
+    const localForSplit = split.exercises.map(ex => local.progress[ex.id]);
+    if (stableStringify(remoteForSplit) === stableStringify(localForSplit)) return [];
+    const session = createWorkoutSession(split, remote.plan, remote.progress,
+      remote.sessionDates[split.id] ?? localDate(), 'Recuperado durante a mesclagem de dispositivos');
+    return session ? [session] : [];
+  });
+  // For each exercise, prefer whichever side has actual marked series. This
+  // prevents a stale locally reset exercise (just a saved weight) from hiding
+  // the cloud's unfinished workout.
+  const progress: ProgressMap = { ...remote.progress };
+  for (const [id, value] of Object.entries(local.progress)) {
+    const server = progress[id];
+    const localMarked = value.completedSets?.some(Boolean);
+    const cloudMarked = server?.completedSets?.some(Boolean);
+    if (!server || localMarked || !cloudMarked) progress[id] = value;
+  }
+  const remotePlanArchived = stableStringify(local.plan) !== stableStringify(remote.plan) ? [archivePlan(remote.plan)] : [];
+  return {
+    schemaVersion: 3,
+    plan: structuredClone(local.plan),
+    progress,
+    sessions: byId([...remote.sessions, ...remotePending], local.sessions).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)),
+    measurements: byId(remote.measurements, local.measurements).sort((a, b) => b.date.localeCompare(a.date)),
+    archivedPlans: byId([...remote.archivedPlans, ...remotePlanArchived], local.archivedPlans),
+    sessionDates: { ...remote.sessionDates, ...local.sessionDates },
+    activeSplitId: local.activeSplitId,
+  };
+}
+
+export function summarizeSessions(sessions: WorkoutSession[]) {
+  const completedSessions = sessions.length;
+  const totalSets = sessions.reduce((sum, s) => sum + s.completedSets, 0);
+  const last7 = localDate(new Date(Date.now() - 6 * 86400000));
+  const last7Sessions = sessions.filter((s) => s.date >= last7).length;
+  return { completedSessions, totalSets, last7Sessions };
+}
+
+export function sortedMeasurements(items: BodyMeasurement[]): BodyMeasurement[] {
+  return [...items].sort((a, b) => b.date.localeCompare(a.date));
+}

@@ -1,0 +1,142 @@
+import { useMemo, useState } from 'react';
+import { Activity, ArrowDownToLine, Cloud, Database, Download, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
+import type { CloudDiary } from '../hooks/useCloudDiary';
+import type { BodyMeasurement, DiaryDocument, WorkoutSession } from '../types/diary';
+import { getExerciseProgress } from '../utils/workoutLogic';
+import { localDate, mergeDiaries, parseDiaryBackup, sortedMeasurements, summarizeSessions } from '../utils/diary';
+
+interface Props {
+  diary: DiaryDocument;
+  cloud: CloudDiary;
+  onClose: () => void;
+  onAddMeasurement: (entry: BodyMeasurement) => void;
+  onDeleteMeasurement: (id: string) => void;
+  onUpdateSession: (id: string, patch: Partial<Pick<WorkoutSession, 'date' | 'note' | 'exercises'>>) => void;
+  onDeleteSession: (id: string) => void;
+  onRestore: (doc: DiaryDocument) => void;
+}
+
+type Tab = 'historico' | 'medidas' | 'dados';
+const FIELDS: { key: keyof BodyMeasurement; label: string; unit: string }[] = [
+  {key:'weightKg',label:'Peso corporal',unit:'kg'},
+  {key:'waistCm',label:'Cintura',unit:'cm'},
+  {key:'chestCm',label:'Peitoral',unit:'cm'},
+  {key:'hipsCm',label:'Quadril',unit:'cm'},
+  {key:'armCm',label:'Braço',unit:'cm'},
+  {key:'shoulderCm',label:'Ombros',unit:'cm'},
+];
+
+function downloadJson(doc: DiaryDocument) {
+  const now = localDate();
+  const data = new Blob([JSON.stringify(doc, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(data);
+  const link = document.createElement('a');
+  link.href = url; link.download = `treino-maycon-backup-${now}.json`;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+export function DiaryModal({ diary, cloud, onClose, onAddMeasurement, onDeleteMeasurement, onUpdateSession, onDeleteSession, onRestore }: Props) {
+  const [tab, setTab] = useState<Tab>('historico');
+  const [date, setDate] = useState(localDate());
+  const [fieldValues, setFieldValues] = useState<Record<string,string>>({});
+  const [notes, setNotes] = useState('');
+  const [message, setMessage] = useState('');
+  const summary = useMemo(() => summarizeSessions(diary.sessions), [diary.sessions]);
+  const entries = useMemo(() => [...diary.sessions].sort((a,b) => b.date.localeCompare(a.date) || b.finishedAt.localeCompare(a.finishedAt)), [diary.sessions]);
+  const pending = useMemo(() => diary.plan.splits.map(s => {
+    const count=s.exercises.reduce((sum,ex)=>sum+getExerciseProgress(diary.progress,ex).completedSets.filter(Boolean).length,0);
+    return { id:s.id, name:s.code, date:diary.sessionDates[s.id], count };
+  }).filter(x=>x.count>0), [diary]);
+  const measures = useMemo(() => sortedMeasurements(diary.measurements), [diary.measurements]);
+  const latestWeight = measures.find(m => m.weightKg !== undefined)?.weightKg;
+  const firstWeight = [...measures].reverse().find(m => m.weightKg !== undefined)?.weightKg;
+  const weightChange = latestWeight !== undefined && firstWeight !== undefined ? latestWeight-firstWeight : null;
+  const fieldClass = 'w-full min-h-[42px] rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 px-3 text-sm focus:border-teal-600 focus:outline-none';
+
+  const saveMeasurement = (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Object.fromEntries(FIELDS.filter(({key}) => fieldValues[key]?.trim()).map(({key}) => [key, Number(fieldValues[key].replace(',','.'))]));
+    if (Object.values(numeric).some(v => !Number.isFinite(v) || v <= 0 || v > 1000)) { setMessage('Verifique os valores das medidas.'); return; }
+    if (!Object.keys(numeric).length && !notes.trim()) { setMessage('Informe pelo menos uma medida ou observação.'); return; }
+    onAddMeasurement({id:`measure-${crypto.randomUUID()}`, date, ...numeric, notes:notes.trim()});
+    setFieldValues({}); setNotes(''); setMessage('Medidas registradas.');
+  };
+
+  const restoreFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      if (file.size > 15_000_000) throw new Error('Backup excede 15 MB.');
+      const parsed = parseDiaryBackup(await file.text());
+      if (!window.confirm('Restaurar a ficha do backup e MESCLAR o histórico com os dados atuais? As sessões atuais não serão apagadas.')) return;
+      onRestore(mergeDiaries(parsed, diary));
+      setMessage('Backup restaurado e histórico mesclado.');
+    } catch(e) { setMessage(e instanceof Error ? e.message : 'Não foi possível restaurar o arquivo.'); }
+  };
+
+  return <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 sm:p-5" role="dialog" aria-modal="true" aria-label="Evolução e dados do treino" onMouseDown={e => {if(e.target===e.currentTarget) onClose();}}>
+    <section className="w-full sm:max-w-2xl max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden bg-white dark:bg-[#171719] text-stone-900 dark:text-zinc-100 border border-stone-200 dark:border-zinc-800 shadow-2xl">
+      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-stone-200 dark:border-zinc-800">
+        <div><h2 className="text-lg font-bold">Minha evolução</h2><p className="text-xs text-stone-500 dark:text-zinc-400">Treinos, medidas e cópias de segurança</p></div>
+        <button onClick={onClose} aria-label="Fechar evolução" className="h-11 w-11 flex items-center justify-center rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800"><X className="w-5 h-5"/></button>
+      </div>
+      <nav className="grid grid-cols-3 border-b border-stone-200 dark:border-zinc-800" aria-label="Seções de evolução">
+        {([{id:'historico',title:'Histórico',icon:Activity},{id:'medidas',title:'Medidas',icon:Ruler},{id:'dados',title:'Nuvem e backup',icon:Database}] as const).map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`min-h-12 inline-flex gap-1.5 items-center justify-center px-2 text-xs sm:text-sm font-semibold ${tab === item.id ? 'border-b-2 border-teal-600 text-teal-700 dark:text-teal-300' : 'text-stone-500 dark:text-zinc-400'}`} aria-current={tab === item.id ? 'page':undefined}><item.icon className="w-4 h-4"/>{item.title}</button>)}
+      </nav>
+      <div className="overflow-y-auto p-5 space-y-5">
+        {message && <p role="status" className="text-xs text-teal-800 dark:text-teal-300">{message}</p>}
+        {tab === 'historico' && <>
+          <div className="grid grid-cols-3 gap-2">
+            {[['Treinos',String(summary.completedSessions)],['Últimos 7 dias',String(summary.last7Sessions)],['Séries concluídas',String(summary.totalSets)]].map(([k,v]) => <div key={k} className="rounded-xl bg-stone-50 dark:bg-zinc-900 p-3 border border-stone-200/80 dark:border-zinc-800"><p className="text-xl font-bold tabular-nums">{v}</p><p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">{k}</p></div>)}
+          </div>
+          {pending.length > 0 && <div className="rounded-xl bg-amber-50 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800 p-3"><p className="font-semibold text-xs text-amber-900 dark:text-amber-300 mb-1">Marcações ainda não finalizadas</p>{pending.map(p=><p key={p.id} className="text-xs text-amber-800 dark:text-amber-300">{p.name} · {p.count} séries · {p.date ?? 'data não registrada'}</p>)}<p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Elas ficam salvas como progresso atual. Para incluí-las no histórico, use Finalizar no treino.</p></div>}
+          {entries.length === 0 ? <p className="text-sm text-stone-500 dark:text-zinc-400 py-7 text-center">Nenhum treino finalizado ainda. Ao concluir um treino, ele aparecerá aqui com suas cargas e marcações.</p> : <div className="space-y-3">
+            {entries.map(s => <details key={s.id} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3.5 group"><summary className="cursor-pointer list-none flex items-center justify-between gap-3"><span className="font-medium text-sm">{s.splitLabel}<span className="block text-xs font-normal text-stone-500 dark:text-zinc-400">{s.date.split('-').reverse().join('/')} · {s.completedSets}/{s.totalSets} séries</span></span><span className="text-xs text-teal-700 dark:text-teal-300">Detalhes</span></summary>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 border-t border-stone-200 dark:border-zinc-800 pt-3">
+                <label className="text-xs text-stone-500">Corrigir data do treino<input type="date" className={fieldClass+' mt-1'} value={s.date} onChange={e=>onUpdateSession(s.id,{date:e.target.value})}/></label>
+                <label className="text-xs text-stone-500">Observação da sessão<input className={fieldClass+' mt-1'} value={s.note ?? ''} maxLength={500} onChange={e=>onUpdateSession(s.id,{note:e.target.value})}/></label>
+              </div>
+              <div className="mt-3 border-t border-stone-200 dark:border-zinc-800 divide-y divide-stone-100 dark:divide-zinc-800">{s.exercises.filter(x => x.setsCompleted > 0).map(x => <div key={x.exerciseId} className="py-2 text-xs flex items-center justify-between gap-3">
+                <span className="min-w-0">{x.name} <span className="text-stone-500 dark:text-zinc-400">({x.equipment ?? 'outro'})</span><span className="block text-stone-500">{x.setsCompleted}/{x.setsPlanned} séries</span></span>
+                <label className="shrink-0 flex flex-col items-end gap-1 text-[11px] text-stone-500">Carga registrada (kg)
+                  <input aria-label={`Corrigir carga de ${x.name}`} type="text" inputMode="decimal" maxLength={6} value={x.weightKg || ''} onChange={e => onUpdateSession(s.id,{exercises:s.exercises.map(item=>item.exerciseId===x.exerciseId ? {...item,weightKg:e.target.value.replace(/[^0-9.,]/g,'')} : item)})} className="w-20 rounded-lg border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-900 p-2 text-xs text-right"/>
+                </label>
+              </div>)}</div>
+              <button type="button" className="mt-3 min-h-10 text-xs text-red-600 dark:text-red-400 hover:underline" onClick={() => { if (window.confirm('Excluir permanentemente este registro de treino? Exporte um backup antes se tiver dúvidas.')) onDeleteSession(s.id); }}>Excluir este registro</button>
+            </details>)}
+          </div>}
+        </>}
+        {tab === 'medidas' && <>
+          <div className="grid grid-cols-2 gap-3"><div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3"><p className="text-xs text-stone-500">Peso atual</p><p className="font-bold text-xl mt-1">{latestWeight !== undefined ? `${latestWeight} kg` : '—'}</p></div><div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3"><p className="text-xs text-stone-500">Mudança desde a 1ª medição</p><p className="font-bold text-xl mt-1">{weightChange === null ? '—' : `${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)} kg`}</p></div></div>
+          {measures.filter(x => x.weightKg != null).length > 1 && <div className="rounded-xl bg-stone-50 dark:bg-zinc-900 p-3 space-y-2"><p className="text-xs font-semibold">Evolução do peso (do mais antigo ao mais recente)</p><div className="flex items-end gap-1.5 h-24" role="img" aria-label="Gráfico de peso corporal">{[...measures].reverse().filter(x => x.weightKg != null).slice(-16).map((m,i,arr) => {const weights=arr.map(x=>x.weightKg!); const min=Math.min(...weights)-1; const max=Math.max(...weights)+1;return <div key={m.id} title={`${m.date}: ${m.weightKg} kg`} style={{height:`${25+65*((m.weightKg!-min)/(max-min))}%`}} className="flex-1 bg-teal-600/70 dark:bg-teal-400/70 rounded-t-md"/>;})}</div></div>}
+          <form onSubmit={saveMeasurement} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-4 space-y-3">
+            <h3 className="text-sm font-semibold">Registrar medidas</h3>
+            <div><label htmlFor="measure-date" className="block text-xs text-stone-500 mb-1">Data</label><input id="measure-date" type="date" className={fieldClass} value={date} onChange={e=>setDate(e.target.value)} required /></div>
+            <div className="grid grid-cols-2 gap-3">{FIELDS.map(f => <div key={f.key}><label htmlFor={`measure-${f.key}`} className="block text-xs text-stone-500 mb-1">{f.label} ({f.unit})</label><input id={`measure-${f.key}`} type="text" inputMode="decimal" className={fieldClass} placeholder="—" value={fieldValues[f.key] ?? ''} onChange={e=>setFieldValues(v =>({...v,[f.key]:e.target.value}))}/></div>)}</div>
+            <div><label htmlFor="measure-notes" className="text-xs text-stone-500">Observação</label><textarea id="measure-notes" className={fieldClass+' py-2'} rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Como foi sua semana?"/></div>
+            <button type="submit" className="w-full h-11 bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 font-semibold rounded-xl text-sm">Salvar medida</button>
+          </form>
+          <div className="space-y-2"><h3 className="text-sm font-semibold">Histórico de medidas</h3>{measures.length === 0 ? <p className="text-xs text-stone-500">Sem medições ainda.</p> : measures.map(m => <div key={m.id} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3 flex items-center justify-between gap-2"><div><p className="text-xs font-semibold">{m.date.split('-').reverse().join('/')}</p><p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">{FIELDS.filter(f => m[f.key] != null).map(f => `${f.label}: ${m[f.key]} ${f.unit}`).join(' · ')} {m.notes && `· ${m.notes}`}</p></div><button onClick={()=> {if(confirm('Excluir esta medida?')) onDeleteMeasurement(m.id);}} className="text-xs text-red-600 px-2 py-2">Excluir</button></div>)}</div>
+        </>}
+        {tab === 'dados' && <>
+          <div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-4 space-y-3">
+            <div className="flex items-start gap-2"><Cloud className="w-5 h-5 text-teal-700 dark:text-teal-300 shrink-0"/><div><h3 className="font-semibold text-sm">Supabase · Treino</h3><p className="text-xs text-stone-500 dark:text-zinc-400">Estado: {cloud.status} {cloud.lastSync && `· ${cloud.lastSync}`}</p></div></div>
+            {cloud.message && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{cloud.message}</p>}
+            {cloud.status === 'erro' && <button type="button" onClick={() => void cloud.retry()} className="w-full h-11 rounded-xl border border-amber-300 dark:border-amber-700 text-sm font-semibold">Reverificar conexão sem sobrescrever dados</button>}
+            {cloud.status === 'desconectado' && <p className="text-xs text-amber-700 dark:text-amber-300">Sessão encerrada. Entre novamente com a sua conta Google para sincronizar seus dados.</p>}
+            {cloud.status === 'conflito' && <div className="space-y-3"><p className="text-xs text-amber-700 dark:text-amber-300">Há alterações locais e na nuvem. Escolha conscientemente; nada foi sobrescrito.</p><button onClick={()=>cloud.resolveConflict('mesclar')} className="h-11 w-full bg-teal-700 text-white rounded-xl text-sm font-semibold">Mesclar histórico e manter minha ficha local</button><div className="grid grid-cols-2 gap-2"><button onClick={()=>cloud.resolveConflict('nuvem')} className="rounded-xl border min-h-11 text-xs px-2">Usar dados da nuvem</button><button onClick={()=>{ if(confirm('Enviar os dados locais e substituir a versão da nuvem? Faça um backup antes.')) cloud.resolveConflict('local'); }} className="rounded-xl border min-h-11 text-xs px-2">Usar dados locais</button></div></div>}
+            {cloud.email && cloud.status !== 'desconectado' && <p className="text-xs text-stone-500 dark:text-zinc-400 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5"/> Conectado: {cloud.email}</p>}
+            {['sincronizado','salvando'].includes(cloud.status) && <button onClick={cloud.syncNow} className="rounded-xl h-10 w-full border border-stone-200 dark:border-zinc-700 text-xs">Sincronizar agora</button>}
+            {cloud.email && <button onClick={() => {if(confirm('Sair da nuvem neste aparelho? Os dados locais serão mantidos.')) void cloud.logout();}} className="text-xs text-stone-500 dark:text-zinc-400 underline">Desconectar desta máquina</button>}
+            <p className="text-xs text-stone-500 dark:text-zinc-400 flex items-start gap-1"><LockKeyhole className="w-4 h-4 shrink-0"/> Os dados são protegidos por autenticação e regras de acesso por usuário (RLS). Nunca publique uma chave de serviço.</p>
+          </div>
+          <div className="border border-stone-200 dark:border-zinc-800 p-4 rounded-xl space-y-3"><div><h3 className="font-semibold text-sm">Backup independente</h3><p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">Guarde suas fichas, histórico, medidas e cargas em um arquivo JSON. Não depende da nuvem.</p></div>
+            <button onClick={()=>downloadJson(diary)} className="w-full h-11 rounded-xl bg-stone-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-sm font-semibold inline-flex items-center justify-center gap-2"><Download className="w-4 h-4"/> Baixar backup completo</button>
+            <label className="min-h-11 flex items-center justify-center gap-2 rounded-xl border border-stone-200 dark:border-zinc-700 cursor-pointer text-xs"><ArrowDownToLine className="w-4 h-4"/> Restaurar backup JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>void restoreFile(e.target.files?.[0])}/></label>
+          </div>
+          {diary.archivedPlans.length>0 && <p className="text-xs text-stone-500 dark:text-zinc-400">Fichas anteriores preservadas: {diary.archivedPlans.length}. O arquivo de backup inclui essas versões.</p>}
+        </>}
+      </div>
+    </section>
+  </div>;
+}

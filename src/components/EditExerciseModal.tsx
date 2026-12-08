@@ -1,0 +1,126 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeftRight, Check, Search, X } from 'lucide-react';
+import { EXERCISE_CATALOG, getExerciseImageUrls } from '../data/exerciseCatalog';
+import type { EquipmentType, ExerciseTemplate, WorkoutExercise } from '../types/workout';
+import { normalizeText } from '../utils/workoutParser';
+import { replaceExercisePreservingId } from '../utils/diary';
+
+const EQUIPMENT: EquipmentType[] = ['Barra', 'Halteres', 'Máquina', 'Polia', 'Peso corporal', 'Barra W', 'Barra H', 'Smith', 'Esteira', 'Bastão', 'Kettlebell', 'Cardio', 'Acessório'];
+
+interface Props {
+  exercise: WorkoutExercise;
+  onSave: (exercise: WorkoutExercise) => void;
+  onClose: () => void;
+}
+
+export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
+  const [draft, setDraft] = useState<WorkoutExercise>({ ...exercise });
+  const [query, setQuery] = useState('');
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  useEffect(() => { setDraft({ ...exercise }); setQuery(''); setShowCatalog(false); setAdvanced(false); }, [exercise.id]);
+
+  const filtered = useMemo(() => {
+    const term = normalizeText(query);
+    if (!term) {
+      // When opening, suggest the current movement first, including variants by equipment.
+      const words = normalizeText(exercise.name).split(' ').filter((w) => w.length >= 4);
+      return EXERCISE_CATALOG.filter((item) => words.some((word) => normalizeText(item.name).includes(word))).slice(0, 18);
+    }
+    return EXERCISE_CATALOG.filter((item) =>
+      normalizeText([item.name, item.englishName, item.equipment, ...item.aliases].join(' ')).includes(term)
+    ).slice(0, 35);
+  }, [query, exercise.name]);
+
+  const choose = (template: ExerciseTemplate) => {
+    setDraft((current) => replaceExercisePreservingId(exercise, {
+      ...current,
+      templateId: template.id,
+      name: template.name,
+      equipment: template.equipment,
+      primaryMuscles: template.primaryMuscles,
+      secondaryMuscles: template.secondaryMuscles,
+      imagePaths: template.imagePaths,
+      gifPath: template.gifPath,
+      steps: template.steps,
+      tip: template.tip,
+      plainSubtitle: undefined,
+      explanations: undefined,
+    }));
+    setShowCatalog(false);
+  };
+
+  const update = <K extends keyof WorkoutExercise>(name: K, value: WorkoutExercise[K]) => {
+    setDraft((v) => ({ ...v, [name]: value }));
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = draft.name.trim();
+    if (!name || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()) return;
+    const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps;
+    const manuallyEditedLabel = draft.prescriptionLabel !== exercise.prescriptionLabel;
+    const finalExercise: WorkoutExercise = {
+      ...draft,
+      id: exercise.id,
+      name,
+      reps: draft.reps.trim(),
+      restSeconds: Math.max(0, Math.min(1800, Math.floor(draft.restSeconds))),
+      prescriptionLabel: manuallyEditedLabel ? (draft.prescriptionLabel?.trim() || undefined)
+        : changedPrescription ? `${draft.sets}×${draft.reps.trim()}` : draft.prescriptionLabel,
+      setLabels: draft.sets === exercise.sets && draft.reps === exercise.reps ? draft.setLabels : undefined,
+      restLabel: draft.restSeconds !== exercise.restSeconds ? undefined : draft.restLabel,
+      notes: draft.notes?.trim() ?? '',
+    };
+    onSave(finalExercise);
+  };
+
+  const field = 'min-h-[42px] w-full rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 px-3 text-sm text-stone-900 dark:text-zinc-100 focus:outline-none focus:border-teal-600';
+  const label = 'block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1';
+
+  return <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`Editar ${exercise.name}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="w-full sm:max-w-xl max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#171719] border border-stone-200 dark:border-zinc-700 overflow-hidden shadow-2xl">
+      <div className="p-4 sm:px-5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold">Editar exercício</h2><p className="text-xs text-stone-500 dark:text-zinc-400">O histórico anterior é preservado</p></div>
+        <button onClick={onClose} aria-label="Fechar edição" className="h-11 w-11 flex items-center justify-center rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800"><X className="w-5 h-5" /></button>
+      </div>
+      <form id="edit-exercise-form" onSubmit={submit} className="overflow-y-auto p-5 space-y-4">
+        <button type="button" onClick={() => setShowCatalog((v) => !v)} className="w-full min-h-[44px] inline-flex justify-center items-center gap-2 bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200 rounded-xl border border-teal-200/80 dark:border-teal-800 font-semibold text-sm">
+          <ArrowLeftRight className="w-4 h-4" /> Trocar por outro exercício ou variação
+        </button>
+        {showCatalog && <div className="rounded-xl border border-stone-200 dark:border-zinc-700 overflow-hidden">
+          <div className="relative p-2"><Search className="absolute w-4 h-4 left-5 top-5 text-stone-400" /><input autoFocus className={field + ' pl-10'} placeholder="Ex.: supino reto halteres, smith, polia..." value={query} onChange={(e) => setQuery(e.target.value)}/></div>
+          <div className="max-h-56 overflow-y-auto divide-y divide-stone-100 dark:divide-zinc-800">
+            {filtered.length === 0 ? <p className="p-4 text-xs text-stone-500">Sem resultados. Você pode preencher manualmente os campos abaixo.</p> : filtered.map((item) => {
+              const image = getExerciseImageUrls(item.imagePaths);
+              return <button type="button" key={item.id} onClick={() => choose(item)} className="w-full px-3 py-2 flex items-center gap-3 text-left hover:bg-stone-50 dark:hover:bg-zinc-800 min-h-14">
+                {image ? <img src={image[0]} alt="" loading="lazy" className="w-10 h-10 rounded-lg object-cover" /> : <div className="w-10 h-10 bg-stone-100 dark:bg-zinc-900 rounded-lg flex items-center justify-center text-stone-400"><ArrowLeftRight className="w-4 h-4"/></div>}
+                <span className="flex-1 min-w-0"><span className="block text-sm font-medium">{item.name}</span><span className="block text-xs text-stone-500">{item.equipment}</span></span>
+                {item.id === draft.templateId && <Check className="w-4 h-4 text-teal-600"/>}
+              </button>;
+            })}
+          </div>
+        </div>}
+        <div><label className={label} htmlFor="edit-exercise-name">Nome do exercício</label><input id="edit-exercise-name" className={field} value={draft.name} maxLength={120} onChange={(e) => update('name',e.target.value)} required /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className={label} htmlFor="edit-equipment">Equipamento</label><select id="edit-equipment" className={field} value={draft.equipment ?? 'Acessório'} onChange={(e) => update('equipment', e.target.value as EquipmentType)}>{EQUIPMENT.map((v) => <option key={v}>{v}</option>)}</select></div>
+          <div><label className={label} htmlFor="edit-phase">Etapa</label><select id="edit-phase" className={field} value={draft.phase ?? 'workout'} onChange={(e) => update('phase', e.target.value as 'warmup' | 'workout')}><option value="warmup">Aquecimento</option><option value="workout">Treino principal</option></select></div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div><label className={label} htmlFor="edit-sets">Séries</label><input id="edit-sets" type="number" min="1" max="30" className={field} value={draft.sets} onChange={(e) => update('sets', Number(e.target.value))} required /></div>
+          <div><label className={label} htmlFor="edit-reps">Reps/tempo</label><input id="edit-reps" className={field} value={draft.reps} maxLength={40} onChange={(e) => update('reps', e.target.value)} required /></div>
+          <div><label className={label} htmlFor="edit-rest">Descanso (s)</label><input id="edit-rest" type="number" min="0" max="1800" className={field} value={draft.restSeconds} onChange={(e) => update('restSeconds', Number(e.target.value))}/></div>
+        </div>
+        <div><label className={label} htmlFor="edit-note">Orientações pessoais</label><textarea id="edit-note" rows={2} maxLength={1500} value={draft.notes ?? ''} onChange={(e) => update('notes', e.target.value)} className={field+' py-2'}/></div>
+        <button type="button" onClick={() => setAdvanced(v => !v)} className="text-xs font-semibold text-teal-700 dark:text-teal-300">{advanced ? 'Ocultar' : 'Mostrar'} opções avançadas</button>
+        {advanced && <div className="space-y-3 border-t border-stone-200 dark:border-zinc-800 pt-3">
+          <div><label className={label}>Prescrição exibida</label><input className={field} value={draft.prescriptionLabel ?? ''} onChange={(e) => update('prescriptionLabel', e.target.value)} placeholder="Ex.: 4x5, 15-12-10" /></div>
+          <div><label className={label}>Carga prescrita</label><input className={field} value={draft.prescribedLoad ?? ''} onChange={(e) => update('prescribedLoad', e.target.value)} /></div>
+          <div><label className={label}>Dica de execução</label><textarea rows={2} className={field+' py-2'} value={draft.tip ?? ''} onChange={(e) => update('tip', e.target.value)} /></div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.hideWeightInput ?? false} onChange={(e) => update('hideWeightInput', e.target.checked)}/> Não pedir carga (mobilidade/cardio)</label>
+        </div>}
+      </form>
+      <div className="border-t border-stone-200 dark:border-zinc-800 p-4 flex justify-end gap-3"><button onClick={onClose} className="px-4 h-11 rounded-xl text-sm">Cancelar</button><button form="edit-exercise-form" type="submit" className="px-5 h-11 bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 rounded-xl font-semibold text-white dark:text-zinc-950 text-sm">Salvar alteração</button></div>
+    </div>
+  </div>;
+}

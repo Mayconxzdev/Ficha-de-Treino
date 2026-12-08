@@ -1,0 +1,248 @@
+import { useMemo, useState } from 'react';
+import { Plus, Search, X } from 'lucide-react';
+import { EXERCISE_CATALOG, getExerciseImageUrls } from '../data/exerciseCatalog';
+import type { ExerciseTemplate, WorkoutExercise } from '../types/workout';
+import { MUSCLE_LABELS_PT } from '../types/workout';
+import { normalizeText } from '../utils/workoutParser';
+
+interface AddExerciseModalProps {
+  isOpen: boolean;
+  splitCode: string;
+  onClose: () => void;
+  onAdd: (exercise: WorkoutExercise) => void;
+}
+
+export function AddExerciseModal({
+  isOpen,
+  splitCode,
+  onClose,
+  onAdd,
+}: AddExerciseModalProps) {
+  const [query, setQuery] = useState('');
+  const [sets, setSets] = useState(3);
+  const [reps, setReps] = useState('10–12');
+  const [restSeconds, setRestSeconds] = useState(60);
+
+  const filtered = useMemo(() => {
+    const q = normalizeText(query);
+    if (!q) return EXERCISE_CATALOG;
+    return EXERCISE_CATALOG.filter((item) => {
+      const hay = normalizeText(
+        [
+          item.name,
+          item.englishName,
+          item.equipment,
+          ...item.aliases,
+          ...item.primaryMuscles.map((m) => MUSCLE_LABELS_PT[m]),
+        ].join(' ')
+      );
+      return hay.includes(q);
+    });
+  }, [query]);
+
+  if (!isOpen) return null;
+
+  const handleSelectTemplate = (tpl: ExerciseTemplate) => {
+    onAdd({
+      id: `custom-${tpl.id}-${Date.now()}`,
+      templateId: tpl.id,
+      name: tpl.name,
+      sets,
+      reps: reps.trim() || '10–12',
+      restSeconds,
+      weightKg: '',
+      equipment: tpl.equipment,
+      primaryMuscles: tpl.primaryMuscles,
+      secondaryMuscles: tpl.secondaryMuscles,
+      imagePaths: tpl.imagePaths,
+      gifPath: tpl.gifPath,
+      steps: tpl.steps,
+      tip: tpl.tip,
+    });
+    setQuery('');
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-exercise-title"
+    >
+      <div className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#141416] border border-stone-200 dark:border-zinc-800 overflow-hidden">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3">
+          <div>
+            <h2
+              id="add-exercise-title"
+              className="text-base font-semibold text-stone-900 dark:text-zinc-100"
+            >
+              Adicionar ao {splitCode}
+            </h2>
+            <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
+              Catálogo visual open source ({EXERCISE_CATALOG.length} exercícios)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar catálogo de exercícios"
+            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-stone-500 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Search + Quick Sets/Reps Config */}
+        <div className="px-5 py-3.5 border-b border-stone-200/80 dark:border-zinc-800 space-y-3">
+          <div className="relative">
+            <Search
+              className="w-4 h-4 text-stone-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <label htmlFor="catalog-search" className="sr-only">
+              Buscar exercício por nome ou músculo
+            </label>
+            <input
+              id="catalog-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por exercício ou músculo (ex: peito, remada)..."
+              className="w-full min-h-[44px] rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 pl-10 pr-3.5 text-sm text-stone-900 dark:text-zinc-100 placeholder:text-stone-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-teal-600 dark:focus:border-teal-400"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label
+                htmlFor="new-sets"
+                className="block text-xs text-stone-500 dark:text-zinc-400 mb-1"
+              >
+                Séries
+              </label>
+              <select
+                id="new-sets"
+                value={sets}
+                onChange={(e) => setSets(Number(e.target.value))}
+                className="w-full min-h-[40px] rounded-lg bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 px-2.5 text-sm font-mono tabular-nums text-stone-900 dark:text-zinc-100 focus:outline-none focus:border-teal-600"
+              >
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} séries
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="new-reps"
+                className="block text-xs text-stone-500 dark:text-zinc-400 mb-1"
+              >
+                Repetições
+              </label>
+              <input
+                id="new-reps"
+                type="text"
+                value={reps}
+                onChange={(e) => setReps(e.target.value)}
+                className="w-full min-h-[40px] rounded-lg bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 px-2.5 text-sm font-mono tabular-nums text-stone-900 dark:text-zinc-100 focus:outline-none focus:border-teal-600"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="new-rest"
+                className="block text-xs text-stone-500 dark:text-zinc-400 mb-1"
+              >
+                Descanso
+              </label>
+              <select
+                id="new-rest"
+                value={restSeconds}
+                onChange={(e) => setRestSeconds(Number(e.target.value))}
+                className="w-full min-h-[40px] rounded-lg bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 px-2.5 text-sm font-mono tabular-nums text-stone-900 dark:text-zinc-100 focus:outline-none focus:border-teal-600"
+              >
+                <option value={45}>45s</option>
+                <option value={60}>1 min</option>
+                <option value={75}>1m 15s</option>
+                <option value={90}>1m 30s</option>
+                <option value={120}>2 min</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" disabled={!query.trim()} onClick={() => {
+          const name=query.trim().slice(0,120);
+          if (!name) return;
+          onAdd({id:`custom-manual-${crypto.randomUUID()}`,name,sets,reps:reps.trim() || '10',restSeconds,phase:'workout',equipment:'Acessório',weightKg:''});
+          setQuery(''); onClose();
+        }} className="w-full min-h-[44px] px-5 text-xs font-semibold text-teal-700 dark:text-teal-300 border-b border-stone-200 dark:border-zinc-800 text-left disabled:opacity-50">+ Criar exercício personalizado com este nome</button>
+        {/* Results List */}
+        <div className="overflow-y-auto divide-y divide-stone-100 dark:divide-zinc-800/80 flex-1">
+          {filtered.length === 0 ? (
+            <div className="py-12 px-5 text-center text-sm text-stone-500 dark:text-zinc-400">
+              Nenhum exercício encontrado para "{query}".
+            </div>
+          ) : (
+            filtered.map((tpl) => {
+              const thumbs = getExerciseImageUrls(tpl.imagePaths);
+              const gifThumb =
+                !thumbs && tpl.gifPath
+                  ? `https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/${tpl.gifPath}`
+                  : null;
+              const muscleText = tpl.primaryMuscles
+                .map((m) => MUSCLE_LABELS_PT[m])
+                .join(', ');
+
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => handleSelectTemplate(tpl)}
+                  className="w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-stone-50 dark:hover:bg-zinc-900/70 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-teal-600"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-11 h-11 rounded-xl overflow-hidden border border-stone-200/80 dark:border-zinc-800 shrink-0 ${
+                        gifThumb ? 'bg-white' : 'bg-stone-100 dark:bg-zinc-900'
+                      }`}
+                    >
+                      {thumbs ? (
+                        <img
+                          src={thumbs[0]}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : gifThumb ? (
+                        <img
+                          src={gifThumb}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain p-0.5"
+                        />
+                      ) : null}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-stone-900 dark:text-zinc-100 truncate">
+                        {tpl.name}
+                      </p>
+                      <p className="text-xs text-stone-500 dark:text-zinc-400 truncate">
+                        {muscleText} · {tpl.equipment}
+                      </p>
+                    </div>
+                  </div>
+                  <Plus className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

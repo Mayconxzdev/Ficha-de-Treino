@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../cloud/supabase';
+import type { DiaryDocument } from '../types/diary';
+import { hasUserData, isDiaryDocument, mergeDiaries, stableStringify } from '../utils/diary';
+
+type CloudStatus = 'desativado' | 'verificando' | 'desconectado' | 'conflito' | 'salvando' | 'sincronizado' | 'erro';
+type CloudChoice = 'nuvem' | 'local' | 'mesclar';
+
+export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument) => void, disabled: boolean) {
+  const [status, setStatus] = useState<CloudStatus>(supabase ? 'verificando' : 'desativado');
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [lastSync, setLastSync] = useState('');
+  const [remoteConflict, setRemoteConflict] = useState<DiaryDocument | null>(null);
+  const latestDoc = useRef(diary);
+  latestDoc.current = diary;
+  const latestApply = useRef(onApply);
+  latestApply.current = onApply;
+  const remoteRevision = useRef(0);
+  const userId = useRef<string | null>(null);
+  const lastSynced = useRef('');
+  const saving = useRef(false);
+  const hydrating = useRef(false);
+  const loadingUser = useRef<string | null>(null);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+
+  const hydrate = useCallback((doc: DiaryDocument) => {
+    hydrating.current = true;
+    latestApply.current(doc);
+    lastSynced.current = stableStringify(doc);
+    // Wait for React to commit the loaded state before enabling autosave.
+    window.setTimeout(() => { hydrating.current = false; setStatus('sincronizado'); }, 350);
+  }, []);
+
+  const loadCloud = useCallback(async (uid: string) => {
+    if (!supabase || loadingUser.current === uid) return;
+    loadingUser.current = uid;
+    userId.current = uid;
+    setStatus('verificando');
+    try {
+      const { data, error } = await supabase.from('treino_diary')
+        .select('revision,diary').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+      remoteRevision.current = Number(data?.revision ?? 0);
+      if (!data) {
+        lastSynced.current = '';
+        setStatus('sincronizado');
+      } else if (isDiaryDocument(data.diary)) {
+        const serverDoc = data.diary as DiaryDocument;
+        if (stableStringify(serverDoc) === stableStringify(latestDoc.current)) {
+          lastSynced.current = stableStringify(serverDoc);
+          setStatus('sincronizado');
+        } else if (hasUserData(latestDoc.current)) {
+          setRemoteConflict(serverDoc);
+          setStatus('conflito');
+        } else {
+          hydrate(serverDoc);
+        }
+      } else {
+        // Another app may use the same table with a different shape. Never overwrite it.
+        setMessage('O banco tem um formato diferente. Por segurança, a gravação foi bloqueada. Exporte um backup antes de qualquer migração.');
+        setStatus('erro');
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Não foi possível ler a nuvem.');
+      setStatus('erro');
+    } finally {
+      loadingUser.current = null;
+    }
+  }, [hydrate]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setMessage(error.message); setStatus('erro'); return; }
+      const user = data.session?.user;
+      setEmail(user?.email ?? '');
+      if (user) void loadCloud(user.id);
+      else setStatus('desconectado');
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setEmail(session?.user?.email ?? '');
+      if (session?.user && session.user.id !== userId.current) {
+        window.setTimeout(() => { if (active) void loadCloud(session.user.id); }, 0);
+      } else if (!session) {
+        userId.current = null;
+        remoteRevision.current = 0;
+        lastSynced.current = '';
+        setStatus('desconectado');
+      }
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, [loadCloud]);
+
+  const persist = useCallback(async (doc: DiaryDocument) => {
+    if (!supabase || !userId.current || disabledRef.current || hydrating.current ||
+        statusRef.current === 'conflito' || statusRef.current === 'erro' || saving.current) return;
+    const payload = stableStringify(doc);
+    if (payload === lastSynced.current) return;
+    saving.current = true;
+    setStatus('salvando');
+    try {
+      let result;
+      if (!remoteRevision.current) {
+        result = await supabase.from('treino_diary').insert({user_id: userId.current, diary: doc, revision: 1}).select('revision').single();
+      } else {
+        result = await supabase.from('treino_diary')
+          .update({diary: doc, revision: remoteRevision.current + 1})
+          .eq('user_id', userId.current).eq('revision', remoteRevision.current)
+          .select('revision').maybeSingle();
+      }
+      if (result.error) throw result.error;
+      if (!result.data) {
+        // Lost update from another device. Do not silently clobber it.
+        setMessage('Outro dispositivo alterou os dados. Recarregue para comparar as duas versões.');
+        setStatus('erro');
+        return;
+      }
+      remoteRevision.current = Number(result.data.revision);
+      lastSynced.current = payload;
+      setLastSync(new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}));
+      setMessage('');
+      setStatus('sincronizado');
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Falha na sincronização. Seus dados locais permanecem salvos.');
+      setStatus('erro');
+    } finally {
+      saving.current = false;
+      if (lastSynced.current !== stableStringify(latestDoc.current)) {
+        window.setTimeout(() => void persist(latestDoc.current), 1500);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (disabled || !supabase || !userId.current || hydrating.current || status !== 'sincronizado') return;
+    if (stableStringify(diary) === lastSynced.current) return;
+    const timer = window.setTimeout(() => void persist(latestDoc.current), 1250);
+    return () => window.clearTimeout(timer);
+  }, [diary, status, disabled, persist]);
+
+  const loginWithLink = async (mail: string) => {
+    if (!supabase) return;
+    const {error} = await supabase.auth.signInWithOtp({email: mail.trim(), options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}${window.location.pathname}` }});
+    setMessage(error ? error.message : 'Confira seu e-mail e abra o link neste aplicativo.');
+  };
+  const verifyCode = async (mail: string, code: string) => {
+    if (!supabase) return;
+    const {error} = await supabase.auth.verifyOtp({email: mail.trim(), token: code.trim(), type:'email'});
+    setMessage(error ? error.message : 'Conta conectada.');
+  };
+  const loginWithPassword = async (mail: string, password: string) => {
+    if (!supabase) return;
+    const {error} = await supabase.auth.signInWithPassword({email:mail.trim(), password});
+    setMessage(error ? error.message : 'Conta conectada.');
+  };
+  const retry = async () => {
+    if (!supabase) return;
+    const {data,error}=await supabase.auth.getSession();
+    if (error) { setMessage(error.message); return; }
+    if (data.session?.user) void loadCloud(data.session.user.id);
+    else setStatus('desconectado');
+  };
+  useEffect(() => {
+    const onOnline=() => { if (statusRef.current === 'erro') void retry(); };
+    window.addEventListener('online',onOnline);
+    return () => window.removeEventListener('online',onOnline);
+  }, [loadCloud]);
+  const logout = async () => {
+    if (!supabase) return;
+    const {error} = await supabase.auth.signOut();
+    if (error) setMessage(error.message);
+  };
+  const resolveConflict = (choice: CloudChoice) => {
+    if (!remoteConflict) return;
+    const doc = choice === 'nuvem' ? remoteConflict : choice === 'mesclar' ? mergeDiaries(latestDoc.current, remoteConflict) : latestDoc.current;
+    setRemoteConflict(null);
+    if (choice !== 'local') hydrate(doc);
+    else { lastSynced.current = ''; setStatus('sincronizado'); }
+  };
+
+  return { status, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
+    resolveConflict, retry, syncNow: () => { if (status === 'erro') { setMessage('Recarregue a página antes de tentar novamente. Os dados locais estão seguros.'); return; } void persist(latestDoc.current); } };
+}
+export type CloudDiary = ReturnType<typeof useCloudDiary>;
