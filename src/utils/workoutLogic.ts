@@ -16,7 +16,7 @@ export function getExerciseProgress(
   if (!existing) {
     return {
       completedSets: Array.from({ length: setsCount }, () => false),
-      weightKg: exercise.weightKg ?? '',
+      weightKg: '',
       notes: exercise.notes ?? '',
       setEntries: undefined,
     };
@@ -28,7 +28,7 @@ export function getExerciseProgress(
 
   return {
     completedSets: normalizedSets,
-    weightKg: existing.weightKg ?? exercise.weightKg ?? '',
+    weightKg: existing.weightKg ?? '',
     notes: existing.notes ?? exercise.notes ?? '',
     setEntries: existing.setEntries ? getSetEntries(existing, exercise) : undefined,
   };
@@ -87,7 +87,7 @@ export function resetSplitProgress(
     next[ex.id] = {
       ...current,
       completedSets: Array.from({ length: Math.max(1, ex.sets) }, () => false),
-      setEntries: getSetEntries(current,ex).map(entry=>({...entry,completed:false,actualReps:'',durationSeconds:'',rpe:'',notes:'',segments:[]})),
+      setEntries: getSetEntries(current,ex).map(entry=>({...entry,completed:false,actualReps:'',durationSeconds:'',speedKmh:'',distanceKm:'',actualRounds:'',rir:'',sideEntries:undefined,rpe:'',notes:'',segments:[]})),
     };
   }
   return next;

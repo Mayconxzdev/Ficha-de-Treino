@@ -3,7 +3,7 @@
 ## Aluno
 1. Acesse o site, entre com Google e crie ou importe sua ficha.
 2. Escolha o treino. Abra um exercício para consultar as orientações e registrar as séries. A referência anterior mostra o que foi efetivamente registrado, não uma recomendação.
-3. Informe carga e repetições (ou tempo, conforme a ficha), marque a série e finalize o treino quando terminar.
+3. Registre as métricas solicitadas pelo exercício (carga/reps, duração, velocidade, distância ou assistência); os protocolos com tempo definido possuem cronômetro próprio. Marque somente as séries realizadas.
 4. Abra Evolução para comparar registros por exercício, consultar sessões e registrar medidas ou fotos opcionais.
 5. Ao mudar de ficha, mantenha seu diário. Antes de limpar dados do navegador ou trocar de aparelho, confirme sincronização e exporte um backup.
 
@@ -12,6 +12,8 @@ PDF com texto é lido diretamente. Se for escaneado, use reconhecimento local: a
 
 ## Personal
 Abra a área Personal, crie uma ficha por aluno e envie convite. O aluno entra com sua conta e aceita; seu diário anterior permanece arquivado. Permissões de visualização de dados pessoais são separadas. Revogue links que não devem mais ser utilizados. Não publique fotos ou fichas de terceiros.
+
+Para configurar técnicas, alvos por série, cadência, grupos e intervalos, consulte [Prescrição dinâmica](PRESCRICAO_DINAMICA.md).
 
 ## Instalação e offline
 No Android, abra o menu do Chrome/Samsung Internet e instale. No iPhone, Safari > Compartilhar > Adicionar à Tela de Início. Faça primeiro acesso online. Depois, com shell e sessão previamente carregados, registre séries offline; reconecte e confira o estado de sincronização. Demonstrações externas, login, convites e primeiro download do OCR podem precisar de internet. O armazenamento do app instalado pode ser separado do navegador.

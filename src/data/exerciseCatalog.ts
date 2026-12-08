@@ -1140,11 +1140,11 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     secondaryMuscles: ['hamstrings', 'glutes', 'calves'],
     imagePaths: ['Running_Treadmill/0.jpg', 'Running_Treadmill/1.jpg'],
     steps: [
-      'Faça 2–3 minutos de caminhada rápida ou trote leve para aquecer antes do primeiro tiro.',
-      'Acelere para um ritmo forte e desafiador pelo tempo de tiro prescrito na ficha.',
-      'Reduza para caminhada ou trote bem leve durante o intervalo de recuperação e repita até fechar todos os tiros.',
+      'Prepare a esteira e aqueça conforme a orientação da ficha.',
+      'Ajuste a velocidade conforme a atividade e a intensidade prescrita.',
+      'Mantenha passadas controladas e reduza a velocidade gradualmente ao encerrar.',
     ],
-    tip: 'Ajuste uma velocidade que exija esforço alto no final do tiro, mas sustentável até completar todos os blocos.',
+    tip: 'Use a velocidade e a inclinação prescritas; pare se sentir desconforto incomum.',
   },
   {
     id: 'corrida-continua',

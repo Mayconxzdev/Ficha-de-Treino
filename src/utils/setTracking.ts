@@ -20,29 +20,32 @@ export const TRAINING_METHODS: Record<TrainingMethod, { label: string; help: str
   myoreps: {label:'Myo-reps',help:'Registre a série de ativação e os miniblocos como etapas separadas para não perder cargas e repetições.'},
   mechanical_dropset: {label:'Drop set mecânico',help:'Registre cada variação ou ângulo como etapa; a carga pode permanecer igual.'},
   gvt: {label:'GVT / 10×10',help:'Registre as dez séries individualmente, com descanso e carga conforme a prescrição.'},
+  method21: {label:'Método 21',help:'Registre os três segmentos da série de acordo com a amplitude prescrita.'},
+  custom: {label:'Método personalizado',help:'Siga os alvos e as orientações definidos pelo personal.'},
   fst7: {label:'FST-7',help:'Registre as sete séries individualmente e siga o intervalo prescrito.'},
 };
 
 export function inferTrainingMethod(exercise: WorkoutExercise): TrainingMethod {
-  if (exercise.trainingMethod) return exercise.trainingMethod;
+  if (exercise.trainingMethod && Object.hasOwn(TRAINING_METHODS,exercise.trainingMethod)) return exercise.trainingMethod;
   const text = [exercise.name, exercise.reps, exercise.prescriptionLabel, exercise.plainSubtitle,
-    exercise.notes, exercise.restLabel, ...(exercise.explanations ?? []).map(e => e.term)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    exercise.notes, exercise.methodNotes, exercise.restLabel, ...(exercise.explanations ?? []).map(e => e.term)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (/\bfst\s*[-]?\s*7\b/.test(text)) return 'fst7';
   if (/\bgvt\b|\b10\s*[x×]\s*10\b/.test(text)) return 'gvt';
   if (/\bmyo\s*[-]?\s*reps\b/.test(text)) return 'myoreps';
-  if (/\bdrop\s*set\s*mecanico\b/.test(text)) return 'mechanical_dropset';
+  if (/\bdrop[\s-]*set\s*mecanico\b/.test(text)) return 'mechanical_dropset';
   if (/\bemom\b/.test(text)) return 'emom';
   if (/\bamrap\b/.test(text)) return 'amrap';
   if (/piramide\s*(?:crescente|ascendente)|carga\s*(?:aument|progressiv)|aumente.{0,30}carga/.test(text)) return 'pyramid_up';
   if (/piramide\s*(?:decrescente|descendente)/.test(text)) return 'pyramid_down';
-  if (/drop\s*set|dropset|strip\s*set/.test(text)) return 'dropset';
-  if (/rest\s*pause/.test(text)) return 'rest_pause';
+  if (/drop[\s-]*set|dropset|strip[\s-]*set/.test(text)) return 'dropset';
+  if (/rest[\s-]*pause/.test(text)) return 'rest_pause';
   if (/cluster/.test(text)) return 'cluster';
-  if (/giant\s*set|serie\s*gigante/.test(text)) return 'giant_set';
-  if (/bi\s*set|superset|super\s*set/.test(text)) return 'superset';
+  if (/giant[\s-]*set|serie\s*gigante|tri[\s-]*set|circuito/.test(text)) return 'giant_set';
+  if (/bi[\s-]*set|superset|super[\s-]*set/.test(text)) return 'superset';
   if (/tabata|hiit|intervalado|tiros\s*de/.test(text)) return 'interval';
   if (/isometr|prancha|sustenta|hold/.test(text)) return 'isometric';
-  if (/ate\s*a\s*falha|failure|reps\s*max/.test(text)) return 'failure';
+  if (/ate\s*a\s*falha|failure|reps\s*max|\bmax\b/.test(text)) return 'failure';
+  if (/\b(?:metodo|rosca)\s*21\b/.test(text)) return 'method21';
   if (/cadencia|tempo\s*[234]-[012]-[234]/.test(text)) return 'tempo';
   return 'straight';
 }
@@ -50,7 +53,7 @@ export function inferTrainingMethod(exercise: WorkoutExercise): TrainingMethod {
 export function setTarget(exercise: WorkoutExercise, index: number): string {
   if (exercise.setLabels?.[index]) return exercise.setLabels[index];
   const sequence = exercise.reps.split(/\s*[-–—]\s*/).filter(Boolean);
-  if (sequence.length === exercise.sets && sequence.every(s => /^\d+(?:\+\d+)*$/.test(s))) return sequence[index];
+  if ((sequence.length >= 3 || inferTrainingMethod(exercise) === 'pyramid_up' || inferTrainingMethod(exercise) === 'pyramid_down') && sequence.length === exercise.sets && sequence.every(s => /^\d+(?:\+\d+)*$/.test(s))) return sequence[index];
   return exercise.reps;
 }
 
@@ -65,9 +68,14 @@ export function normalizeCount(raw: string): string { return raw.replace(/[^\d]/
 export function getSetEntries(progress: ExerciseProgress, ex: WorkoutExercise): SetEntry[] {
   return Array.from({length: Math.max(1,ex.sets)}, (_, index) => ({
     completed: Boolean(progress.setEntries?.[index]?.completed ?? progress.completedSets?.[index]),
-    loadKg: progress.setEntries?.[index]?.loadKg ?? progress.weightKg ?? '',
+    loadKg: progress.setEntries?.[index]?.loadKg ?? (progress.setEntries? '':progress.weightKg ?? ''),
     actualReps: progress.setEntries?.[index]?.actualReps ?? '',
     durationSeconds: progress.setEntries?.[index]?.durationSeconds ?? '',
+    speedKmh: progress.setEntries?.[index]?.speedKmh ?? '',
+    distanceKm: progress.setEntries?.[index]?.distanceKm ?? '',
+    actualRounds: progress.setEntries?.[index]?.actualRounds ?? '',
+    rir: progress.setEntries?.[index]?.rir ?? '',
+    sideEntries: progress.setEntries?.[index]?.sideEntries,
     rpe: progress.setEntries?.[index]?.rpe ?? '',
     notes: progress.setEntries?.[index]?.notes ?? '',
     segments: progress.setEntries?.[index]?.segments ?? [],
@@ -82,7 +90,7 @@ export function editSetEntry(progress: ExerciseProgress, ex: WorkoutExercise, in
 }
 
 export function snapshotSets(progress: ExerciseProgress, ex: WorkoutExercise): SetEntry[] {
-  return getSetEntries(progress,ex).map(s=>({...s,segments:s.segments?.map(v=>({...v})) ?? []}));
+  return getSetEntries(progress,ex).map(s=>({...s,sideEntries:s.sideEntries?structuredClone(s.sideEntries):undefined,segments:s.segments?.map(v=>({...v})) ?? []}));
 }
 
 /** Index a diary once instead of sorting all historical sessions for every card and edit. */
