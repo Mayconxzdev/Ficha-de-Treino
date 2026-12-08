@@ -38,4 +38,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Edge Function
-        run: deno check --node-modules-dir=auto supabase/functions/account-delete/index.ts
+        run: |
+          set -euo pipefail
+          DIR="$(mktemp -d)"
+          cp supabase/functions/account-delete/*.ts "$DIR/"
+          cd "$DIR"
+          deno check --no-config --node-modules-dir=none index.ts
