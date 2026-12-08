@@ -1,7 +1,7 @@
 name: Trainer Offers - Security Smoke
 on:
   push:
-    branches: [feat/audit-personas-trainer-v6, main]
+    branches: [main]
     paths:
       - 'src/trainer/**'
       - 'supabase/functions/training-offer/**'

@@ -1,7 +1,10 @@
 name: Smoke - Compartilhamento Supabase
 on:
   push:
-    branches: [feat/personal-share-photos-v3]
+    branches: [main]
+    paths:
+      - 'supabase/functions/training-share/**'
+      - '.github/workflows/share-smoke.yml'
   workflow_dispatch:
 jobs:
   smoke:

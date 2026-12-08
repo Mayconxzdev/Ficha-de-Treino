@@ -17,7 +17,7 @@ de terceiros; o serviço não deve prometer capacidade ilimitada.
 
 ---
 
-# Minha Ficha — React + Vite + Supabase + Google OAuth
+## Implementação React + Vite + Supabase + Google OAuth
 
 Aplicativo em PT-BR para registrar exercícios, séries, cargas, histórico, evolução
 corporal, fichas importadas por PDF e variações de exercícios. Layout responsivo,
