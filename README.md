@@ -75,7 +75,7 @@ Não remova as regras de RLS existentes para permitir acesso anônimo.
 ## Qualidade e limites
 
 A execução de CI no GitHub
-https://github.com/Mayconxzdev/Ficha-de-Treino/actions/runs/48056717795
+https://github.com/Mayconxzdev/Ficha-de-Treino/actions/runs/48061856167
 terminou com sucesso em 08/12/2026: instalação de dependências, TypeScript,
 testes e build Vite de produção. O login Google real exige ativação do OAuth no
 Google Cloud e Supabase e testes no domínio publicado. Consulte

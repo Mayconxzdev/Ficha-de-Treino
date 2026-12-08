@@ -221,7 +221,7 @@ export function ExerciseDetailPanel({
                   htmlFor={`detail-weight-${exercise.id}`}
                   className="block text-xs text-stone-500 dark:text-zinc-400"
                 >
-                  {exercise.prescribedLoad ? `Carga (${exercise.prescribedLoad})` : 'Carga atual'}
+                  {exercise.prescribedLoad ? `Referência (${exercise.prescribedLoad})` : 'Carga de referência'}
                 </label>
                 <div className="mt-1 flex items-baseline gap-1">
                   <input

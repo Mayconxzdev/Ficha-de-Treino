@@ -147,7 +147,7 @@ export function ImportModal({
                   : 'Selecionar arquivo PDF da ficha'}
               </span>
               <span className="text-xs text-stone-500 dark:text-zinc-400">
-                Processado localmente no seu dispositivo · aceita qualquer ficha em PDF ou texto
+                Processado no seu dispositivo · PDF com texto selecionável ou texto colado
               </span>
             </button>
           </div>

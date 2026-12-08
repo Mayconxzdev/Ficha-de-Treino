@@ -19,7 +19,7 @@ const allowedMuscles=new Set<MuscleGroup>([
   'chest','shoulders','triceps','lats','middle_back','lower_back','traps','biceps','forearms','quadriceps',
   'hamstrings','glutes','calves','abdominals','abductors','adductors',
 ]);
-const asMuscles=(list?:string[]):MuscleGroup[]=>list?.filter((m):m is MuscleGroup=>allowedMuscles.has(m as MuscleGroup)) ?? [];
+const asMuscles=(list?:string[]):MuscleGroup[]=>list?.map(m=>m.trim().toLowerCase().replace(/\s+/g,'_')).filter((m):m is MuscleGroup=>allowedMuscles.has(m as MuscleGroup)) ?? [];
 export function convertOpenExercise(source:OpenExercise):ExerciseTemplate|null {
   if(!source || !/^[A-Za-z0-9_-]{2,110}$/.test(source.id) || !source.name?.trim() || !Array.isArray(source.images) || !source.images.length)return null;
   const paths=source.images.filter(p=>new RegExp('^[A-Za-z0-9_./-]+\\.(?:jpg|jpeg|png)$','i').test(p) && !p.includes('..'));

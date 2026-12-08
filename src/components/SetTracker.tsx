@@ -31,6 +31,7 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
       }} className="inline-flex gap-1 items-center rounded-lg px-2 py-1 text-[11px] border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800"><RotateCcw size={12}/> Usar cargas anteriores</button>}
     </div>
     {method!=='straight' && <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">{TRAINING_METHODS[method].help}</p>}
+    {exercise.methodNotes && <p className="text-xs text-stone-600 dark:text-zinc-300 leading-relaxed">Orientação do método: {exercise.methodNotes}</p>}
     <div className={`grid gap-1.5 items-center ${isTime?'grid-cols-[minmax(54px,1fr)_minmax(80px,1fr)_minmax(64px,1fr)_44px]':'grid-cols-[minmax(50px,1fr)_minmax(70px,1fr)_minmax(64px,1fr)_44px]'}`}>
       <span className="text-[10px] text-stone-500">Série / alvo</span>
       <span className="text-[10px] text-stone-500 text-center">{isTime?'Tempo (s)':'Carga (kg)'}</span>
