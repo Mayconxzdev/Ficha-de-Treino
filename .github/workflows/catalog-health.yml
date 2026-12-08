@@ -17,3 +17,5 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/catalog-health.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/check-curated-media.ts
