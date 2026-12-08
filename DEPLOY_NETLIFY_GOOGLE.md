@@ -4,15 +4,18 @@
 com o **Client ID e Client Secret** criados por você no Google Cloud. Nenhum segredo
 privado deve ser colocado no repositório, no frontend ou em mensagens públicas.
 
-## 1. Enviar o código para o GitHub
+## 1. GitHub — código-fonte já enviado
 
-No computador Windows, extraia o ZIP e dê dois cliques em **`publicar-no-github.bat`**.
-O script verifica `npm install`, TypeScript, testes e build, depois usa o Git instalado
-para enviar todos os arquivos ao repositório abaixo. Se o Git pedir autenticação,
-entre com a sua própria conta. Se o repositório já possuir commits inesperados,
-**não force o push**; inspecione antes. Nenhum segredo é incluído por `.gitignore`.
+O projeto foi publicado **diretamente na branch `main`**:
+https://github.com/Mayconxzdev/Ficha-de-Treino
 
-GitHub: https://github.com/Mayconxzdev/Ficha-de-Treino
+O GitHub Actions passou com sucesso em `npm install`, TypeScript,
+testes e build Vite de produção:
+https://github.com/Mayconxzdev/Ficha-de-Treino/actions/runs/48056717795
+
+**Não execute `publicar-no-github.bat` para esta publicação.** Esse script foi
+mantido somente para atualizações futuras no seu computador. No Netlify,
+selecione o repositório acima e configure os campos abaixo.
 
 ## 2. Netlify — campos da tela
 

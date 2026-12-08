@@ -10,10 +10,13 @@ cronômetro, catálogo visual, backup JSON e instalação no celular como PWA.
 os valores exatos dos campos que aparecem na tela do Netlify e o passo a passo
 para habilitar o login Google, incluindo os URLs exatos do Supabase.
 
-No Windows, após extrair o projeto, rode `publicar-no-github.bat`. Este script
-valida o projeto e tenta enviar tudo a https://github.com/Mayconxzdev/Ficha-de-Treino
-usando a sua autenticação Git existente. O repositório pode então ser conectado
-ao Netlify, com `main`, base vazia, `npm run build` e publicação `dist`.
+**Código já publicado:** https://github.com/Mayconxzdev/Ficha-de-Treino,
+na branch `main`. O GitHub Actions confirmou `npm install`, TypeScript,
+testes e `npm run build` em 08/12/2026. Conecte o repositório ao Netlify
+com `main`, base vazia, `npm run build` e publicação `dist`.
+
+O arquivo `publicar-no-github.bat` é **opcional**, para atualizações futuras
+realizadas localmente. Você não precisa executá-lo para esta versão.
 
 ## Executar localmente
 
@@ -64,7 +67,9 @@ Não remova as regras de RLS existentes para permitir acesso anônimo.
 
 ## Qualidade e limites
 
-Foram executados testes unitários de lógica com a implementação publicada neste
-pacote; o build Vite e a autenticação Google em produção dependem de Node/npm
-com rede e da configuração do provedor. Consulte `docs/VERIFICACAO.md` para os
-testes e limites específicos verificados nesta execução.
+A execução de CI no GitHub
+https://github.com/Mayconxzdev/Ficha-de-Treino/actions/runs/48056717795
+terminou com sucesso em 08/12/2026: instalação de dependências, TypeScript,
+testes e build Vite de produção. O login Google real exige ativação do OAuth no
+Google Cloud e Supabase e testes no domínio publicado. Consulte
+`docs/VERIFICACAO.md` para detalhes.

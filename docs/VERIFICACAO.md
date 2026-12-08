@@ -15,8 +15,8 @@
 - Análise sintática de código TS/TSX por `transpileModule` sem diagnóstico sintático.
 
 ## Limitações — para não confundir com homologação completa
-- **Não foi realizado `npm install` ou build Vite real** porque o ambiente não consegue resolver `registry.npmjs.org` (EAI_AGAIN). O script do GitHub `publicar-no-github.bat` faz esses testes antes do push.
-- **Não foi testado login Google real.** O provedor OAuth do Google precisa do Client ID e Secret criados por você no Google Cloud, gravados no Supabase Auth; há um guia completo na raiz.
-- O repositório conectado pelo GitHub estava vazio na inspeção. A publicação do código exige execução do script de push pelo usuário autenticado no Windows (não há um canal de transferência de arquivos do container para o GitHub via este conector).
-- Netlify, domínio e OAuth não são considerados ativos até completar o assistente web e testar em navegador.
+- **GitHub Actions confirmado:** execução `48056717795` terminou com sucesso em 08/12/2026, validando `npm install`, `npm run lint`, `npm run test` e `npm run build` reais em Node.js 22. Link: https://github.com/Mayconxzdev/Ficha-de-Treino/actions/runs/48056717795
+- O código foi enviado via integração GitHub para a branch `main` do repositório informado. Não há necessidade de rodar o script Windows para esta versão.
+- **Não foi testado login Google real.** O provedor OAuth precisa de Client ID e Client Secret configurados no Google Cloud e Supabase Auth.
+- **O Netlify não foi criado nem publicado por este processo.** O assistente precisa ser finalizado pelo proprietário; a compilação foi validada no CI do GitHub, não na infraestrutura Netlify.
 - Nenhum registro anterior da tabela `treino_diary` foi apagado, restaurado ou alterado.
