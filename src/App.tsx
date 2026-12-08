@@ -206,7 +206,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setRestTimer(null);
   }, []);
 
-  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView);
+  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (onboardingOpen && ownPlan.source === 'template' && !hasUserData(diaryDocument)));
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
@@ -685,15 +685,26 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         id="treino"
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24"
       >
-        {!isSharedView && onboardingOpen && plan.source==='template' && (
-          <div role="dialog" aria-modal="true" aria-label="Como deseja começar sua ficha?" className="mb-5 rounded-2xl border-2 border-teal-500 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-md">
-            <div><h2 className="text-lg font-bold">Bem-vindo à sua ficha de treino</h2><p className="text-sm text-stone-600 dark:text-zinc-400">Suas alterações serão salvas automaticamente nesta conta. Escolha como começar:</p></div>
-            <div className="grid sm:grid-cols-3 gap-2">
-              <button type="button" onClick={()=>{closeOnboarding();setImportOpen(true);}} className="min-h-14 rounded-xl bg-teal-700 text-white font-semibold px-3">Importar PDF ou texto</button>
-              <button type="button" onClick={startEmptyPlan} className="min-h-14 rounded-xl border border-stone-300 dark:border-zinc-700 font-semibold px-3">Criar ficha do zero</button>
-              <button type="button" onClick={closeOnboarding} className="min-h-14 rounded-xl border border-stone-300 dark:border-zinc-700 text-sm px-3">Explorar ficha modelo</button>
-            </div>
-            <p className="text-xs text-stone-500 dark:text-zinc-400">PDF escaneado sem texto deve ser transcrito ou copiado manualmente. Confira a associação de exercícios e imagens após importar.</p>
+        {!isSharedView && onboardingOpen && plan.source==='template' && !hasUserData(diaryDocument) && cloud.status!=='verificando' && (
+          <div role="dialog" aria-modal="true" aria-label="Comece sua ficha de treino" className="fixed inset-0 z-40 bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-4 py-10 overflow-auto">
+            <section className="max-w-xl w-full rounded-3xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] p-6 sm:p-10 shadow-lg">
+              <span className="text-xs tracking-wide font-semibold text-teal-700 dark:text-teal-400">SUA FICHA, DO SEU JEITO</span>
+              <h1 className="text-2xl sm:text-3xl font-bold mt-3 tracking-tight">Vamos montar seu treino?</h1>
+              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-2">Esta conta começa sem a ficha de outra pessoa. Escolha como deseja cadastrar seus exercícios. Depois de salvar, os registros ficam vinculados à sua conta Google.</p>
+              <div className="grid gap-3 mt-7 sm:grid-cols-2">
+                <button type="button" onClick={()=>setImportOpen(true)} className="rounded-2xl min-h-32 p-5 bg-teal-700 text-white text-left hover:bg-teal-800 transition-colors">
+                  <Upload className="h-6 w-6 mb-4"/>
+                  <span className="block text-base font-bold">Importar ficha</span>
+                  <span className="block text-xs opacity-90 mt-1">Arquivo PDF ou texto do seu personal</span>
+                </button>
+                <button type="button" onClick={startEmptyPlan} className="rounded-2xl min-h-32 p-5 text-left bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 hover:border-teal-500 transition-colors">
+                  <Plus className="h-6 w-6 mb-4 text-teal-600 dark:text-teal-400"/>
+                  <span className="block text-base font-bold">Criar minha ficha</span>
+                  <span className="block text-xs text-stone-500 dark:text-zinc-400 mt-1">Adicionar divisões e exercícios manualmente</span>
+                </button>
+              </div>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 mt-6">Você pode alterar exercícios ou importar uma nova ficha mais tarde. Importações de PDF com texto selecionável funcionam melhor.</p>
+            </section>
           </div>
         )}
         {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Evolução → Nuvem e backup e exporte um backup agora.</button>}

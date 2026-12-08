@@ -20,6 +20,7 @@ interface ExerciseDetailPanelProps {
   onRemove?: () => void;
   onCloseMobile?: () => void;
   isSheet?: boolean;
+  readOnly?: boolean;
 }
 
 export function ExerciseDetailPanel({
@@ -33,6 +34,7 @@ export function ExerciseDetailPanel({
   onRemove,
   onCloseMobile,
   isSheet = false,
+  readOnly = false,
 }: ExerciseDetailPanelProps) {
   const [viewMode, setViewMode] = useState<'execution' | 'anatomy'>('execution');
 
@@ -113,7 +115,7 @@ export function ExerciseDetailPanel({
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              {isClusterSet && (
+              {!readOnly && isClusterSet && (
                 <button
                   type="button"
                   onClick={() => onStartRest(10, `${exercise.name} (pausa curta)`)}
@@ -123,7 +125,7 @@ export function ExerciseDetailPanel({
                   10s
                 </button>
               )}
-              <button
+              {!readOnly && <button
                 type="button"
                 onClick={() => onStartRest(exercise.restSeconds, exercise.name)}
                 aria-label={`Iniciar descanso de ${formatRestLabel(exercise.restSeconds)}`}
@@ -131,7 +133,7 @@ export function ExerciseDetailPanel({
               >
                 <Timer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 <span>{formatRestLabel(exercise.restSeconds)}</span>
-              </button>
+              </button>}
             </div>
           </div>
         )}
@@ -224,15 +226,19 @@ export function ExerciseDetailPanel({
                   {exercise.prescribedLoad ? `Referência (${exercise.prescribedLoad})` : 'Carga de referência'}
                 </label>
                 <div className="mt-1 flex items-baseline gap-1">
-                  <input
-                    id={`detail-weight-${exercise.id}`}
-                    type="text"
-                    inputMode="decimal"
-                    value={progress.weightKg}
-                    onChange={(e) => onWeightChange(e.target.value)}
-                    placeholder="—"
-                    className="w-10 bg-transparent font-mono tabular-nums text-base font-semibold text-stone-900 dark:text-zinc-100 focus:outline-none border-b border-transparent focus:border-teal-600 dark:focus:border-teal-400"
-                  />
+                  {readOnly ? (
+                    <span className="font-mono tabular-nums text-base font-semibold text-stone-900 dark:text-zinc-100">{progress.weightKg || '—'}</span>
+                  ) : (
+                    <input
+                      id={`detail-weight-${exercise.id}`}
+                      type="text"
+                      inputMode="decimal"
+                      value={progress.weightKg}
+                      onChange={(e) => onWeightChange(e.target.value)}
+                      placeholder="—"
+                      className="w-10 bg-transparent font-mono tabular-nums text-base font-semibold text-stone-900 dark:text-zinc-100 focus:outline-none border-b border-transparent focus:border-teal-600 dark:focus:border-teal-400"
+                    />
+                  )}
                   <span className="text-xs text-stone-500 dark:text-zinc-400">kg</span>
                 </div>
               </>
@@ -333,7 +339,7 @@ export function ExerciseDetailPanel({
       </div>
 
       {/* Mobile Sheet Bottom Quick Rest CTA */}
-      {isSheet && (
+      {isSheet && !readOnly && (
         <div className="shrink-0 px-5 py-3.5 border-t border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] flex items-center gap-2">
           {isClusterSet && (
             <button

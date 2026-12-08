@@ -1,14 +1,19 @@
 import {useCallback,useEffect,useState} from 'react';
-import {ArrowLeft,BookOpen,Cloud,FolderPlus,LockKeyhole,Plus,RefreshCw,Save,ShieldCheck,UserRoundCheck} from 'lucide-react';
+import {ArrowLeft,Cloud,FolderPlus,LockKeyhole,Plus,RefreshCw,Save,ShieldCheck,Sun,Moon,UserRoundCheck} from 'lucide-react';
 import type {User} from '@supabase/supabase-js';
 import {sharedAction,type SharedSnapshot} from '../cloud/sharing';
 import type {WorkoutPlan,WorkoutExercise} from '../types/workout';
 import {EditExerciseModal} from './EditExerciseModal';
 import {AddExerciseModal} from './AddExerciseModal';
-import {ExerciseVisualStage} from './ExerciseVisualStage';
+import {ExerciseDetailPanel} from './ExerciseDetailPanel';
+import {ExerciseRow} from './ExerciseRow';
+import {getExerciseProgress} from '../utils/workoutLogic';
+import {findLastExerciseSets} from '../utils/setTracking';
+import type {ProgressMap,ExerciseProgress} from '../types/workout';
 import {nextSplitCode} from '../utils/splitNaming';
+import {sharedPermissions} from '../utils/sharedPermissions';
 
-const box='rounded-2xl bg-white dark:bg-[#18181A] border border-stone-200 dark:border-zinc-800 p-4';
+const box='rounded-2xl bg-white dark:bg-[#141416] border border-stone-200/80 dark:border-zinc-800/90 p-4';
 function humanDate(date:string){return /^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date;}
 export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:string;mode:'viewer'|'editor';user:User|null;onSignIn:()=>void;onExit:()=>void}) {
   const [data,setData]=useState<SharedSnapshot|null>(null);
@@ -18,7 +23,15 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
   const [splitId,setSplitId]=useState('');
   const [editing,setEditing]=useState<WorkoutExercise|null>(null);
   const [adding,setAdding]=useState(false);
-  const [visualId,setVisualId]=useState<string|null>(null);
+  const [selectedId,setSelectedId]=useState<string>('');
+  const [mobileDetailOpen,setMobileDetailOpen]=useState(false);
+  const [darkMode,setDarkMode]=useState<boolean>(()=>{
+    try{return window.localStorage.getItem('ficha_theme_v1')==='dark';}catch{return false;}
+  });
+  useEffect(()=>{
+    document.documentElement.classList.toggle('dark',darkMode);
+    try{window.localStorage.setItem('ficha_theme_v1',darkMode?'dark':'light');}catch{}
+  },[darkMode]);
   const reload=useCallback(async()=>{
     setWorking(true);setError('');
     try {
@@ -39,7 +52,21 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
     finally{setWorking(false);}
   };
   const active=data?.plan.splits.find(s=>s.id===splitId)??data?.plan.splits[0];
-  const canEdit=Boolean(mode==='editor' && data?.allowEdit && user);
+  const permissions=sharedPermissions({urlMode:mode,serverAllowsEdit:Boolean(data?.allowEdit),authenticatedUserId:user?.id,serverSharedProgress:Boolean(data?.progress||data?.sessions.length)});
+  const canEdit=permissions.canEdit;
+  const selectedExercise=active?.exercises.find(x=>x.id===selectedId) ?? active?.exercises[0];
+  const canSeeSets=permissions.canSeeSets;
+  const visibleProgress=(ex:WorkoutExercise):ExerciseProgress=>{
+    const p=data?.progress?.[ex.id] as ExerciseProgress|undefined;
+    return p && Array.isArray(p.completedSets) ? p : getExerciseProgress({} as ProgressMap,ex);
+  };
+  useEffect(()=>{
+    if(active && !active.exercises.some(x=>x.id===selectedId))setSelectedId(active.exercises[0]?.id??'');
+  },[active?.id,active?.exercises,selectedId]);
+  const selectExercise=(id:string)=>{
+    setSelectedId(id);
+    if(window.matchMedia('(max-width: 1023px)').matches)setMobileDetailOpen(true);
+  };
   const handleEdit=async(ex:WorkoutExercise)=>{
     if(!data||!active)return;
     const previous=active.exercises.find(x=>x.id===ex.id);
@@ -84,43 +111,108 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
     const next=data.plan.splits.filter(s=>s.id!==active.id);
     if(await savePlan({...data.plan,splits:next}))setSplitId(next[0]?.id??'');
   };
-  const userHint=mode==='editor'?'Edição permitida somente à conta Google convidada pelo aluno.':'Link somente de acompanhamento, sem permissão de edição.';
-  return <main className="min-h-dvh bg-[#FAFAF9] dark:bg-[#0D0D0E] text-stone-900 dark:text-zinc-100 pb-20">
-    <header className="sticky top-0 z-20 bg-white/95 dark:bg-zinc-950/95 border-b border-stone-200 dark:border-zinc-800 backdrop-blur">
-      <div className="max-w-5xl mx-auto px-4 flex min-h-16 items-center justify-between gap-3">
-        <div className="flex items-center gap-2"><BookOpen className="w-5 h-5 text-teal-600"/><b className="text-sm sm:text-base">Ficha compartilhada</b></div>
-        <div className="flex gap-2"><button type="button" className="min-h-10 px-3 rounded-lg border text-xs flex items-center gap-1" onClick={()=>void reload()} disabled={working}><RefreshCw size={14}/> Atualizar</button><button type="button" onClick={onExit} className="min-h-10 px-3 rounded-lg bg-stone-900 text-white dark:bg-white dark:text-black text-xs flex items-center gap-1"><ArrowLeft size={14}/> Minha conta</button></div>
+  return <div className="min-h-dvh bg-[#FAFAF9] dark:bg-[#0D0D0E] text-stone-900 dark:text-zinc-100 pb-20">
+    <header className="sticky top-0 z-30 h-14 bg-[#FAFAF9]/95 dark:bg-[#0D0D0E]/95 backdrop-blur-md border-b border-stone-200/80 dark:border-zinc-800/90">
+      <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-8">
+        <strong className="font-display text-lg tracking-tight shrink-0">Ficha</strong>
+        <nav aria-label="Divisões do treino compartilhado" className="hidden md:flex items-center gap-6 flex-1 justify-center overflow-x-auto no-scrollbar">
+          {data?.plan.splits.map(s=><button key={s.id} type="button" onClick={()=>setSplitId(s.id)} aria-current={active?.id===s.id?'page':undefined}
+            className={`relative py-4 text-sm font-medium whitespace-nowrap shrink-0 ${active?.id===s.id?'text-stone-900 dark:text-zinc-100':'text-stone-500 dark:text-zinc-400'}`}>
+            {s.code}{active?.id===s.id&&<span className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-700 dark:bg-teal-400"/>}
+          </button>)}
+          {canEdit&&<button type="button" disabled={working} aria-label={`Criar ${nextSplitCode(data!.plan.splits)}`} onClick={()=>void addSplit()} className="min-h-10 min-w-10 rounded-lg border border-stone-200 dark:border-zinc-700 flex items-center justify-center"><FolderPlus size={16}/></button>}
+        </nav>
+        <div className="flex items-center gap-2 shrink-0">
+          <button type="button" title="Atualizar dados compartilhados" onClick={()=>void reload()} disabled={working} className="min-h-10 px-2.5 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs flex items-center gap-1.5"><RefreshCw size={14} className={working?'animate-spin':''}/><span className="hidden sm:inline">Atualizar</span></button>
+          <button type="button" title={darkMode?'Modo claro':'Modo escuro'} aria-label={darkMode?'Ativar modo claro':'Ativar modo escuro'} onClick={()=>setDarkMode(v=>!v)} className="min-h-10 min-w-10 rounded-xl border border-stone-200 dark:border-zinc-800 flex items-center justify-center">{darkMode?<Sun size={16}/>:<Moon size={16}/>}</button>
+          <button type="button" onClick={onExit} className="min-h-10 px-3 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-medium flex items-center gap-1"><ArrowLeft size={14}/><span className="hidden sm:inline">Minha conta</span></button>
+        </div>
       </div>
     </header>
-    <div className="max-w-5xl mx-auto px-4 pt-7 space-y-5">
-      {error&&<div role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200 p-3 text-sm">{error}</div>}
-      {!data? <div className={box}>{working?'Abrindo ficha compartilhada...':'Link indisponível. Peça ao aluno um novo compartilhamento.'}</div> : <>
-        <section className={box}>
-          <div className="flex items-start justify-between gap-3"><div><p className="text-xs text-teal-700 dark:text-teal-400 flex gap-1 items-center"><ShieldCheck size={14}/>{data.permission==='editor'?'Convite para personal':'Acompanhamento privado'}</p><h1 className="text-xl font-bold mt-2">{data.plan.planTitle || 'Ficha de treino'}</h1><p className="text-sm text-stone-500 dark:text-zinc-400 mt-1">{data.plan.studentName} · {data.plan.splits.length} divisões · {data.plan.goal || 'Treinamento'}</p></div><Cloud className="w-5 h-5 text-teal-500 shrink-0"/></div>
-          <p className="text-xs text-stone-500 dark:text-zinc-400 mt-3">{userHint} Atualize a página para consultar novos registros do aluno.</p>
-          {mode==='editor'&&!canEdit&&<button onClick={onSignIn} className="min-h-11 bg-teal-700 text-white rounded-xl px-4 text-sm font-semibold mt-3 flex items-center gap-2"><UserRoundCheck size={16}/> Entrar com a conta Google convidada</button>}
-          {canEdit&&<p className="text-xs mt-2 text-teal-700 dark:text-teal-300"><Save className="w-4 h-4 inline mr-1"/>Edição autorizada. Alterações na ficha são salvas imediatamente na nuvem.</p>}
-        </section>
-        <nav aria-label="Informações compartilhadas" className="flex gap-2 flex-wrap">
-          {([{id:'ficha',label:'Ficha'},{id:'historico',label:'Treinos e cargas'},{id:'medidas',label:'Medidas e fotos'}] as const).map(t=><button key={t.id} onClick={()=>setTab(t.id)} className={`min-h-11 px-4 rounded-xl text-sm border ${tab===t.id?'bg-teal-700 border-teal-700 text-white':'border-stone-200 dark:border-zinc-700'}`}>{t.label}</button>)}
+    {data&&<nav className="md:hidden border-b border-stone-200 dark:border-zinc-800 px-4 py-2.5 flex gap-2 overflow-x-auto no-scrollbar" aria-label="Selecionar treino compartilhado">
+      {data.plan.splits.map(s=><button key={s.id} type="button" onClick={()=>setSplitId(s.id)} className={`min-h-11 px-4 rounded-xl text-sm whitespace-nowrap ${active?.id===s.id?'bg-stone-900 dark:bg-white text-white dark:text-black':'bg-stone-100 dark:bg-zinc-900 text-stone-600 dark:text-zinc-300'}`}>{s.code}</button>)}
+      {canEdit&&<button type="button" onClick={()=>void addSplit()} className="min-h-11 px-3 border rounded-xl text-teal-600 whitespace-nowrap">+ {nextSplitCode(data.plan.splits)}</button>}
+    </nav>}
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24">
+      {error&&<div role="alert" className="mb-4 border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-200 rounded-xl px-4 py-3 text-sm">{error}</div>}
+      {!data ? <div className={box}>{working?'Abrindo a ficha compartilhada…':'Link indisponível. Solicite um novo convite ao aluno.'}</div> : <>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5 rounded-2xl border border-teal-200 dark:border-teal-900/70 bg-teal-50/60 dark:bg-teal-950/20 px-4 py-3">
+          <div className="min-w-0"><p className="flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-300"><ShieldCheck size={14}/>{canEdit?'Personal autorizado a editar':data.permission==='editor'?'Convite de personal':'Ficha compartilhada — somente leitura'}</p>
+            <p className="font-semibold text-sm mt-1">{data.plan.studentName} <span className="font-normal text-stone-500 dark:text-zinc-400">· {data.plan.goal||'Treinamento'}</span></p>
+            <p className="text-xs mt-1 text-stone-600 dark:text-zinc-400">{canEdit?'Você pode editar a ficha; cargas, medidas e histórico permanecem do aluno.':'Acompanhe os treinos e a evolução nas áreas autorizadas pelo aluno.'}</p>
+          </div>
+          {mode==='editor'&&!canEdit&&<button type="button" onClick={onSignIn} className="min-h-11 rounded-xl px-4 bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5"><UserRoundCheck size={16}/> Entrar com Google para editar</button>}
+          {canEdit&&<span className="text-xs text-teal-800 dark:text-teal-200 flex gap-1 items-center"><Save size={14}/> Edições salvas na nuvem</span>}
+        </div>
+        <nav aria-label="Áreas compartilhadas" className="flex flex-wrap gap-2 mb-6">
+          {([{id:'ficha',label:'Ficha de treino'},{id:'historico',label:'Treinos e cargas'},{id:'medidas',label:'Medidas e fotos'}] as const).map(t=><button key={t.id} type="button" onClick={()=>setTab(t.id)} aria-current={tab===t.id?'page':undefined} className={`min-h-10 px-3.5 rounded-xl border text-sm font-medium ${tab===t.id?'bg-stone-900 dark:bg-white text-white dark:text-black border-stone-900 dark:border-white':'border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 hover:border-teal-600'}`}>{t.label}</button>)}
         </nav>
-        {tab==='ficha'&&<div className="space-y-4">
-          <div className="flex flex-wrap gap-2">{data.plan.splits.map(s=><button key={s.id} onClick={()=>setSplitId(s.id)} className={`min-h-11 px-3 rounded-xl border text-sm ${s.id===active?.id?'border-teal-600 text-teal-700 dark:text-teal-400 font-semibold':'border-stone-200 dark:border-zinc-700'}`}>{s.code}</button>)}{canEdit&&<button disabled={working} onClick={()=>void addSplit()} className="min-h-11 px-3 rounded-xl border border-teal-500 text-teal-700 dark:text-teal-300 text-sm flex items-center gap-1"><FolderPlus size={16}/> + {nextSplitCode(data.plan.splits)}</button>}</div>
-          {active&&<><section className={box}><h2 className="text-xl font-bold">{active.title}</h2><p className="text-sm text-stone-500">{active.focus}</p>{canEdit&&<div className="mt-3 flex flex-wrap gap-2"><button disabled={working} onClick={()=>void renameSplit()} className="text-xs rounded-lg border px-3 py-2">Editar divisão</button><button disabled={working} onClick={()=>void removeSplit()} className="text-xs rounded-lg border px-3 py-2 text-red-600">Excluir divisão</button><button disabled={working} onClick={()=>setAdding(true)} className="text-xs rounded-lg bg-teal-700 text-white px-3 py-2 flex gap-1"><Plus size={14}/> Adicionar exercício</button></div>}</section>
-            <div className="space-y-3">{active.exercises.length===0?<div className={box}>Ainda não há exercícios nesta divisão.</div>:active.exercises.map((ex,i)=><article className={box} key={ex.id}><div className="flex items-start justify-between gap-2"><div><span className="text-xs text-stone-500 mr-2">{i+1}</span><b className="text-sm">{ex.name}</b><p className="text-xs text-stone-500 mt-1">{ex.sets} séries · {ex.reps} reps/tempo · {ex.restSeconds}s descanso · {ex.equipment||'Equipamento livre'}</p>{ex.trainingMethod&&<p className="text-xs text-teal-700 dark:text-teal-300 mt-1">Método: {ex.trainingMethod}</p>}{ex.notes&&<p className="text-xs mt-2">{ex.notes}</p>}</div><div className="flex flex-wrap justify-end gap-1 shrink-0"><button type="button" aria-expanded={visualId===ex.id} onClick={()=>setVisualId(v=>v===ex.id?null:ex.id)} className="min-h-10 px-2 rounded-lg border text-xs">{visualId===ex.id?'Ocultar execução':'Ver execução'}</button>{canEdit&&<><button disabled={working||i===0} title="Mover para cima" aria-label={`Subir ${ex.name}`} onClick={()=>void moveExercise(ex.id,-1)} className="min-h-10 px-2 rounded-lg border text-xs disabled:opacity-40">↑</button><button disabled={working||i===active.exercises.length-1} title="Mover para baixo" aria-label={`Descer ${ex.name}`} onClick={()=>void moveExercise(ex.id,1)} className="min-h-10 px-2 rounded-lg border text-xs disabled:opacity-40">↓</button><button disabled={working} onClick={()=>setEditing(ex)} className="min-h-10 px-2 rounded-lg border text-xs">Editar</button><button disabled={working} onClick={()=>void remove(ex.id)} className="min-h-10 px-2 rounded-lg border text-red-600 text-xs">Tirar</button></>}</div></div>{visualId===ex.id&&<div className="mt-4 border-t border-stone-200 dark:border-zinc-800 pt-4 max-w-md"><ExerciseVisualStage key={`${ex.id}-${ex.templateId??''}-${ex.equipment??''}`} exercise={ex}/><p className="mt-2 text-xs text-stone-500">A mídia é exibida somente se corresponder ao movimento cadastrado; confirme equipamentos e técnica com seu personal.</p></div>}</article>)}</div>
-          </>}
+        {tab==='ficha'&&active&&<div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
+          <section className="lg:col-span-7 space-y-5" aria-label="Exercícios da divisão">
+            <div>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 mb-1">{data.plan.planTitle||'Ficha de treino'} · {data.plan.cycle||`${data.plan.splits.length} divisões`}</p>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{active.code} — {active.title}</h1>
+              {active.focus&&<p className="text-sm text-stone-500 dark:text-zinc-400 mt-0.5">{active.focus}</p>}
+              <div className="flex flex-wrap gap-2 mt-4 items-center">
+                {canEdit&&<><button disabled={working} type="button" onClick={()=>void renameSplit()} className="min-h-10 px-3 rounded-xl text-xs border border-stone-200 dark:border-zinc-700">Editar divisão</button>
+                  <button disabled={working} type="button" onClick={()=>setAdding(true)} className="min-h-10 px-3 rounded-xl text-xs bg-teal-700 text-white flex gap-1.5 items-center"><Plus size={15}/> Exercício</button>
+                  <button disabled={working||data.plan.splits.length<=1} type="button" onClick={()=>void removeSplit()} className="min-h-10 px-3 text-xs rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400">Excluir divisão</button></>}
+                {!canEdit&&<span className="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-zinc-400"><LockKeyhole size={14}/> Modo de consulta · não altera o treino</span>}
+              </div>
+            </div>
+            <div className="h-px bg-stone-200 dark:bg-zinc-800"/>
+            {!active.exercises.length?<div className={box}>Nenhum exercício nesta divisão.{canEdit?' Use “Exercício” para adicionar.':''}</div>:
+              (['warmup','workout'] as const).map(phase=>{
+                const exercises=active.exercises.filter(ex=>(ex.phase==='warmup'?'warmup':'workout')===phase);
+                if(!exercises.length)return null;
+                const offset=phase==='warmup'?0:active.exercises.filter(e=>e.phase==='warmup').length;
+                return <div key={phase} className="space-y-3">
+                  <div className="flex items-center gap-3"><h2 className="text-xs font-semibold text-stone-600 dark:text-zinc-300">{phase==='warmup'?'Aquecimento':'Treino principal'}</h2><div className="h-px flex-1 bg-stone-200/80 dark:bg-zinc-800"/></div>
+                  {exercises.map((ex,i)=><div key={ex.id}>
+                    <ExerciseRow index={offset+i} exercise={ex} progress={visibleProgress(ex)} readOnly showSharedLoads={canSeeSets} isSelected={selectedExercise?.id===ex.id} onSelect={()=>selectExercise(ex.id)}
+                      onEdit={canEdit?()=>setEditing(ex):undefined} previous={canSeeSets?findLastExerciseSets(data.sessions,ex):null}/>
+                    {canEdit&&<div className="flex flex-wrap justify-end gap-1.5 mt-1.5"><button type="button" disabled={working||i===0} onClick={()=>void moveExercise(ex.id,-1)} className="text-[11px] px-2 py-1 rounded-md text-stone-500 disabled:opacity-30">↑ Subir</button><button type="button" disabled={working||i===exercises.length-1} onClick={()=>void moveExercise(ex.id,1)} className="text-[11px] px-2 py-1 rounded-md text-stone-500 disabled:opacity-30">↓ Descer</button><button type="button" disabled={working} onClick={()=>void remove(ex.id)} className="text-[11px] px-2 py-1 rounded-md text-red-500">Remover</button></div>}
+                  </div>)}
+                </div>;
+              })}
+          </section>
+          <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto no-scrollbar" aria-label="Demonstração visual do exercício selecionado">
+            {selectedExercise?<ExerciseDetailPanel key={selectedExercise.id} exercise={selectedExercise} progress={visibleProgress(selectedExercise)} readOnly onStartRest={()=>{}} onWeightChange={()=>{}}
+              onEdit={canEdit?()=>setEditing(selectedExercise):undefined}
+              onMoveUp={canEdit?()=>void moveExercise(selectedExercise.id,-1):undefined}
+              onMoveDown={canEdit?()=>void moveExercise(selectedExercise.id,1):undefined}
+              onRemove={canEdit?()=>void remove(selectedExercise.id):undefined}/>:<div className={box}>Selecione um exercício para ver a execução e os músculos ativados.</div>}
+          </aside>
         </div>}
-        {tab==='historico'&&<div className="space-y-4">
-          {!data.sessions.length&&!data.progress?<div className={box}>O aluno não compartilhou o histórico e as cargas neste link.</div>:<>
-            {data.progress&&<div className={box}><h3 className="font-bold text-sm">Treino em andamento</h3><p className="text-xs text-stone-500 mt-1">Séries ainda não finalizadas também podem aparecer aqui.</p><div className="space-y-2 mt-3">{data.plan.splits.flatMap(s=>s.exercises).filter(ex=>(data.progress?.[ex.id] as {setEntries?:unknown[]} | undefined)?.setEntries?.length).map(ex=>{const p=data.progress?.[ex.id] as {setEntries?:Array<{loadKg:string;actualReps:string;completed:boolean}>};return <div key={ex.id} className="border-t border-stone-200 dark:border-zinc-700 pt-2 text-xs"><b>{ex.name}</b> · {p.setEntries?.filter(x=>x.completed).map((x,i)=>`${i+1}ª ${x.loadKg||'—'} kg × ${x.actualReps||'—'}`).join(' · ')}</div>;})}</div></div>}
-            {data.sessions.map(s=><details key={s.id} className={box}><summary className="cursor-pointer"><b>{s.splitLabel}</b><span className="text-xs text-stone-500 block">{humanDate(s.date)} · {s.completedSets}/{s.totalSets} séries</span></summary><div className="mt-3 space-y-2">{s.exercises.filter(x=>x.setsCompleted>0).map(ex=><div key={ex.exerciseId} className="text-sm border-t border-stone-200 dark:border-zinc-800 pt-2"><b>{ex.name}</b><p className="text-xs text-stone-500">{ex.setEntries?.filter(set=>set.completed).map((set,i)=>`${i+1}ª ${set.loadKg||'—'} kg × ${set.actualReps||'—'} reps`).join(' · ') || `${ex.weightKg||'—'} kg · ${ex.setsCompleted} séries`}</p></div>)}</div></details>)}
+        {tab==='historico'&&<section className="space-y-4 max-w-4xl">
+          <h1 className="text-2xl font-bold">Treinos e cargas</h1>
+          {!canSeeSets?<div className={box}>O aluno não autorizou a visualização das cargas e sessões neste link.</div>:<>
+            {data.progress&&<div className={box}><h2 className="font-semibold text-sm">Registros em andamento</h2><div className="space-y-3 mt-3">{data.plan.splits.flatMap(s=>s.exercises).filter(ex=>(data.progress?.[ex.id] as ExerciseProgress|undefined)?.setEntries?.some(x=>x.loadKg||x.actualReps||x.completed)).map(ex=>{
+              const sets=(data.progress?.[ex.id] as ExerciseProgress).setEntries??[];
+              return <div key={ex.id} className="border-t border-stone-200 dark:border-zinc-800 pt-2 text-xs"><b>{ex.name}</b><p className="text-stone-500 dark:text-zinc-400 mt-1">{sets.map((s,i)=>s.completed||s.loadKg||s.actualReps?`${i+1}ª: ${s.loadKg||'—'} kg × ${s.actualReps||'—'} reps${s.completed?' ✓':''}`:null).filter(Boolean).join(' · ')}</p></div>;
+            })}</div></div>}
+            {data.sessions.map(s=><details key={s.id} className={box}><summary className="cursor-pointer"><b>{s.splitLabel}</b><span className="text-xs text-stone-500 dark:text-zinc-400 block mt-1">{humanDate(s.date)} · {s.completedSets}/{s.totalSets} séries</span></summary><div className="space-y-2 mt-3">{s.exercises.filter(ex=>ex.setsCompleted).map(ex=><div key={ex.exerciseId} className="border-t border-stone-200 dark:border-zinc-800 pt-2"><b className="text-sm">{ex.name}</b><p className="text-xs text-stone-500 mt-1">{ex.setEntries?.filter(row=>row.completed).map((row,i)=>`${i+1}ª: ${row.loadKg||'—'} kg × ${row.actualReps||'—'}`).join(' · ')||`${ex.weightKg||'—'} kg · ${ex.setsCompleted} séries`}</p></div>)}</div></details>)}
+            {!data.sessions.length&&!data.progress&&<div className={box}>Ainda não existem registros.</div>}
           </>}
-        </div>}
-        {tab==='medidas'&&<div className="space-y-3">{data.measurements.length===0?<div className={box}>Este link não inclui as medidas corporais ou ainda não há registros.</div>:data.measurements.map(m=><section key={m.id} className={box}><h3 className="font-semibold">{humanDate(m.date)}</h3><p className="text-sm text-stone-500 mt-2">{[['Peso',m.weightKg,'kg'],['Cintura',m.waistCm,'cm'],['Peito',m.chestCm,'cm'],['Quadril',m.hipsCm,'cm'],['Braço',m.armCm,'cm'],['Ombros',m.shoulderCm,'cm']].filter(x=>x[1]!==undefined).map(x=>`${x[0]}: ${x[1]} ${x[2]}`).join(' · ')}</p>{m.notes&&<p className="text-xs mt-2">{m.notes}</p>}{m.photoPaths?.length? <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">{m.photoPaths.map(path=>data.photoUrls[path]?<img key={path} className="w-full rounded-lg object-cover aspect-[3/4]" src={data.photoUrls[path]} alt={`Registro corporal de ${humanDate(m.date)}`} loading="lazy"/>:null)}</div>:null}</section>)}</div>}
-        <p className="text-xs text-stone-500 dark:text-zinc-400 text-center"><LockKeyhole className="w-3 h-3 inline"/> O acesso pode ser encerrado pelo dono da ficha a qualquer momento. Não encaminhe o link sem autorização.</p>
+        </section>}
+        {tab==='medidas'&&<section className="space-y-4 max-w-4xl">
+          <h1 className="text-2xl font-bold">Evolução corporal</h1>
+          {!data.measurements.length?<div className={box}>Este link não inclui medidas ou ainda não há avaliações registradas.</div>:data.measurements.map(m=><div key={m.id} className={box}>
+            <h2 className="text-base font-semibold">Avaliação de {humanDate(m.date)}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">{([['Peso',m.weightKg,'kg'],['Cintura',m.waistCm,'cm'],['Peito',m.chestCm,'cm'],['Quadril',m.hipsCm,'cm'],['Braço',m.armCm,'cm'],['Ombros',m.shoulderCm,'cm']] as const).filter(x=>x[1]!==undefined&&x[1]!==null).map(([label,value,unit])=><div key={label} className="rounded-xl p-3 bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800"><span className="text-xs text-stone-500">{label}</span><div className="font-semibold mt-1">{value} {unit}</div></div>)}</div>
+            {m.notes&&<p className="text-xs mt-3 text-stone-600 dark:text-zinc-400">{m.notes}</p>}
+            {m.photoPaths?.length?<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">{m.photoPaths.map(path=>data.photoUrls[path]?<img key={path} src={data.photoUrls[path]} className="rounded-xl object-cover w-full aspect-[3/4]" alt={`Foto de evolução ${humanDate(m.date)}`} loading="lazy"/>:null)}</div>:null}
+          </div>)}
+        </section>}
+        <p className="mt-10 flex justify-center items-center gap-1.5 text-[11px] text-stone-500 dark:text-zinc-500"><LockKeyhole size={13}/> O dono pode revogar ou limitar o acesso a qualquer momento.</p>
       </>}
-    </div>
+    </main>
+    {mobileDetailOpen&&selectedExercise&&tab==='ficha'&&<div className="fixed inset-0 z-50 lg:hidden flex items-end bg-black/55" role="dialog" aria-modal="true" aria-label={`Execução de ${selectedExercise.name}`} onClick={e=>{if(e.target===e.currentTarget)setMobileDetailOpen(false);}}>
+      <div className="w-full rounded-t-3xl overflow-hidden bg-white dark:bg-[#141416] border-t border-stone-200 dark:border-zinc-800">
+        <ExerciseDetailPanel key={selectedExercise.id} exercise={selectedExercise} progress={visibleProgress(selectedExercise)} readOnly isSheet onStartRest={()=>{}} onWeightChange={()=>{}} onCloseMobile={()=>setMobileDetailOpen(false)} onEdit={canEdit?()=>{setMobileDetailOpen(false);setEditing(selectedExercise);}:undefined}/>
+      </div>
+    </div>}
     {canEdit&&editing&&<EditExerciseModal key={editing.id} exercise={editing} onSave={ex=>void handleEdit(ex)} onClose={()=>setEditing(null)}/>}
     {canEdit&&active&&<AddExerciseModal isOpen={adding} splitCode={active.code} onAdd={ex=>void handleAdd(ex)} onClose={()=>setAdding(false)}/>}
-  </main>;
+  </div>;
 }

@@ -4,6 +4,10 @@ Aplicativo em PT-BR para registrar exercícios, séries, cargas, histórico, evo
 corporal, fichas importadas por PDF e variações de exercícios. Layout responsivo,
 cronômetro, catálogo visual, backup JSON e instalação no celular como PWA.
 
+## Visualização e compartilhamento V4
+
+O acesso por link agora usa a mesma interface da ficha do aluno (cards e painel lateral), sem controles de anotação ou edição para visitantes. Personal autorizado com Google pode alterar o plano, sem alterar o histórico. Veja `docs/COMPARTILHAMENTO_VISUAL_V4.md`. Novos usuários recebem apenas as opções Importar ou Criar ficha e não gravam a ficha de exemplo automaticamente.
+
 ## Publicar em Netlify
 
 **Abra primeiro [`DEPLOY_NETLIFY_GOOGLE.md`](./DEPLOY_NETLIFY_GOOGLE.md).** Lá estão
