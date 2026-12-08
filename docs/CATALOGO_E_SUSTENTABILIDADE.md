@@ -70,3 +70,16 @@ O repositório aberto existe para transparência e contribuições.
 Commit do free-exercise-db: `1932bd844ae839ec2d9bcdc95be43f49636ee0d4`.
 JSON e fotos são lidos dessa mesma revisão para impedir mudanças silenciosas de mídia.
 Uma nova versão só deve atualizar esses dois endereços juntos, após testes e revisão.
+
+### Verificação da curadoria (08/12/2026)
+
+A rotina `check-curated-media.ts` comparou **209 caminhos de imagem**
+referenciados nos exercícios curados com o manifesto da fonte fixa:
+**0 ausentes**. O catálogo externo tinha 880 registros, 873 com caminhos
+válidos de imagem e 803 com equipamento reconhecido pelo importador.
+Entradas com equipamento desconhecido devem ser revisadas antes de aparecer
+como exercícios de execução confirmada.
+
+Esta verificação confirma **existência declarada dos arquivos**, não se a
+fotografia demonstra a biomecânica correta: esta parte continua exigindo
+curadoria humana. Nenhum dado pessoal foi utilizado no teste.
