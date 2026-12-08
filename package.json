@@ -15,7 +15,8 @@
     "lint": "tsc --noEmit",
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "prebuild": "node scripts/generate-icons.mjs",
-    "predev": "node scripts/generate-icons.mjs"
+    "predev": "node scripts/generate-icons.mjs",
+    "verify:bundle": "node scripts/verify-bundle.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
