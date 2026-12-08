@@ -3,6 +3,7 @@ import { FREE_EXERCISE_DB_BASE } from './catalogSources';
 export { FREE_EXERCISE_DB_BASE, FREE_EXERCISE_DB_REVISION } from './catalogSources';
 import { getGifPathForTemplate } from './exerciseGifs';
 import { cachedExtendedCatalog, savedExtendedExercise } from './extendedCatalog';
+import { isEquipmentCompatible } from '../utils/exerciseMediaSafety';
 
 
 export function getExerciseImageUrls(imagePaths?: readonly string[]): string[] | null {
@@ -1796,7 +1797,6 @@ export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefin
 /** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
 export function resolveCatalogVisual(exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>) : ExerciseTemplate | null {
   const selected=findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
-  if(!selected) return null;
-  if(exercise.equipment && selected.equipment!==exercise.equipment && !selected.compatibleEquipment?.includes(exercise.equipment)) return null;
+  if(!selected || !isEquipmentCompatible(selected, exercise.equipment)) return null;
   return selected;
 }

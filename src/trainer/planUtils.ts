@@ -1,4 +1,4 @@
-import {validPrescription} from '../utils/trainingPrescription';
+import {parseSeconds, validPrescription} from '../utils/trainingPrescription';
 import type { DiaryDocument } from '../types/diary';
 import type { WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { archivePlan, hasUserData } from '../utils/diary';
@@ -95,6 +95,58 @@ export function updateTrainerExercise(plan: WorkoutPlan, splitId: string, exerci
   return {...plan, updatedAt: now(), splits: plan.splits.map(split => split.id !== splitId ? split : {
     ...split, exercises: split.exercises.map(e=>e.id === exercise.id ? {...exercise,id:e.id} : e),
   })};
+}
+
+/** Inline trainer edits update simple fields cleanly without stripping custom targets, stages, fields, tempo, or grouping. */
+export function patchTrainerExerciseInline(exercise: WorkoutExercise, patch: Partial<WorkoutExercise>): WorkoutExercise {
+  const next: WorkoutExercise = {
+    ...exercise,
+    ...patch,
+    prescription: exercise.prescription ? structuredClone(exercise.prescription) : undefined,
+  };
+  if (patch.sets !== undefined) {
+    if (next.prescription?.targets) {
+      next.prescription.targets = next.prescription.targets.slice(0, next.sets);
+    }
+    next.setLabels = undefined;
+  }
+  if (patch.reps !== undefined && next.prescription?.workSeconds !== undefined) {
+    const parsedSeconds = parseSeconds(patch.reps);
+    if (parsedSeconds !== undefined) {
+      next.prescription.workSeconds = parsedSeconds;
+    } else if (!next.prescription.protocol && /^\d+(?:\s*[-–/]\s*\d+)?\s*(?:reps?)?$/i.test(patch.reps.trim())) {
+      next.prescription.workSeconds = undefined;
+    }
+    next.setLabels = undefined;
+  } else if (patch.reps !== undefined) {
+    next.setLabels = undefined;
+  }
+  if (patch.sets !== undefined || patch.reps !== undefined) {
+    const hasCustomStructure = Boolean(
+      next.prescription?.targets?.some((t) => t.target || t.durationSeconds !== undefined)
+      || next.prescription?.stages?.length
+      || next.prescription?.fields !== undefined
+      || next.prescription?.protocol,
+    );
+    next.prescriptionLabel = hasCustomStructure ? undefined : `${next.sets}×${next.reps.trim() || exercise.reps}`;
+  }
+  if (patch.restSeconds !== undefined) {
+    next.restLabel = undefined;
+    if (next.prescription?.recoverySeconds !== undefined) {
+      next.prescription.recoverySeconds = patch.restSeconds;
+    }
+    if (next.prescription?.targets?.length) {
+      const uniformOverride = next.prescription.targets.every(
+        (t) => t.recoverySeconds === undefined || t.recoverySeconds === exercise.restSeconds
+      );
+      if (uniformOverride) {
+        next.prescription.targets = next.prescription.targets.map((t) =>
+          t.recoverySeconds === undefined ? t : { ...t, recoverySeconds: patch.restSeconds }
+        );
+      }
+    }
+  }
+  return next;
 }
 
 /** Keep finished sessions, measurements and archived plans when an adult student accepts a new plan. */

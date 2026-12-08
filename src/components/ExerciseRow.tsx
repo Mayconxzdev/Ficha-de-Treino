@@ -53,10 +53,10 @@ export function ExerciseRow({
     <article
       className={`rounded-2xl border transition-colors ${
         isSelected
-          ? 'bg-teal-50/35 dark:bg-teal-950/20 border-teal-600/75 dark:border-teal-400/75 shadow-xs'
+          ? 'bg-neutral-50 dark:bg-[#202020] border-neutral-900 dark:border-neutral-100 shadow-xs'
           : isAllDone
-          ? 'bg-stone-50/80 dark:bg-[#121214] border-stone-200/70 dark:border-zinc-800/70'
-          : 'bg-white dark:bg-[#141416] border-stone-200/80 dark:border-zinc-800/90 hover:border-stone-300 dark:hover:border-zinc-700'
+          ? 'bg-neutral-50/70 dark:bg-[#121212] border-neutral-200/80 dark:border-[#262626]'
+          : 'bg-white dark:bg-[#171717] border-neutral-200 dark:border-[#303030] hover:border-neutral-400 dark:hover:border-neutral-600'
       }`}
     >
       <div className="p-4 space-y-3.5">
@@ -66,7 +66,7 @@ export function ExerciseRow({
             type="button"
             onClick={onSelect}
             aria-label={`Ver demonstração visual de ${exercise.name}`}
-            className="flex items-start gap-3 text-left min-w-0 flex-1 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 rounded-lg"
+            className="flex items-start gap-3 text-left min-w-0 flex-1 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100 rounded-lg"
           >
             {/* Compact visual thumbnail */}
             <div
@@ -105,8 +105,8 @@ export function ExerciseRow({
                 <h3
                   className={`text-sm sm:text-base font-semibold leading-snug line-clamp-2 transition-colors ${
                     isAllDone
-                      ? 'text-stone-400 dark:text-zinc-500 line-through'
-                      : 'text-stone-900 dark:text-zinc-100 group-hover:text-teal-700 dark:group-hover:text-teal-300'
+                      ? 'text-neutral-400 dark:text-neutral-500 line-through'
+                      : 'text-neutral-900 dark:text-neutral-100'
                   }`}
                 >
                   {exercise.name}
@@ -137,16 +137,16 @@ export function ExerciseRow({
             </div>
           </button>
 
-          {onEdit && <button type="button" onClick={onEdit} aria-label={`Editar ${exercise.name}`} className="min-h-[44px] min-w-[44px] rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex justify-center items-center hover:bg-teal-50 dark:hover:bg-teal-950/30"><Pencil className="w-4 h-4" /></button>}
+          {onEdit && <button type="button" onClick={onEdit} aria-label={`Editar ${exercise.name}`} className="min-h-[44px] min-w-[44px] rounded-xl border border-neutral-200 dark:border-[#303030] text-neutral-700 dark:text-neutral-200 inline-flex justify-center items-center hover:bg-neutral-100 dark:hover:bg-[#262626]"><Pencil className="w-4 h-4" /></button>}
           {/* Direct Visual Preview Button */}
           <button
             type="button"
             onClick={onSelect}
             aria-label={`Abrir execução de ${exercise.name}`}
-            className={`min-h-[44px] px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-600 ${
+            className={`min-h-[44px] px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100 ${
               isSelected
-                ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300'
-                : 'text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800/80'
+                ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#262626]'
             }`}
           >
             <Eye className="w-4 h-4" />
@@ -175,7 +175,7 @@ export function SharedSetRows({ exercise, progress, previous, showLoads = true }
 }) {
   const p=getPrescription(exercise),entries=getSetEntries(progress,exercise);
   return <div className="space-y-2.5" aria-label={'Séries da ficha: '+exercise.name}>
-    <span className="block text-[11px] font-semibold text-teal-800 dark:text-teal-300">{p.protocol==='hiit'?'HIIT':p.protocol==='tabata'?'Tabata':TRAINING_METHODS[p.method].label}</span>
+    <span className="block text-[11px] font-semibold text-neutral-800 dark:text-neutral-200">{p.protocol==='hiit'?'HIIT':p.protocol==='tabata'?'Tabata':TRAINING_METHODS[p.method].label}</span>
     {p.group&&<p className="text-xs text-stone-500">Grupo {p.group}</p>}
     {p.tempo&&<p className="text-xs text-stone-500">Cadência: {p.tempo}</p>}
     <MetricRows exercise={exercise} entries={entries} previous={previous} showLoads={showLoads}/>

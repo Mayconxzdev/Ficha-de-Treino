@@ -11,8 +11,9 @@ Organize treinos de musculação, registre séries e acompanhe seu progresso sem
 ## Para quem treina
 
 - Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo TreinoFicha ou reconheça um PDF escaneado no próprio aparelho.
+- Consulte demonstrações verificadas com alternância entre **Animação contínua** (vídeos CC-BY-SA 4.0) e **Passo a passo** (fotografias em domínio público), com adaptação automática para redução de movimento e pausa ao sair da tela.
 - Registre peso, repetições, tempo, descanso e observações por série, com execução simplificada para HIIT, Tabata e protocolos intervalados. Consulte as cargas anteriores sem sair do treino.
-- Consulte histórico, medidas e evolução por exercício; mantenha seus registros ao trocar de ficha. Exporte sua ficha em PDF A4 limpo para impressão ou uso offline.
+- Consulte histórico, medidas e evolução por exercício; mantenha seus registros ao trocar de ficha. Baixe sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco) para impressão ou uso offline.
 - Entre com Google, sincronize entre aparelhos e continue registrando localmente quando estiver sem internet.
 - Instale pelo navegador como aplicativo (PWA); exporte seus dados em JSON ou backup protegido por senha.
 

@@ -290,7 +290,7 @@ try {
   // Simulate the real hosting badge in local CI; do not replace the production iframe.
   await app.evaluate(()=>{if(!document.querySelector('#nl-badge-frame')){const f=document.createElement('iframe');f.id='nl-badge-frame';f.title='Hosting badge fixture';f.style.cssText='position:fixed;right:0;bottom:0;width:197px;height:64px;z-index:2147483645;border:0';document.body.append(f);}});
   await editor.getByRole('button',{name:'Salvar alteração'}).click();
-  await workspace.getByText('Salva no Supabase',{exact:true}).waitFor({timeout:15000});
+  await workspace.getByText('Salva na nuvem',{exact:true}).waitFor({timeout:15000});
   const coach=trainerWrites.at(-1).plan.splits[0].exercises[0];
   assert.equal(coach.prescription.protocol,'tabata');assert.equal(coach.prescription.workSeconds,25);assert.equal(coach.prescription.targets[0].durationSeconds,30);assert.ok(coach.prescription.fields.some(f=>f.id==='heartRate'));assert.ok(coach.prescription.customFields.some(f=>f.label==='Tensão do elástico'&&f.unit==='N'));
 

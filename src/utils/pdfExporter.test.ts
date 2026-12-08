@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 import type { WorkoutPlan } from '../types/workout';
-import { buildPdfFileName, generatePlanPdfBytes } from './pdfExporter';
+import { buildPdfFileName, generatePlanPdfBytes, generatePlanPdfResult } from './pdfExporter';
 import { extractEmbeddedPlanFromPdfBytes, extractTextFromPdfBytes } from './pdfReader';
-import { encodeEmbeddedPlan, decodeEmbeddedPlan, sanitizePdfText } from './pdfPlanCodec';
+import { encodeEmbeddedPlan, decodeEmbeddedPlan, sanitizePdfText, sanitizePlanForExport } from './pdfPlanCodec';
 
 test('buildPdfFileName normalizes accents and produces safe filename', () => {
   assert.equal(
@@ -15,8 +15,8 @@ test('buildPdfFileName normalizes accents and produces safe filename', () => {
 
 test('sanitizePdfText preserves Portuguese accents while replacing unsupported symbols', () => {
   assert.equal(
-    sanitizePdfText('Atenção: série → 10–12 repetições… força máxima!'),
-    'Atenção: série -> 10-12 repetições... força máxima!'
+    sanitizePdfText('Atenção: série → 10–12 repetições… força máxima! ≥ 10 e ≤ 20'),
+    'Atenção: série -> 10-12 repetições... força máxima! >= 10 e <= 20'
   );
 });
 
@@ -117,4 +117,119 @@ test('custom modalities (cycling power/cadence, swimming, custom field) roundtri
   assert.ok(recovered);
   assert.equal(recovered.splits[0].exercises[0].prescription?.fields?.[0].id, 'power');
   assert.equal(recovered.splits[0].exercises[1].prescription?.customFields?.[0].id, 'custom-tensao-n');
+});
+
+test('sanitizePlanForExport uses prescription allowlist (strips sourceFileName and runtime properties)', () => {
+  const dirty = {
+    ...structuredClone(DEFAULT_WORKOUT_PLAN),
+    sourceFileName: 'segredo-local.pdf',
+    unexpectedRootKey: 'nao-deve-ir',
+  } as WorkoutPlan & { unexpectedRootKey: string };
+  dirty.splits[0].exercises[0] = {
+    ...dirty.splits[0].exercises[0],
+    weightKg: '110',
+    gifPath: 'https://stale.example/a.gif',
+  };
+  const clean = sanitizePlanForExport(dirty);
+  assert.equal('sourceFileName' in clean, false);
+  assert.equal('unexpectedRootKey' in clean, false);
+  assert.equal(clean.splits[0].exercises[0].weightKg, '');
+  assert.equal('gifPath' in clean.splits[0].exercises[0], false);
+});
+
+test('single-split PDF export filters splits, customizes filename, and handles identical vs divergent targets cleanly', async () => {
+  const plan: WorkoutPlan = {
+    id: 'plan-pdf-split',
+    studentName: 'Lucas Martins',
+    planTitle: 'Condicionamento e Força',
+    source: 'custom',
+    updatedAt: '2026-12-08T12:00:00Z',
+    splits: [
+      {
+        id: 'split-a',
+        code: 'Treino A',
+        title: 'Tabata e Pirâmide',
+        focus: 'Potência',
+        exercises: [
+          {
+            id: 'ex-tabata',
+            name: 'Agachamento Tabata',
+            sets: 8,
+            reps: '20 s',
+            restSeconds: 10,
+            prescription: {
+              protocol: 'tabata',
+              workSeconds: 20,
+              recoverySeconds: 10,
+            },
+          },
+          {
+            id: 'ex-pyr',
+            name: 'Supino pirâmide',
+            sets: 3,
+            reps: '12/10/8',
+            restSeconds: 90,
+            prescription: {
+              targets: [
+                { target: '12', load: '60 kg' },
+                { target: '10', load: '70 kg' },
+                { target: '8', load: '80 kg' },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id: 'split-b',
+        code: 'Treino B',
+        title: 'Costas isolado',
+        focus: 'Dorsal',
+        exercises: [
+          { id: 'ex-b1', name: 'Remada curvada', sets: 4, reps: '10', restSeconds: 60 },
+        ],
+      },
+    ],
+  };
+
+  const single = await generatePlanPdfResult(plan, { splitIds: ['split-a'] });
+  assert.equal(single.fileName, 'treinoficha-lucas-martins-treino-a.pdf');
+  assert.equal(single.embeddedTruncated, false);
+  const text = await extractTextFromPdfBytes(single.bytes);
+  assert.match(text, /Agachamento Tabata/);
+  assert.match(text, /Supino pir/);
+  assert.match(text, /Alvos:.*60 kg.*70 kg/);
+  assert.equal(text.includes('Remada curvada'), false, 'Other splits must be excluded in single-split export');
+  assert.equal(text.match(/20 s \/ 20 s \/ 20 s/), null, 'Identical Tabata rounds must stay compact');
+
+  const reimported = await extractEmbeddedPlanFromPdfBytes(single.bytes);
+  assert.equal(reimported?.splits.length, 1);
+  assert.equal(reimported?.splits[0].id, 'split-a');
+});
+
+test('oversized plan signals embeddedTruncated instead of failing PDF generation', async () => {
+  const huge: WorkoutPlan = {
+    id: 'plan-huge',
+    studentName: 'Teste Extenso',
+    planTitle: 'Plano Muito Grande',
+    source: 'custom',
+    updatedAt: '2026-12-08T12:00:00Z',
+    splits: Array.from({ length: 10 }, (_, sIdx) => ({
+      id: `s-${sIdx}`,
+      code: `Treino ${sIdx + 1}`,
+      title: `Divisão ${sIdx + 1}`,
+      focus: 'Geral',
+      exercises: Array.from({ length: 20 }, (_, eIdx) => ({
+        id: `e-${sIdx}-${eIdx}`,
+        name: `Exercício detalhado número ${eIdx + 1}`,
+        sets: 4,
+        reps: '10-12',
+        restSeconds: 60,
+        notes: 'Anotação extensa de prescrição '.repeat(12),
+      })),
+    })),
+  };
+
+  const res = await generatePlanPdfResult(huge, { layout: 'compact' });
+  assert.equal(new TextDecoder().decode(res.bytes.subarray(0, 5)), '%PDF-');
+  assert.equal(res.embeddedTruncated, true);
 });

@@ -560,15 +560,15 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAFAF9] dark:bg-[#0D0D0E] text-[#141413] dark:text-[#F4F4F3]">
+    <div className="min-h-dvh flex flex-col bg-white dark:bg-[#0A0A0A] text-[#171717] dark:text-[#FAFAFA]">
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 h-14 bg-[#FAFAF9]/90 dark:bg-[#0D0D0E]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-zinc-800/90">
+      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800">
         <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
           {/* Brand and theme live together in the header, never among workout actions. */}
           <div className="flex items-center gap-1.5 shrink-0">
             <a
               href="#treino"
-              className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap" aria-label="TreinoFicha — início"
+              className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-100 whitespace-nowrap" aria-label="TreinoFicha — início"
             >
               <img src="/brand.svg" width="30" height="30" alt="" className="shrink-0"/><span className="hidden sm:inline">TreinoFicha</span>
             </a>
@@ -577,7 +577,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
               onClick={() => setDarkMode((previous) => !previous)}
               aria-label={darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
               title={darkMode ? 'Modo claro' : 'Modo escuro'}
-              className="h-10 w-10 flex items-center justify-center rounded-xl text-stone-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-teal-500"
+              className="h-10 w-10 flex items-center justify-center rounded-xl text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -596,38 +596,38 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                   type="button"
                   onClick={() => setActiveSplitId(split.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-600 ${
+                  className={`relative py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100 ${
                     isActive
-                      ? 'text-stone-900 dark:text-zinc-100'
-                      : 'text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200'
+                      ? 'text-neutral-900 dark:text-neutral-100'
+                      : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
                   }`}
                 >
                   {split.code}
                   {isActive && (
                     <span
-                      className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-700 dark:bg-teal-400"
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-neutral-900 dark:bg-white"
                       aria-hidden="true"
                     />
                   )}
                 </button>
               );
             })}
-            {!isSharedView && <button type="button" title={`Criar ${nextSplitCode(plan.splits)}`} aria-label={`Criar ${nextSplitCode(plan.splits)}`} onClick={addSplit} className="inline-flex min-h-10 min-w-10 justify-center items-center rounded-lg border border-stone-200 dark:border-zinc-700"><FolderPlus size={16}/></button>}
+            {!isSharedView && <button type="button" title={`Criar ${nextSplitCode(plan.splits)}`} aria-label={`Criar ${nextSplitCode(plan.splits)}`} onClick={addSplit} className="inline-flex min-h-10 min-w-10 justify-center items-center rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"><FolderPlus size={16}/></button>}
           </nav>
 
           {/* Zone 3: Primary Action (hidden in Shared Guest View) */}
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
               <InstallApp compact/>
-              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden lg:inline">Personal</span></button>
-              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
-                <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
+              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden lg:inline">Personal</span></button>
+              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 inline-flex gap-1.5 items-center text-xs font-medium">
+                <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-neutral-900 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}`} />
                 <span className="hidden lg:inline">Evolução</span>
               </button>
             <button
               type="button"
               onClick={() => setImportOpen(true)} aria-label="Importar ficha" title="Importar ficha"
-              className="min-h-[40px] min-w-10 justify-center px-2 sm:px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+              className="min-h-[40px] min-w-10 justify-center px-2 sm:px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100"
             >
               <Upload className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Importar ficha</span>
@@ -637,13 +637,13 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
             <button
               type="button"
               onClick={handleExitSharedPreview}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 text-stone-800 dark:text-zinc-100 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#171717] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-100 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Sair da prévia</span>
             </button>
           ) : (
-            <span className="text-xs font-medium text-stone-500 dark:text-zinc-400 whitespace-nowrap shrink-0">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 whitespace-nowrap shrink-0">
               Ficha compartilhada
             </span>
           )}
@@ -653,7 +653,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2"><InstallSuggestion/></div>
 
       {/* Mobile Horizontal Split Tabs (scrolls naturally, keeps sticky height compact) */}
-      <div className="md:hidden border-b border-stone-200/80 dark:border-zinc-800/80 bg-[#FAFAF9] dark:bg-[#0D0D0E]">
+      <div className="md:hidden border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#0A0A0A]">
         <nav
           aria-label="Selecionar treino"
           className="px-4 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar"
@@ -668,15 +668,15 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                 aria-current={isActive ? 'page' : undefined}
                 className={`min-h-[44px] px-4 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-stone-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                    : 'bg-stone-100 dark:bg-zinc-900 text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200'
+                    ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950'
+                    : 'bg-neutral-100 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
                 }`}
               >
                 {split.code}
               </button>
             );
           })}
-          {!isSharedView && <button type="button" onClick={addSplit} className="min-h-11 px-3 rounded-xl border border-teal-400 text-teal-700 dark:text-teal-300 text-sm shrink-0">+ {nextSplitCode(plan.splits)}</button>}
+          {!isSharedView && <button type="button" onClick={addSplit} className="min-h-11 px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-sm shrink-0">+ {nextSplitCode(plan.splits)}</button>}
         </nav>
       </div>
 
@@ -686,38 +686,38 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24"
       >
         {!isSharedView && onboardingOpen && plan.source==='template' && !hasUserData(diaryDocument) && cloud.status!=='verificando' && (
-          <div role="dialog" aria-modal="true" aria-label="Comece sua ficha de treino" className="fixed inset-0 z-40 bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-4 py-10 overflow-auto">
-            <section className="max-w-xl w-full rounded-3xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] p-6 sm:p-10 ">
-              <span className="text-xs tracking-wide font-semibold text-teal-700 dark:text-teal-400">COMEÇAR</span>
+          <div role="dialog" aria-modal="true" aria-label="Comece sua ficha de treino" className="fixed inset-0 z-40 bg-white dark:bg-[#0A0A0A] flex items-center justify-center px-4 py-10 overflow-auto">
+            <section className="max-w-xl w-full rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] p-6 sm:p-10">
+              <span className="text-xs tracking-wide font-semibold text-neutral-500 dark:text-neutral-400">COMEÇAR</span>
               <h1 className="text-2xl sm:text-3xl font-bold mt-3 tracking-tight">Vamos montar seu treino?</h1>
-              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-2">Importe a ficha que já recebeu ou crie uma nova. Você pode alterá-la depois sem perder o histórico.</p>
+              <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2">Importe a ficha que já recebeu ou crie uma nova. Você pode alterá-la depois sem perder o histórico.</p>
               <div className="grid gap-3 mt-7 sm:grid-cols-2">
-                <button type="button" onClick={()=>setImportOpen(true)} className="rounded-2xl min-h-32 p-5 bg-teal-700 text-white text-left hover:bg-teal-800 transition-colors">
+                <button type="button" onClick={()=>setImportOpen(true)} className="rounded-2xl min-h-32 p-5 bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 text-left hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors">
                   <Upload className="h-6 w-6 mb-4"/>
                   <span className="block text-base font-bold">Importar ficha</span>
                   <span className="block text-xs opacity-90 mt-1">Arquivo PDF ou texto do seu personal</span>
                 </button>
-                <button type="button" onClick={startEmptyPlan} className="rounded-2xl min-h-32 p-5 text-left bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 hover:border-teal-500 transition-colors">
-                  <Plus className="h-6 w-6 mb-4 text-teal-600 dark:text-teal-400"/>
+                <button type="button" onClick={startEmptyPlan} className="rounded-2xl min-h-32 p-5 text-left bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 hover:border-neutral-900 dark:hover:border-neutral-300 transition-colors">
+                  <Plus className="h-6 w-6 mb-4 text-neutral-900 dark:text-neutral-100"/>
                   <span className="block text-base font-bold">Criar minha ficha</span>
-                  <span className="block text-xs text-stone-500 dark:text-zinc-400 mt-1">Adicionar divisões e exercícios manualmente</span>
+                  <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-1">Adicionar divisões e exercícios manualmente</span>
                 </button>
               </div>
-              <button type="button" onClick={()=>setTrainerOpen(true)} className="text-xs text-teal-700 dark:text-teal-400 font-semibold mt-6 underline underline-offset-2">Sou personal · gerenciar alunos e enviar fichas</button>
-              <p className="text-xs text-stone-500 dark:text-zinc-400 mt-3">Você pode alterar exercícios ou importar uma nova ficha mais tarde. Importações de PDF com texto selecionável funcionam melhor.</p>
+              <button type="button" onClick={()=>setTrainerOpen(true)} className="text-xs text-neutral-900 dark:text-neutral-100 font-semibold mt-6 underline underline-offset-2">Sou personal · gerenciar alunos e enviar fichas</button>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-3">Você pode alterar exercícios ou importar uma nova ficha mais tarde. Importações de PDF com texto selecionável funcionam melhor.</p>
             </section>
           </div>
         )}
         {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Evolução → Nuvem e backup e exporte um backup agora.</button>}
         {/* Quiet Contextual Notice when on default template */}
         {!isSharedView && plan.source === 'template' && !noticeDismissed && (
-          <div className="mb-6 rounded-2xl bg-stone-100/80 dark:bg-zinc-900/70 border border-stone-200/80 dark:border-zinc-800 px-4 py-3 flex items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-stone-600 dark:text-zinc-300 leading-relaxed">
+          <div className="mb-6 rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-3 flex items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
               Exibindo ficha modelo pronta para uso. Para carregar sua ficha exata do personal,{' '}
               <button
                 type="button"
                 onClick={() => setImportOpen(true)}
-                className="font-medium text-teal-700 dark:text-teal-400 underline underline-offset-2 hover:text-teal-800 dark:hover:text-teal-300"
+                className="font-medium text-neutral-900 dark:text-white underline underline-offset-2 hover:opacity-80"
               >
                 envie o arquivo PDF ou cole o texto aqui
               </button>
@@ -727,7 +727,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
               type="button"
               onClick={dismissNotice}
               aria-label="Dispensar aviso"
-              className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-xl text-stone-400 hover:text-stone-700 dark:text-zinc-500 dark:hover:text-zinc-200 transition-colors shrink-0"
+              className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-xl text-neutral-400 hover:text-neutral-700 dark:text-neutral-500 dark:hover:text-neutral-200 transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -745,19 +745,19 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
               <div className="space-y-4">
                 <div className="flex flex-col gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs text-stone-500 dark:text-zinc-400">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
                       {plan.studentName}
                       {plan.goal ? ` · ${plan.goal}` : ''}
                       {plan.cycle ? ` · ${plan.cycle}` : ''}
                     </p>
                     <h1
                       id="active-split-heading"
-                      className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-zinc-100"
+                      className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100"
                     >
                       {activeSplit.code} — {activeSplit.title}
                     </h1>
                     {activeSplit.focus && activeSplit.focus !== activeSplit.title && (
-                      <p className="mt-0.5 text-xs sm:text-sm text-stone-500 dark:text-zinc-400">
+                      <p className="mt-0.5 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
                         {activeSplit.focus}
                       </p>
                     )}
@@ -769,7 +769,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                       type="button"
                       onClick={() => setGlossaryOpen(true)}
                       aria-label="Abrir guia de siglas e métodos da ficha"
-                      className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-teal-800 dark:text-teal-300 hover:bg-teal-50/70 dark:hover:bg-teal-950/30 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                      className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
                       <BookOpen className="w-3.5 h-3.5" />
                       <span>Guia</span>
@@ -779,59 +779,65 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                       <>
                         <button
                           type="button"
+                          onClick={() => setExportPdfOpen(true)}
+                          aria-label="Baixar ficha em PDF"
+                          className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <FileDown className="w-3.5 h-3.5" />
+                          <span>Baixar ficha em PDF</span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => setShareOpen(true)}
                           aria-label="Compartilhar esta ficha"
-                          className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
-                          <Share2 className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                          <Share2 className="w-3.5 h-3.5" />
                           <span>Compartilhar</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setAddExerciseOpen(true)}
-                          className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Exercício</span>
                         </button>
-                      </>
-                    )}
 
-                    {!isSharedView && <>
-                      {activeSplit.exercises.length>0&&<button type="button" onClick={()=>{window.dispatchEvent(new Event("tf-rest-start"));setRestTimer(null);setGuidedOpen(true);}} className="min-h-10 px-3 rounded-xl border border-teal-700 text-teal-700 dark:text-teal-300 text-xs font-semibold">Treino guiado</button>}
-                      <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
-                    </>}
-                    {!isSharedView && (
-                      <details className="relative group">
-                        <summary className="list-none cursor-pointer min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-stone-100 dark:hover:bg-zinc-800" aria-label="Mais opções da divisão">
-                          <MoreHorizontal className="w-4 h-4" /> <span>Mais</span>
-                        </summary>
-                        <div className="absolute right-0 top-full mt-1 min-w-[200px] z-40 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 p-1.5 shadow-xl space-y-1">
-                          <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setExportPdfOpen(true); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-stone-100 dark:hover:bg-zinc-800 inline-flex gap-2 items-center"><FileDown size={14}/> Exportar ficha em PDF</button>
-                          <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-stone-100 dark:hover:bg-zinc-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
-                          <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleResetSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-stone-100 dark:hover:bg-zinc-800 inline-flex gap-2 items-center"><RotateCcw size={14}/> Reiniciar marcações</button>
-                          {ownPlan.splits.length > 1 && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); removeSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">Excluir esta divisão</button>}
-                        </div>
-                      </details>
+                        {activeSplit.exercises.length>0&&<button type="button" onClick={()=>{window.dispatchEvent(new Event("tf-rest-start"));setRestTimer(null);setGuidedOpen(true);}} className="min-h-10 px-3 rounded-xl border border-neutral-900 dark:border-neutral-200 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold">Treino guiado</button>}
+                        <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
+
+                        <details className="relative group">
+                          <summary className="list-none cursor-pointer min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800" aria-label="Mais opções da divisão">
+                            <MoreHorizontal className="w-4 h-4" /> <span>Mais</span>
+                          </summary>
+                          <div className="absolute right-0 top-full mt-1 min-w-[200px] z-40 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-700 p-1.5 shadow-xl space-y-1">
+                            <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
+                            <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleResetSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><RotateCcw size={14}/> Reiniciar marcações</button>
+                            {ownPlan.splits.length > 1 && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); removeSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">Excluir esta divisão</button>}
+                          </div>
+                        </details>
+                      </>
                     )}
                   </div>
                 </div>
 
                 {/* Progress Meter */}
                 <div className="space-y-2">
-                  <div className="flex items-baseline justify-between text-xs text-stone-500 dark:text-zinc-400 tabular-nums">
+                  <div className="flex items-baseline justify-between text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
                     <span>
                       {splitSummary.completedExercises} de{' '}
                       {splitSummary.totalExercises} exercícios concluídos
                     </span>
-                    <span className="font-mono font-medium text-stone-700 dark:text-zinc-300">
+                    <span className="font-mono font-medium text-neutral-700 dark:text-neutral-300">
                       {splitSummary.completedSets}/{splitSummary.totalSets} séries ·{' '}
                       {splitSummary.percent}%
                     </span>
                   </div>
                   <div
-                    className="h-1.5 w-full rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden"
+                    className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden"
                     role="progressbar"
                     aria-valuenow={splitSummary.percent}
                     aria-valuemin={0}
@@ -839,7 +845,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                     aria-label="Progresso do treino atual"
                   >
                     <div
-                      className="h-full rounded-full bg-teal-700 dark:bg-teal-400 transition-[width] duration-200"
+                      className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-200"
                       style={{ width: `${splitSummary.percent}%` }}
                     />
                   </div>
@@ -854,14 +860,14 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
               )}
               {/* Workout Complete Callout */}
               {splitSummary.totalSets > 0 && splitSummary.percent === 100 && (
-                <div className="rounded-2xl bg-teal-50 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-900/60 px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 px-4 py-3.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-neutral-900 dark:text-white shrink-0" />
                     <div>
-                      <p className="text-sm font-semibold text-teal-950 dark:text-teal-100">
+                      <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                         {activeSplit.code} finalizado
                       </p>
-                      <p className="text-xs text-teal-800/80 dark:text-teal-300/80">
+                      <p className="text-xs text-neutral-600 dark:text-neutral-400">
                         Todas as {splitSummary.totalSets} séries foram concluídas.
                       </p>
                     </div>
@@ -869,7 +875,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                   <button
                     type="button"
                     onClick={handleResetSplit}
-                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-teal-900 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors whitespace-nowrap"
+                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
                   >
                     Zerar treino
                   </button>
@@ -878,14 +884,14 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
               {/* Exercise Checklist */}
               {activeSplit.exercises.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 py-12 px-6 text-center space-y-3">
-                  <p className="text-sm text-stone-600 dark:text-zinc-400">
+                <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 py-12 px-6 text-center space-y-3">
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
                     Nenhum exercício neste treino ainda.
                   </p>
                   <button
                     type="button"
                     onClick={() => setAddExerciseOpen(true)}
-                    className="min-h-[44px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 text-sm font-medium inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[44px] px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-medium inline-flex items-center gap-1.5 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Adicionar exercício</span>
@@ -933,11 +939,11 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                         {/* Aquecimento Section */}
                         <div className="space-y-3">
                           <div className="flex items-center gap-3">
-                            <h2 className="text-xs font-semibold text-stone-500 dark:text-zinc-400">
+                            <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
                               Aquecimento
                             </h2>
                             <div
-                              className="h-px flex-1 bg-stone-200/80 dark:bg-zinc-800"
+                              className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800"
                               aria-hidden="true"
                             />
                           </div>
@@ -965,11 +971,11 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                         {/* Treino Principal Section */}
                         <div className="space-y-3">
                           <div className="flex items-center gap-3">
-                            <h2 className="text-xs font-semibold text-stone-900 dark:text-zinc-200">
+                            <h2 className="text-xs font-semibold text-neutral-900 dark:text-neutral-200">
                               Treino principal
                             </h2>
                             <div
-                              className="h-px flex-1 bg-stone-200/80 dark:bg-zinc-800"
+                              className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800"
                               aria-hidden="true"
                             />
                           </div>
@@ -1026,7 +1032,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                   }
                 />
               ) : (
-                <div className="rounded-2xl bg-white dark:bg-[#141416] border border-stone-200/80 dark:border-zinc-800 p-8 text-center text-sm text-stone-500 dark:text-zinc-400">
+                <div className="rounded-2xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-800 p-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
                   Selecione um exercício para ver a demonstração e os músculos ativados.
                 </div>
               )}
@@ -1046,7 +1052,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
             if (e.target === e.currentTarget) setMobileDetailOpen(false);
           }}
         >
-          <div className="w-full rounded-t-3xl bg-white dark:bg-[#141416] border-t border-stone-200 dark:border-zinc-800 overflow-hidden shadow-2xl">
+          <div className="w-full rounded-t-3xl bg-white dark:bg-[#171717] border-t border-neutral-200 dark:border-neutral-800 overflow-hidden shadow-2xl">
             <ExerciseDetailPanel
               exercise={selectedExercise}
               progress={getExerciseProgress(progressMap, selectedExercise)}
@@ -1122,6 +1128,8 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         <ExportPdfModal
           open={exportPdfOpen}
           plan={ownPlan}
+          userId={userId}
+          activeSplitId={activeSplit?.id}
           onClose={() => setExportPdfOpen(false)}
         />
       )}
@@ -1149,7 +1157,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
       {guidedOpen&&activeSplit&&!isSharedView&&<GuidedWorkout key={activeSplit.id} split={activeSplit} progress={progressMap} onChange={handleSetChange} previous={indexLastExerciseSets(sessions)} onClose={()=>setGuidedOpen(false)}/>}
-      {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-zinc-950 grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
+      {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-[#0A0A0A] grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal
         isOpen={glossaryOpen}

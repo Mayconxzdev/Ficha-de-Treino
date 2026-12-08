@@ -89,7 +89,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
     onSave(finalExercise);
   };
 
-  const field = 'min-h-[42px] w-full rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 px-3 text-sm text-stone-900 dark:text-zinc-100 focus:outline-none focus:border-teal-600';
+  const field = 'min-h-[42px] w-full rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-neutral-900 dark:focus:border-neutral-100';
   const label = 'block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1';
 
   return <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={`Editar ${exercise.name}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -99,7 +99,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
         <button onClick={onClose} aria-label="Fechar edição" className="h-11 w-11 flex items-center justify-center rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800"><X className="w-5 h-5" /></button>
       </div>
       <form id="edit-exercise-form" onSubmit={submit} className="overflow-y-auto p-5 space-y-4">
-        <button type="button" onClick={() => setShowCatalog((v) => !v)} className="w-full min-h-[44px] inline-flex justify-center items-center gap-2 bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200 rounded-xl border border-teal-200/80 dark:border-teal-800 font-semibold text-sm">
+        <button type="button" onClick={() => setShowCatalog((v) => !v)} className="w-full min-h-[44px] inline-flex justify-center items-center gap-2 bg-neutral-100 text-neutral-900 dark:bg-[#202020] dark:text-neutral-100 rounded-xl border border-neutral-300 dark:border-[#303030] font-semibold text-sm">
           <ArrowLeftRight className="w-4 h-4" /> Trocar por outro exercício ou variação
         </button>
         {showCatalog && <div className="rounded-xl border border-stone-200 dark:border-zinc-700 overflow-hidden">
@@ -110,7 +110,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
               return <button type="button" key={item.id} onClick={() => choose(item)} className="w-full px-3 py-2 flex items-center gap-3 text-left hover:bg-stone-50 dark:hover:bg-zinc-800 min-h-14">
                 {image ? <img src={image[0]} alt="" loading="lazy" className="w-10 h-10 rounded-lg object-cover" /> : <div className="w-10 h-10 bg-stone-100 dark:bg-zinc-900 rounded-lg flex items-center justify-center text-stone-400"><ArrowLeftRight className="w-4 h-4"/></div>}
                 <span className="flex-1 min-w-0"><span className="block text-sm font-medium">{item.name}</span><span className="block text-xs text-stone-500">{item.equipment}</span></span>
-                {item.id === draft.templateId && <Check className="w-4 h-4 text-teal-600"/>}
+                {item.id === draft.templateId && <Check className="w-4 h-4 text-neutral-900 dark:text-neutral-100"/>}
               </button>;
             })}
           </div>
@@ -128,7 +128,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
         <div><label className={label} htmlFor="edit-note">Orientações pessoais</label><textarea id="edit-note" rows={2} maxLength={1500} value={draft.notes ?? ''} onChange={(e) => update('notes', e.target.value)} className={field+' py-2'}/></div>
         {saveError&&<p role="alert" className="text-xs text-red-600 dark:text-red-300">{saveError}</p>}
         <PrescriptionEditor exercise={draft} onChange={setDraft}/>
-        <button type="button" onClick={() => setAdvanced(v => !v)} className="text-xs font-semibold text-teal-700 dark:text-teal-300">{advanced ? 'Ocultar' : 'Mostrar'} opções avançadas</button>
+        <button type="button" onClick={() => setAdvanced(v => !v)} className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 underline">{advanced ? 'Ocultar' : 'Mostrar'} opções avançadas</button>
         {advanced && <div className="space-y-3 border-t border-stone-200 dark:border-zinc-800 pt-3">
           <div><label className={label}>Orientação do método</label><textarea className={field+' py-2'} rows={2} value={draft.methodNotes??''} onChange={e=>update('methodNotes',e.target.value)} placeholder="Ex.: aumentar carga a cada série, micropausa de 10 s" /></div>
           <div><label className={label}>Prescrição exibida</label><input className={field} value={draft.prescriptionLabel ?? ''} onChange={(e) => update('prescriptionLabel', e.target.value)} placeholder="Ex.: 4x5, 15-12-10" /></div>
@@ -137,7 +137,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.hideWeightInput ?? false} onChange={(e) => update('hideWeightInput', e.target.checked)}/> Não pedir carga (mobilidade/cardio)</label>
         </div>}
       </form>
-      <div className="border-t border-stone-200 dark:border-zinc-800 p-4 flex justify-end gap-3"><button onClick={onClose} className="px-4 h-11 rounded-xl text-sm">Cancelar</button><button form="edit-exercise-form" type="submit" className="px-5 h-11 bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 rounded-xl font-semibold text-white dark:text-zinc-950 text-sm">Salvar alteração</button></div>
+      <div className="border-t border-neutral-200 dark:border-[#303030] p-4 flex justify-end gap-3"><button onClick={onClose} className="px-4 h-11 rounded-xl text-sm">Cancelar</button><button form="edit-exercise-form" type="submit" className="px-5 h-11 bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-100 dark:hover:bg-white rounded-xl font-semibold text-white dark:text-neutral-950 text-sm">Salvar alteração</button></div>
     </div>
   </div>;
 }

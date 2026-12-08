@@ -5,7 +5,7 @@ import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCata
 import { fieldCaption, goalText, resolveFields } from './exerciseMetrics';
 import { durationLabel, getPrescription, prescriptionHeadline, recoveryHeadline } from './trainingPrescription';
 import { TRAINING_METHODS } from './setTracking';
-import { encodeEmbeddedPlan, sanitizePdfText, sanitizePlanForExport } from './pdfPlanCodec';
+import { encodeEmbeddedPlanWithMeta, sanitizePdfText, sanitizePlanForExport } from './pdfPlanCodec';
 
 export type PdfLayoutMode = 'compact' | 'illustrated';
 
@@ -16,6 +16,13 @@ export interface PdfExportOptions {
   generalNotes?: string;
   createdAt?: Date;
   includeEmbeddedPlan?: boolean;
+  splitIds?: string[];
+}
+
+export interface GeneratedPdfResult {
+  bytes: Uint8Array;
+  fileName: string;
+  embeddedTruncated: boolean;
 }
 
 interface LoadedThumb {
@@ -27,15 +34,20 @@ function formatDateBr(date: Date): string {
   return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-export function buildPdfFileName(plan: WorkoutPlan): string {
-  const base = (plan.studentName || plan.planTitle || 'ficha-treino')
+function slugPart(raw: string, maxLen: number): string {
+  return raw
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
-    .slice(0, 48);
-  return `treinoficha-${base || 'ficha'}.pdf`;
+    .slice(0, maxLen);
+}
+
+export function buildPdfFileName(plan: WorkoutPlan, splitCode?: string): string {
+  const base = slugPart(plan.studentName || plan.planTitle || 'ficha-treino', 40);
+  const splitSlug = splitCode ? slugPart(splitCode, 20) : '';
+  return `treinoficha-${[base || 'ficha', splitSlug].filter(Boolean).join('-')}.pdf`;
 }
 
 function buildExerciseDetails(ex: WorkoutExercise): string {
@@ -52,12 +64,40 @@ function buildExerciseDetails(ex: WorkoutExercise): string {
   if (p.sideMode === 'per-side') details.push('Executar cada lado separadamente');
   if (p.stageTargets.length > 0) details.push(`Etapas: ${p.stageTargets.join(' -> ')}`);
 
-  const fieldGoals = resolveFields(ex, 0)
-    .map((f) => {
+  // Only list per-row targets when rows diverge (collapse identical repeated rounds like 8x Tabata or 4x HIIT)
+  if (ex.prescription?.targets?.length) {
+    const finalRecovery = ex.prescription.includeFinalRecovery ?? p.protocol === 'tabata';
+    const baseRecovery = p.rows[0]?.recoverySeconds ?? 0;
+    const effectiveRecovery = (r: (typeof p.rows)[number], idx: number) =>
+      idx === p.rows.length - 1 && p.protocol && !finalRecovery && r.recoverySeconds === 0 && ex.prescription?.targets?.[idx]?.recoverySeconds === undefined
+        ? baseRecovery
+        : r.recoverySeconds;
+    const signatures = new Set(
+      p.rows.map((r, i) => [r.target, r.load ?? '', String(r.workSeconds ?? ''), String(effectiveRecovery(r, i))].join('|'))
+    );
+    if (signatures.size > 1) {
+      const recoveryValues = new Set(p.rows.map((r, i) => effectiveRecovery(r, i)));
+      const pausesVary = recoveryValues.size > 1;
+      const perRow = p.rows
+        .map((r, i) => {
+          const label = r.label || `${p.rowName.charAt(0)}${i + 1}`;
+          const recText = pausesVary && r.recoverySeconds > 0 ? `pausa ${durationLabel(r.recoverySeconds)}` : '';
+          const parts = [r.target, r.load, recText].filter(Boolean).join(' · ');
+          return parts ? `${label}: ${parts}` : '';
+        })
+        .filter(Boolean);
+      if (perRow.length > 0) details.push(`Alvos: ${perRow.join(' | ')}`);
+    }
+  }
+
+  const fieldGoalSet = new Set<string>();
+  for (let rIdx = 0; rIdx < p.rows.length; rIdx++) {
+    for (const f of resolveFields(ex, rIdx)) {
       const g = goalText(f);
-      return g ? `${fieldCaption(f)}: ${g}` : '';
-    })
-    .filter(Boolean);
+      if (g) fieldGoalSet.add(`${fieldCaption(f)}: ${g}`);
+    }
+  }
+  const fieldGoals = [...fieldGoalSet];
   if (fieldGoals.length > 0) details.push(`Metas: ${fieldGoals.join(' · ')}`);
 
   if (ex.plainSubtitle) details.push(ex.plainSubtitle);
@@ -109,11 +149,21 @@ async function preloadThumbnails(plan: WorkoutPlan): Promise<Map<string, LoadedT
   return entries;
 }
 
-export async function generatePlanPdfBytes(
+export async function generatePlanPdfResult(
   rawPlan: WorkoutPlan,
   options: PdfExportOptions = {}
-): Promise<Uint8Array> {
-  const plan = sanitizePlanForExport(rawPlan);
+): Promise<GeneratedPdfResult> {
+  const sanitized = sanitizePlanForExport(rawPlan);
+  const selectedSplits = options.splitIds?.length
+    ? sanitized.splits.filter((s) => options.splitIds!.includes(s.id))
+    : sanitized.splits;
+  const plan: WorkoutPlan = {
+    ...sanitized,
+    splits: selectedSplits.length > 0 ? selectedSplits : sanitized.splits,
+  };
+  const singleSplitCode = options.splitIds?.length && plan.splits.length === 1 ? plan.splits[0].code : undefined;
+  const fileName = buildPdfFileName(plan, singleSplitCode);
+
   const layout: PdfLayoutMode = options.layout ?? 'compact';
   const createdAt = options.createdAt ?? new Date();
   const thumbs = layout === 'illustrated' ? await preloadThumbnails(plan) : new Map<string, LoadedThumb>();
@@ -124,17 +174,19 @@ export async function generatePlanPdfBytes(
   const marginX = 14;
   const contentWidth = pageWidth - marginX * 2;
 
-  const embedded = options.includeEmbeddedPlan === false ? '' : encodeEmbeddedPlan(plan);
+  const embeddedResult = options.includeEmbeddedPlan === false
+    ? { payload: '', truncated: false }
+    : encodeEmbeddedPlanWithMeta(plan);
   doc.setProperties({
     title: sanitizePdfText(plan.planTitle || 'Ficha de Treino'),
     subject: sanitizePdfText(`Prescrição de treino - ${plan.studentName || 'Aluno'}`),
     author: sanitizePdfText(options.trainerName?.trim() || 'TreinoFicha'),
-    keywords: embedded ? `${embedded} treinoficha` : 'treinoficha',
+    keywords: embeddedResult.payload ? `${embeddedResult.payload} treinoficha` : 'treinoficha',
     creator: 'TreinoFicha',
   });
 
   // Top accent strip
-  doc.setFillColor(15, 118, 110); // teal-700
+  doc.setFillColor(23, 23, 23); // monochrome neutral-900
   doc.rect(0, 0, pageWidth, 3.5, 'F');
 
   let cursorY = 13;
@@ -142,12 +194,12 @@ export async function generatePlanPdfBytes(
   // Brand + date row
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.setTextColor(15, 118, 110);
+  doc.setTextColor(23, 23, 23);
   doc.text('TreinoFicha', marginX, cursorY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.setTextColor(100, 116, 139);
+  doc.setTextColor(115, 115, 115);
   doc.text(sanitizePdfText(`Emitida em ${formatDateBr(createdAt)}`), pageWidth - marginX, cursorY, { align: 'right' });
 
   cursorY += 6;
@@ -155,7 +207,7 @@ export async function generatePlanPdfBytes(
   // Title
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.setTextColor(20, 20, 19);
+  doc.setTextColor(23, 23, 23);
   const titleLines = doc.splitTextToSize(sanitizePdfText(plan.planTitle || 'Ficha de treino'), contentWidth) as string[];
   doc.text(titleLines, marginX, cursorY);
   cursorY += titleLines.length * 6.2 + 1;
@@ -171,7 +223,7 @@ export async function generatePlanPdfBytes(
   if (metaParts.length > 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
-    doc.setTextColor(68, 64, 60);
+    doc.setTextColor(64, 64, 64);
     const metaLines = doc.splitTextToSize(sanitizePdfText(metaParts.join('  |  ')), contentWidth) as string[];
     doc.text(metaLines, marginX, cursorY);
     cursorY += metaLines.length * 4.5 + 2;
@@ -181,16 +233,16 @@ export async function generatePlanPdfBytes(
     const noteText = sanitizePdfText(`Orientações gerais: ${options.generalNotes.trim()}`);
     const noteLines = doc.splitTextToSize(noteText, contentWidth - 6) as string[];
     const boxHeight = noteLines.length * 4.3 + 5;
-    doc.setFillColor(245, 245, 244);
-    doc.setDrawColor(214, 211, 209);
+    doc.setFillColor(245, 245, 245);
+    doc.setDrawColor(212, 212, 212);
     doc.roundedRect(marginX, cursorY, contentWidth, boxHeight, 1.5, 1.5, 'FD');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
-    doc.setTextColor(41, 37, 36);
+    doc.setTextColor(38, 38, 38);
     doc.text(noteLines, marginX + 3, cursorY + 4.8);
     cursorY += boxHeight + 4;
   } else {
-    doc.setDrawColor(231, 229, 228);
+    doc.setDrawColor(229, 229, 229);
     doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
     cursorY += 4;
   }
@@ -204,7 +256,7 @@ export async function generatePlanPdfBytes(
     // Split heading
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11.5);
-    doc.setTextColor(15, 118, 110);
+    doc.setTextColor(23, 23, 23);
     const splitTitle = sanitizePdfText(split.title && split.title !== split.code ? `${split.code} - ${split.title}` : split.code);
     doc.text(splitTitle, marginX, cursorY);
     cursorY += 4.5;
@@ -212,7 +264,7 @@ export async function generatePlanPdfBytes(
     if (split.focus?.trim() && split.focus.trim() !== split.title.trim()) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.8);
-      doc.setTextColor(87, 83, 78);
+      doc.setTextColor(82, 82, 82);
       const focusLines = doc.splitTextToSize(sanitizePdfText(split.focus.trim()), contentWidth) as string[];
       doc.text(focusLines, marginX, cursorY);
       cursorY += focusLines.length * 4 + 1;
@@ -230,7 +282,7 @@ export async function generatePlanPdfBytes(
       bodyRows.push([{
         content: 'Aquecimento / Preparação',
         colSpan: 5,
-        styles: { fillColor: [240, 253, 250], textColor: [15, 118, 110], fontStyle: 'bold', fontSize: 8.2 },
+        styles: { fillColor: [240, 240, 240], textColor: [23, 23, 23], fontStyle: 'bold', fontSize: 8.2 },
       }]);
     }
 
@@ -240,7 +292,7 @@ export async function generatePlanPdfBytes(
         bodyRows.push([{
           content: 'Treino principal',
           colSpan: 5,
-          styles: { fillColor: [245, 245, 244], textColor: [28, 25, 23], fontStyle: 'bold', fontSize: 8.2 },
+          styles: { fillColor: [245, 245, 245], textColor: [23, 23, 23], fontStyle: 'bold', fontSize: 8.2 },
         }]);
       }
 
@@ -277,20 +329,20 @@ export async function generatePlanPdfBytes(
       styles: {
         font: 'helvetica',
         fontSize: 8.5,
-        textColor: [28, 25, 23],
-        lineColor: [214, 211, 209],
+        textColor: [23, 23, 23],
+        lineColor: [212, 212, 212],
         lineWidth: 0.2,
         cellPadding: { top: 2.4, right: 2.2, bottom: 2.4, left: 2.2 },
         valign: 'middle',
       },
       headStyles: {
-        fillColor: [28, 25, 23],
+        fillColor: [23, 23, 23],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
         fontSize: 8.3,
       },
       alternateRowStyles: {
-        fillColor: [250, 250, 249],
+        fillColor: [250, 250, 250],
       },
       columnStyles: {
         0: { cellWidth: 9, halign: 'center', fontStyle: 'bold' },
@@ -330,36 +382,48 @@ export async function generatePlanPdfBytes(
 
   // Page footer on every page
   const totalPages = doc.getNumberOfPages();
+  const hasPhotos = layout === 'illustrated' && thumbs.size > 0;
+  const footerLeft = sanitizePdfText(
+    hasPhotos
+      ? 'TreinoFicha · Ficha de prescrição · Dados pessoais e cargas realizadas omitidos · Fotos: free-exercise-db (Domínio Público)'
+      : 'TreinoFicha · Ficha de prescrição · Dados pessoais e cargas realizadas não são exibidos.'
+  );
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
-    doc.setDrawColor(231, 229, 228);
+    doc.setDrawColor(229, 229, 229);
     doc.line(marginX, pageHeight - 11.5, pageWidth - marginX, pageHeight - 11.5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
-    doc.setTextColor(120, 113, 108);
-    doc.text(
-      sanitizePdfText('TreinoFicha · Ficha de prescrição · Dados pessoais e cargas realizadas não são exibidos.'),
-      marginX,
-      pageHeight - 7
-    );
+    doc.setFontSize(hasPhotos ? 7.2 : 7.8);
+    doc.setTextColor(115, 115, 115);
+    doc.text(footerLeft, marginX, pageHeight - 7);
     doc.text(`Página ${p} de ${totalPages}`, pageWidth - marginX, pageHeight - 7, { align: 'right' });
   }
 
-  return new Uint8Array(doc.output('arraybuffer'));
+  return {
+    bytes: new Uint8Array(doc.output('arraybuffer')),
+    fileName,
+    embeddedTruncated: embeddedResult.truncated,
+  };
+}
+
+export async function generatePlanPdfBytes(
+  rawPlan: WorkoutPlan,
+  options: PdfExportOptions = {}
+): Promise<Uint8Array> {
+  return (await generatePlanPdfResult(rawPlan, options)).bytes;
 }
 
 export async function downloadPlanPdf(
   plan: WorkoutPlan,
   options: PdfExportOptions = {}
-): Promise<{ fileName: string; bytes: Uint8Array }> {
-  const bytes = await generatePlanPdfBytes(plan, options);
-  const fileName = buildPdfFileName(plan);
-  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+): Promise<{ fileName: string; bytes: Uint8Array; embeddedTruncated: boolean }> {
+  const result = await generatePlanPdfResult(plan, options);
+  const blob = new Blob([result.bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   try {
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileName;
+    a.download = result.fileName;
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
@@ -367,7 +431,7 @@ export async function downloadPlanPdf(
   } finally {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return { fileName, bytes };
+  return result;
 }
 
 export function canSharePdfFiles(): boolean {
@@ -382,18 +446,31 @@ export function canSharePdfFiles(): boolean {
   }
 }
 
-export async function sharePlanPdf(
+export async function buildSharePdfFile(
   plan: WorkoutPlan,
   options: PdfExportOptions = {}
-): Promise<boolean> {
-  if (!canSharePdfFiles()) return false;
-  const bytes = await generatePlanPdfBytes(plan, options);
-  const fileName = buildPdfFileName(plan);
-  const file = new File([bytes.buffer as ArrayBuffer], fileName, { type: 'application/pdf' });
+): Promise<{ file: File; embeddedTruncated: boolean }> {
+  const result = await generatePlanPdfResult(plan, options);
+  return {
+    file: new File([result.bytes.buffer as ArrayBuffer], result.fileName, { type: 'application/pdf' }),
+    embeddedTruncated: result.embeddedTruncated,
+  };
+}
+
+export async function sharePdfFile(file: File, plan: WorkoutPlan): Promise<void> {
   await navigator.share({
     title: plan.planTitle || 'Ficha de treino',
     text: `Ficha de treino — ${plan.studentName || 'TreinoFicha'}`,
     files: [file],
   });
+}
+
+export async function sharePlanPdf(
+  plan: WorkoutPlan,
+  options: PdfExportOptions = {}
+): Promise<boolean> {
+  if (!canSharePdfFiles()) return false;
+  const { file } = await buildSharePdfFile(plan, options);
+  await sharePdfFile(file, plan);
   return true;
 }

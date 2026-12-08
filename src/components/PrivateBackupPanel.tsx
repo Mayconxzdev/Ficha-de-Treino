@@ -94,7 +94,7 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
       <label className="block text-xs">Senha exclusiva do arquivo
         <input type="password" autoComplete="new-password" minLength={12} maxLength={512} disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 px-3 bg-white dark:bg-zinc-900" placeholder="Pelo menos 12 caracteres"/>
       </label>
-      <button type="button" disabled={busy||password.length<12} onClick={()=>void run('export')} className="w-full min-h-11 rounded-xl border border-teal-600 text-sm font-semibold inline-flex gap-2 justify-center items-center text-teal-700 dark:text-teal-300 disabled:opacity-50"><Download size={16}/> Exportar backup completo</button>
+      <button type="button" disabled={busy||password.length<12} onClick={()=>void run('export')} className="w-full min-h-11 rounded-xl border border-neutral-900 dark:border-neutral-100 text-sm font-semibold inline-flex gap-2 justify-center items-center text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"><Download size={16}/> Exportar backup completo</button>
       <label className="block text-xs">Restaurar arquivo .tfbackup
         <input type="file" accept=".tfbackup,application/octet-stream" disabled={busy} onChange={e=>setFile(e.target.files?.[0]??null)} className="block mt-1 w-full text-xs"/>
       </label>

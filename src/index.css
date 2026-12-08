@@ -8,25 +8,27 @@
 }
 
 :root {
-  --tf-bg: #fafaf9;
+  --tf-bg: #ffffff;
   --tf-surface: #ffffff;
-  --tf-surface-muted: #f5f5f4;
-  --tf-border: #e7e5e4;
-  --tf-text: #141413;
-  --tf-text-muted: #78716c;
-  --tf-accent: #0f766e;
-  --tf-accent-soft: #f0fdfa;
+  --tf-surface-muted: #f5f5f5;
+  --tf-border: #e5e5e5;
+  --tf-text: #171717;
+  --tf-text-muted: #525252;
+  --tf-accent: #171717;
+  --tf-accent-fg: #ffffff;
+  --tf-accent-soft: #f5f5f5;
 }
 
 .dark {
-  --tf-bg: #0d0d0e;
-  --tf-surface: #141416;
-  --tf-surface-muted: #18181b;
-  --tf-border: #27272a;
-  --tf-text: #f4f4f3;
-  --tf-text-muted: #a1a1aa;
-  --tf-accent: #2dd4bf;
-  --tf-accent-soft: #042f2e;
+  --tf-bg: #0a0a0a;
+  --tf-surface: #171717;
+  --tf-surface-muted: #202020;
+  --tf-border: #303030;
+  --tf-text: #fafafa;
+  --tf-text-muted: #a3a3a3;
+  --tf-accent: #fafafa;
+  --tf-accent-fg: #171717;
+  --tf-accent-soft: #262626;
 }
 
 @layer base {

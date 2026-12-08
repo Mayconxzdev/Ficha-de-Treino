@@ -15,14 +15,15 @@ import {
   createTrainerDraft,
   duplicateTrainerExercise,
   duplicateTrainerSplit,
+  patchTrainerExerciseInline,
   reorderTrainerSplits,
   updateTrainerExercise,
   validateTrainerPlan,
 } from './planUtils';
 import {createTrainerOffer,createTrainerPlan,deleteTrainerPlan,listTrainerOffers,listTrainerPlans,revokeTrainerOffer,saveTrainerPlan,type TrainerOffer,type TrainerPlanRecord} from './trainerApi';
 
-const smallButton='min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-700 text-xs font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 disabled:opacity-40';
-const entry='w-full rounded-xl min-h-10 px-3 border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm';
+const smallButton='min-h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 disabled:opacity-40';
+const entry='w-full rounded-xl min-h-10 px-3 border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm';
 
 export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:string;onClose:()=>void;onUseInMyAccount:(plan:WorkoutPlan)=>boolean}){
   const [records,setRecords]=useState<TrainerPlanRecord[]>([]);
@@ -184,12 +185,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
   const updateExercise=(ex:WorkoutExercise)=>{if(!draft||!split)return;changeDraft(updateTrainerExercise(draft,split.id,ex));setEditing(null);};
   const patchExerciseInline=(ex:WorkoutExercise,patch:Partial<WorkoutExercise>)=>{
     if(!draft||!split)return;
-    const next={...ex,...patch};
-    if(patch.sets!==undefined||patch.reps!==undefined){
-      next.prescriptionLabel=`${next.sets}×${next.reps.trim()||ex.reps}`;
-      next.setLabels=undefined;
-    }
-    changeDraft(updateTrainerExercise(draft,split.id,next));
+    changeDraft(updateTrainerExercise(draft,split.id,patchTrainerExerciseInline(ex,patch)));
   };
   const moveExercise=(id:string,delta:number)=>updateSplit(s=>{if(!s)return s;const i=s.exercises.findIndex(e=>e.id===id),j=i+delta;if(i<0||j<0||j>=s.exercises.length)return s;const exercises=[...s.exercises];[exercises[i],exercises[j]]=[exercises[j],exercises[i]];return {...s,exercises};});
   const duplicateExercise=(id:string)=>{if(!draft||!split)return;changeDraft(duplicateTrainerExercise(draft,split.id,id));};
@@ -206,13 +202,13 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
     catch{ /* ignore cancel */ }
   };
 
-  return <div role="dialog" aria-modal="true" aria-label="Espaço do personal" className="fixed inset-0 z-[65] bg-[#FAFAF9] dark:bg-[#0D0D0E] text-stone-900 dark:text-zinc-100 overflow-y-auto">
+  return <div role="dialog" aria-modal="true" aria-label="Espaço do personal" className="fixed inset-0 z-[65] bg-white dark:bg-[#0A0A0A] text-neutral-900 dark:text-neutral-100 overflow-y-auto">
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-20 space-y-5">
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <p className="text-xs text-teal-700 dark:text-teal-400 font-medium">Espaço do personal</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Espaço do personal</p>
           <h1 className="text-xl sm:text-2xl font-bold">Meus alunos e fichas</h1>
-          <p className="text-xs text-stone-500">Monte fichas rápidas, baixe em PDF ou envie convites. O aluno mantém seu próprio histórico.</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">Monte fichas rápidas, baixe em PDF ou envie convites. O aluno mantém seu próprio histórico.</p>
         </div>
         <div className="flex gap-2">
           <button className={smallButton} onClick={()=>void refresh()}><RefreshCw size={14}/> Atualizar</button>
@@ -220,22 +216,22 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
         </div>
       </header>
       {error&&<p role="alert" className="border border-red-300 text-red-700 dark:text-red-300 rounded-xl p-3 text-xs">{error}</p>}
-      {message&&<p role="status" className="text-xs text-teal-700 dark:text-teal-300">{message}</p>}
+      {message&&<p role="status" className="text-xs text-neutral-700 dark:text-neutral-300 font-medium">{message}</p>}
 
       <div className="grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] gap-4">
         <aside className="space-y-2.5">
-          <button type="button" className="w-full min-h-11 bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors" onClick={()=>{setCreatingOpen(v=>!v);setNewSourceId(selected?.id??'');}} disabled={busy||saving}>
+          <button type="button" className="w-full min-h-11 bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors" onClick={()=>{setCreatingOpen(v=>!v);setNewSourceId(selected?.id??'');}} disabled={busy||saving}>
             <Plus size={16}/> Nova ficha / aluno
           </button>
 
           {creatingOpen && (
-            <form onSubmit={createPlanFromForm} className="rounded-xl border border-teal-600/40 bg-white dark:bg-[#171719] p-3 space-y-2.5">
-              <label className="block text-xs text-stone-600 dark:text-zinc-400">
+            <form onSubmit={createPlanFromForm} className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#171717] p-3 space-y-2.5">
+              <label className="block text-xs text-neutral-600 dark:text-neutral-400">
                 Nome do aluno
                 <input autoFocus required maxLength={140} className={entry+' mt-1'} placeholder="Ex.: Ana Paula" value={newStudentName} onChange={e=>setNewStudentName(e.target.value)}/>
               </label>
               {records.length>0 && (
-                <label className="block text-xs text-stone-600 dark:text-zinc-400">
+                <label className="block text-xs text-neutral-600 dark:text-neutral-400">
                   Começar a partir de
                   <select className={entry+' mt-1'} value={newSourceId} onChange={e=>setNewSourceId(e.target.value)}>
                     <option value="">Ficha em branco</option>
@@ -245,58 +241,58 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
               )}
               <div className="flex gap-2 justify-end">
                 <button type="button" className={smallButton} onClick={()=>setCreatingOpen(false)}>Cancelar</button>
-                <button type="submit" disabled={busy||!newStudentName.trim()} className="min-h-10 px-3 rounded-xl bg-teal-700 text-white text-xs font-semibold disabled:opacity-40">Criar</button>
+                <button type="submit" disabled={busy||!newStudentName.trim()} className="min-h-10 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold disabled:opacity-40">Criar</button>
               </div>
             </form>
           )}
 
           {records.length>2 && (
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"/>
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"/>
               <input aria-label="Buscar aluno ou ficha" className={entry+' pl-8 text-xs'} placeholder="Buscar aluno ou ficha..." value={studentQuery} onChange={e=>setStudentQuery(e.target.value)}/>
             </div>
           )}
 
-          {loading?<p className="text-xs text-stone-500 p-3">Carregando fichas…</p>:(records.length===0?<p className="text-xs text-stone-500 p-3">Nenhum aluno ainda. Crie a primeira ficha.</p>:filteredRecords.length===0?<p className="text-xs text-stone-500 p-3">Nenhum aluno encontrado para "{studentQuery}".</p>:filteredRecords.map(rec=>(
-            <button key={rec.id} disabled={saving||dirty} onClick={()=>openRecord(rec)} className={`w-full text-left p-3 rounded-xl border transition-colors ${selected?.id===rec.id?'border-teal-600 bg-teal-50/70 dark:bg-teal-950/30':'border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#171719]'}`}>
+          {loading?<p className="text-xs text-neutral-500 p-3">Carregando fichas…</p>:(records.length===0?<p className="text-xs text-neutral-500 p-3">Nenhum aluno ainda. Crie a primeira ficha.</p>:filteredRecords.length===0?<p className="text-xs text-neutral-500 p-3">Nenhum aluno encontrado para "{studentQuery}".</p>:filteredRecords.map(rec=>(
+            <button key={rec.id} disabled={saving||dirty} onClick={()=>openRecord(rec)} className={`w-full text-left p-3 rounded-xl border transition-colors ${selected?.id===rec.id?'border-neutral-900 dark:border-white bg-neutral-100 dark:bg-neutral-900':'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717]'}`}>
               <span className="text-sm font-semibold block truncate">{rec.student_name}</span>
-              <span className="text-xs text-stone-500 truncate block">{rec.plan.planTitle} · {rec.plan.splits.length} {rec.plan.splits.length===1?'treino':'treinos'}</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400 truncate block">{rec.plan.planTitle} · {rec.plan.splits.length} {rec.plan.splits.length===1?'treino':'treinos'}</span>
             </button>
           )))}
         </aside>
 
         <section className="min-w-0 space-y-4">
-          {!draft||!selected?<div className="rounded-2xl border border-dashed p-9 text-center text-sm text-stone-500"><UserRound className="mx-auto mb-3"/> Selecione um aluno ou crie uma ficha. Seus treinos pessoais não serão alterados.</div>:<>
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#171719] border border-stone-200 dark:border-zinc-800 space-y-3">
+          {!draft||!selected?<div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 p-9 text-center text-sm text-neutral-500 dark:text-neutral-400"><UserRound className="mx-auto mb-3"/> Selecione um aluno ou crie uma ficha. Seus treinos pessoais não serão alterados.</div>:<>
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-800 space-y-3">
               <div className="flex gap-2 items-center justify-between flex-wrap">
                 <strong className="text-sm">Ficha de {draft.studentName}</strong>
-                <span className={`text-xs ${dirty?'text-amber-700 dark:text-amber-400':'text-teal-700 dark:text-teal-300'}`}>{saving?'Salvando…':dirty?'Alterações pendentes':'Salva no Supabase'}</span>
+                <span className={`text-xs ${dirty?'text-amber-700 dark:text-amber-400':'text-neutral-700 dark:text-neutral-300'}`}>{saving?'Salvando…':dirty?'Alterações pendentes':'Salva na nuvem'}</span>
               </div>
               <div className="grid sm:grid-cols-2 gap-2">
-                <label className="text-xs text-stone-500">Nome do aluno<input className={entry+' mt-1'} value={draft.studentName} maxLength={140} onChange={e=>changeDraft({...draft,studentName:e.target.value})}/></label>
-                <label className="text-xs text-stone-500">E-mail do aluno (opcional; restringe o convite)<input className={entry+' mt-1'} type="email" value={studentEmail} placeholder="aluno@gmail.com" onChange={e=>changeEmail(e.target.value)}/></label>
-                <label className="text-xs text-stone-500">Título da ficha<input className={entry+' mt-1'} value={draft.planTitle} maxLength={180} onChange={e=>changeDraft({...draft,planTitle:e.target.value})}/></label>
-                <label className="text-xs text-stone-500">Objetivo<input className={entry+' mt-1'} value={draft.goal??''} onChange={e=>changeDraft({...draft,goal:e.target.value})}/></label>
+                <label className="text-xs text-neutral-500 dark:text-neutral-400">Nome do aluno<input className={entry+' mt-1'} value={draft.studentName} maxLength={140} onChange={e=>changeDraft({...draft,studentName:e.target.value})}/></label>
+                <label className="text-xs text-neutral-500 dark:text-neutral-400">E-mail do aluno (opcional; restringe o convite)<input className={entry+' mt-1'} type="email" value={studentEmail} placeholder="aluno@gmail.com" onChange={e=>changeEmail(e.target.value)}/></label>
+                <label className="text-xs text-neutral-500 dark:text-neutral-400">Título da ficha<input className={entry+' mt-1'} value={draft.planTitle} maxLength={180} onChange={e=>changeDraft({...draft,planTitle:e.target.value})}/></label>
+                <label className="text-xs text-neutral-500 dark:text-neutral-400">Objetivo<input className={entry+' mt-1'} value={draft.goal??''} onChange={e=>changeDraft({...draft,goal:e.target.value})}/></label>
               </div>
               <div className="flex gap-2 flex-wrap">
-                <button type="button" className="min-h-10 px-3 rounded-xl bg-stone-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5" onClick={()=>setExportingPdf(true)}>
+                <button type="button" className="min-h-10 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-1.5" onClick={()=>setExportingPdf(true)}>
                   <FileDown size={14}/> Baixar PDF
                 </button>
                 <button type="button" className={smallButton} disabled={dirty||saving||busy} onClick={()=>void duplicateCurrentForStudent()}><CopyPlus size={14}/> Duplicar para aluno</button>
                 <button type="button" className={smallButton} onClick={()=>setImporting(true)}><Import size={14}/> Importar PDF/texto</button>
                 <button type="button" className={smallButton} disabled={!dirty||saving} onClick={()=>void save()}><Save size={14}/> Salvar agora</button>
                 <button type="button" className={smallButton} disabled={dirty||saving} onClick={usePersonal}><BookOpen size={14}/> Usar na minha conta</button>
-                <button type="button" className={smallButton+' text-red-600'} disabled={dirty||saving} onClick={()=>void remove()}><Trash2 size={14}/> Excluir ficha</button>
+                <button type="button" className={smallButton+' text-red-600 dark:text-red-400'} disabled={dirty||saving} onClick={()=>void remove()}><Trash2 size={14}/> Excluir ficha</button>
               </div>
 
-              <div className="border-t dark:border-zinc-800 pt-3 space-y-2">
+              <div className="border-t border-neutral-200 dark:border-neutral-800 pt-3 space-y-2">
                 <div className="flex items-center gap-2 justify-between flex-wrap">
                   <h3 className="text-sm font-semibold">Enviar para o aluno</h3>
-                  <button disabled={busy||saving||dirty} className="min-h-10 px-4 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-40" onClick={()=>void send()}>
+                  <button disabled={busy||saving||dirty} className="min-h-10 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-40" onClick={()=>void send()}>
                     <Link2 size={14}/> Criar convite
                   </button>
                 </div>
-                <p className="text-xs text-stone-500">O aluno abre o link e escolhe importar para a própria conta, sem perder o histórico anterior.</p>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">O aluno abre o link e escolhe importar para a própria conta, sem perder o histórico anterior.</p>
                 {generatedLink&&(
                   <div className="flex flex-wrap gap-2">
                     <input aria-label="Link de convite" readOnly value={generatedLink} className={entry+' flex-1 min-w-[200px] text-xs font-mono'}/>
@@ -306,9 +302,9 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
                   </div>
                 )}
                 {splitOffers.filter(o=>!o.revoked_at&&new Date(o.expires_at).getTime()>Date.now()).map(o=>(
-                  <div key={o.id} className="flex justify-between items-center text-xs text-stone-500 gap-2">
+                  <div key={o.id} className="flex justify-between items-center text-xs text-neutral-500 dark:text-neutral-400 gap-2">
                     <span>Convite ativo · {o.recipient_email||'Link aberto'} · vence {new Date(o.expires_at).toLocaleDateString('pt-BR')}</span>
-                    <button type="button" className="text-red-600" onClick={()=>void deleteOffer(o.id)}>Revogar</button>
+                    <button type="button" className="text-red-600 dark:text-red-400" onClick={()=>void deleteOffer(o.id)}>Revogar</button>
                   </div>
                 ))}
               </div>
@@ -316,7 +312,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
 
             <div className="flex gap-2 overflow-x-auto pb-1">
               {draft.splits.map(s=>(
-                <button key={s.id} type="button" className={`min-h-10 px-3 rounded-xl whitespace-nowrap text-xs font-semibold border ${split?.id===s.id?'border-teal-700 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300':'border-stone-200 dark:border-zinc-800'}`} onClick={()=>{setActiveSplitId(s.id);setActiveExerciseId(s.exercises[0]?.id??'');}}>
+                <button key={s.id} type="button" className={`min-h-10 px-3 rounded-xl whitespace-nowrap text-xs font-semibold border ${split?.id===s.id?'border-neutral-900 dark:border-white bg-neutral-900 dark:bg-white text-white dark:text-neutral-950':'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300'}`} onClick={()=>{setActiveSplitId(s.id);setActiveExerciseId(s.exercises[0]?.id??'');}}>
                   {s.code} ({s.exercises.length})
                 </button>
               ))}
@@ -327,53 +323,53 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
 
             {split&&<div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4">
               <div className="space-y-3">
-                <div className="p-3 bg-white dark:bg-[#171719] border rounded-xl dark:border-zinc-800 space-y-2">
+                <div className="p-3 bg-white dark:bg-[#171717] border border-neutral-200 rounded-xl dark:border-neutral-800 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong>{split.code} — {split.title}</strong>
                     <div className="flex flex-wrap gap-2 items-center">
-                      <button type="button" className="text-teal-700 dark:text-teal-300 text-xs font-medium" onClick={()=>{const v=window.prompt('Nome deste treino',split.title);if(v?.trim())updateSplit(s=>s?{...s,title:v.trim()}:s);}}>Renomear</button>
-                      <button type="button" className="text-teal-700 dark:text-teal-300 text-xs font-medium" onClick={()=>{const next=duplicateTrainerSplit(draft,split.id);changeDraft(next);const created=next.splits[resolvedSplitIndex+1];if(created)setActiveSplitId(created.id);}}>Duplicar treino</button>
+                      <button type="button" className="text-neutral-900 dark:text-neutral-100 underline underline-offset-2 text-xs font-medium" onClick={()=>{const v=window.prompt('Nome deste treino',split.title);if(v?.trim())updateSplit(s=>s?{...s,title:v.trim()}:s);}}>Renomear</button>
+                      <button type="button" className="text-neutral-900 dark:text-neutral-100 underline underline-offset-2 text-xs font-medium" onClick={()=>{const next=duplicateTrainerSplit(draft,split.id);changeDraft(next);const created=next.splits[resolvedSplitIndex+1];if(created)setActiveSplitId(created.id);}}>Duplicar treino</button>
                       {draft.splits.length>1&&<>
-                        <button type="button" disabled={resolvedSplitIndex===0} className="text-xs text-stone-600 dark:text-zinc-300 disabled:opacity-40" onClick={()=>changeDraft(reorderTrainerSplits(draft,resolvedSplitIndex,resolvedSplitIndex-1))}>Mover ←</button>
-                        <button type="button" disabled={resolvedSplitIndex===draft.splits.length-1} className="text-xs text-stone-600 dark:text-zinc-300 disabled:opacity-40" onClick={()=>changeDraft(reorderTrainerSplits(draft,resolvedSplitIndex,resolvedSplitIndex+1))}>Mover →</button>
-                        <button type="button" className="text-xs text-red-600" onClick={()=>{if(!window.confirm('Excluir esta divisão?'))return;changeDraft({...draft,splits:draft.splits.filter(s=>s.id!==split.id)});setActiveSplitId(draft.splits.find(s=>s.id!==split.id)?.id??'');}}>Remover</button>
+                        <button type="button" disabled={resolvedSplitIndex===0} className="text-xs text-neutral-600 dark:text-neutral-300 disabled:opacity-40" onClick={()=>changeDraft(reorderTrainerSplits(draft,resolvedSplitIndex,resolvedSplitIndex-1))}>Mover ←</button>
+                        <button type="button" disabled={resolvedSplitIndex===draft.splits.length-1} className="text-xs text-neutral-600 dark:text-neutral-300 disabled:opacity-40" onClick={()=>changeDraft(reorderTrainerSplits(draft,resolvedSplitIndex,resolvedSplitIndex+1))}>Mover →</button>
+                        <button type="button" className="text-xs text-red-600 dark:text-red-400" onClick={()=>{if(!window.confirm('Excluir esta divisão?'))return;changeDraft({...draft,splits:draft.splits.filter(s=>s.id!==split.id)});setActiveSplitId(draft.splits.find(s=>s.id!==split.id)?.id??'');}}>Remover</button>
                       </>}
                     </div>
                   </div>
-                  <label className="block text-xs text-stone-500">Foco<input className={entry+' mt-1'} value={split.focus} onChange={e=>updateSplit(s=>s?{...s,focus:e.target.value}:s)}/></label>
+                  <label className="block text-xs text-neutral-500 dark:text-neutral-400">Foco<input className={entry+' mt-1'} value={split.focus} onChange={e=>updateSplit(s=>s?{...s,focus:e.target.value}:s)}/></label>
                 </div>
 
                 <button type="button" className={smallButton} onClick={()=>setAdding(true)}><Plus size={14}/> Adicionar exercício</button>
-                {split.exercises.length===0&&<p className="text-sm text-stone-500 border border-dashed rounded-xl p-5">Treino vazio. Adicione exercícios pelo catálogo ou importe uma ficha.</p>}
+                {split.exercises.length===0&&<p className="text-sm text-neutral-500 dark:text-neutral-400 border border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl p-5">Treino vazio. Adicione exercícios pelo catálogo ou importe uma ficha.</p>}
 
                 {split.exercises.map((ex,i)=>{
                   const isFocused=activeExercise?.id===ex.id;
                   return (
-                    <div key={ex.id} className={`rounded-xl p-3 border bg-white dark:bg-[#171719] space-y-2.5 ${isFocused?'border-teal-600 bg-teal-50/20 dark:bg-teal-950/15':'border-stone-200 dark:border-zinc-800'}`}>
+                    <div key={ex.id} className={`rounded-xl p-3 border bg-white dark:bg-[#171717] space-y-2.5 ${isFocused?'border-neutral-900 dark:border-white bg-neutral-50 dark:bg-neutral-900/60':'border-neutral-200 dark:border-neutral-800'}`}>
                       <div className="flex gap-2 items-start">
                         <button type="button" className="text-left flex-1 min-w-0" onClick={()=>setActiveExerciseId(ex.id)}>
                           <p className="font-semibold text-sm">{i+1}. {ex.name}</p>
-                          <p className="text-xs text-stone-500 mt-0.5">{prescriptionHeadline(ex)} · {recoveryHeadline(ex)} · {ex.equipment||'Equipamento a confirmar'}</p>
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{prescriptionHeadline(ex)} · {recoveryHeadline(ex)} · {ex.equipment||'Equipamento a confirmar'}</p>
                         </button>
                         <div className="flex gap-1 flex-wrap shrink-0">
                           <button type="button" className={smallButton} title="Duplicar exercício" aria-label={`Duplicar ${ex.name}`} onClick={()=>duplicateExercise(ex.id)}><CopyPlus size={14}/></button>
                           <button type="button" className={smallButton} disabled={i===0} aria-label={"Mover "+ex.name+" para cima"} onClick={()=>moveExercise(ex.id,-1)}><ArrowUp size={14}/></button>
                           <button type="button" className={smallButton} disabled={i===split.exercises.length-1} aria-label={"Mover "+ex.name+" para baixo"} onClick={()=>moveExercise(ex.id,1)}><ArrowDown size={14}/></button>
                           <button type="button" className={smallButton} aria-label="Editar exercício" title="Editar exercício" onClick={()=>setEditing(ex)}><Pencil size={14}/></button>
-                          <button type="button" className={smallButton+' text-red-600'} aria-label={`Remover ${ex.name}`} title="Remover exercício" onClick={()=>removeExercise(ex)}><Trash2 size={13}/></button>
+                          <button type="button" className={smallButton+' text-red-600 dark:text-red-400'} aria-label={`Remover ${ex.name}`} title="Remover exercício" onClick={()=>removeExercise(ex)}><Trash2 size={13}/></button>
                         </div>
                       </div>
                       {isFocused && (
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-stone-100 dark:border-zinc-800">
-                          <label className="text-[11px] text-stone-500">
+                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+                          <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
                             Séries
                             <input type="number" min={1} max={30} className={entry+' mt-0.5 font-mono'} value={ex.sets} onChange={e=>patchExerciseInline(ex,{sets:Math.max(1,Math.min(30,Math.floor(Number(e.target.value)||1)))})}/>
                           </label>
-                          <label className="text-[11px] text-stone-500">
+                          <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
                             Reps / tempo
                             <input type="text" maxLength={100} className={entry+' mt-0.5 font-mono'} value={ex.reps} onChange={e=>patchExerciseInline(ex,{reps:e.target.value})}/>
                           </label>
-                          <label className="text-[11px] text-stone-500">
+                          <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
                             Descanso (s)
                             <input type="number" min={0} max={36000} className={entry+' mt-0.5 font-mono'} value={ex.restSeconds} onChange={e=>patchExerciseInline(ex,{restSeconds:Math.max(0,Math.min(36000,Math.floor(Number(e.target.value)||0))),restLabel:undefined})}/>
                           </label>
@@ -385,7 +381,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
               </div>
 
               <aside>
-                {activeExercise?<ExerciseDetailPanel exercise={activeExercise} progress={getExerciseProgress({},activeExercise)} selectedIndex={activeExerciseIndex>=0?activeExerciseIndex:undefined} totalExercises={split.exercises.length} readOnly onStartRest={()=>{}} onWeightChange={()=>{}}/>:<div className="rounded-xl p-5 border text-sm text-stone-500">Selecione um exercício para conferir a execução.</div>}
+                {activeExercise?<ExerciseDetailPanel key={activeExercise.id} exercise={activeExercise} progress={getExerciseProgress({},activeExercise)} selectedIndex={activeExerciseIndex>=0?activeExerciseIndex:undefined} totalExercises={split.exercises.length} readOnly onStartRest={()=>{}} onWeightChange={()=>{}}/>:<div className="rounded-xl p-5 border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 dark:text-neutral-400">Selecione um exercício para conferir a execução.</div>}
               </aside>
             </div>}
           </>}
@@ -396,6 +392,6 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
     {adding&&split&&<AddExerciseModal isOpen splitCode={split.code} onClose={()=>setAdding(false)} onAdd={ex=>{updateSplit(s=>s?{...s,exercises:[...s.exercises,ex]}:s);setActiveExerciseId(ex.id);}}/>}
     {editing&&<EditExerciseModal exercise={editing} onSave={updateExercise} onClose={()=>setEditing(null)}/>}
     {importing&&<ImportModal isOpen={true} onClose={()=>setImporting(false)} onApplyPlan={handleImported}/>}
-    {exportingPdf&&draft&&<ExportPdfModal open={exportingPdf} plan={draft} onClose={()=>setExportingPdf(false)}/>}
+    {exportingPdf&&draft&&<ExportPdfModal open={exportingPdf} plan={draft} userId={userId} activeSplitId={split?.id} onClose={()=>setExportingPdf(false)}/>}
   </div>;
 }

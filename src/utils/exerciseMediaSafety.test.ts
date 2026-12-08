@@ -23,3 +23,11 @@ test('manual rename discards media but keeps the training prescription',()=>{
   assert.equal(value.reps,'10');
   assert.equal(value.notes,'Nota preservada');
 });
+test('editing exercise with compatible equipment preserves verified visual and instructions',()=>{
+  const cableTpl: ExerciseTemplate={id:'puxada-triangulo',name:'Puxada fechada com triângulo',englishName:'Close-Grip Lat Pulldown',aliases:[],equipment:'Polia',compatibleEquipment:['Máquina'],primaryMuscles:['lats'],secondaryMuscles:['biceps'],imagePaths:['Close-Grip_Front_Lat_Pulldown/0.jpg','Close-Grip_Front_Lat_Pulldown/1.jpg'],steps:['Segure o triângulo'],tip:'Controle a descida'};
+  const prevCable: WorkoutExercise={id:'b-1',name:'Puxada fechada com triângulo',templateId:'puxada-triangulo',visualEquipment:'Polia',equipment:'Máquina',sets:4,reps:'5',restSeconds:180,steps:['Segure o triângulo'],imagePaths:cableTpl.imagePaths};
+  const edited=sanitizeEditedExercise(prevCable,{...prevCable,sets:5,notes:'Nova nota'},cableTpl);
+  assert.equal(edited.templateId,'puxada-triangulo');
+  assert.deepEqual(edited.imagePaths,cableTpl.imagePaths);
+  assert.equal(edited.notes,'Nova nota');
+});

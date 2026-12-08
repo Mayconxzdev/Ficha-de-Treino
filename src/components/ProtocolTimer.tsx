@@ -68,38 +68,38 @@ export function ProtocolTimer({exercise,completedRounds,onCompleteRound}:Protoco
   const isWork=phase?.kind==='work';
   const currentRoundDone=phase?Boolean(completedRounds?.[phase.round]):false;
 
-  return <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-stone-50/60 dark:bg-zinc-900/50 p-3.5 space-y-3" aria-label="Cronômetro de intervalos">
+  return <div className="rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#202020] p-3.5 space-y-3" aria-label="Cronômetro de intervalos">
     <div className="flex flex-wrap justify-between items-center gap-2">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 px-2 py-0.5 text-[11px] font-semibold">
+        <span className="inline-flex items-center gap-1 rounded-lg bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950 px-2 py-0.5 text-[11px] font-semibold">
           <Timer size={13}/> {protocolTitle}
         </span>
-        <span className="text-xs font-medium text-stone-700 dark:text-zinc-200 truncate">{summaryParts}</span>
+        <span className="text-xs font-medium text-neutral-800 dark:text-neutral-200 truncate">{summaryParts}</span>
       </div>
-      <span className="text-[11px] text-stone-500 dark:text-zinc-400 tabular-nums">{durationLabel(total)} total</span>
+      <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">{durationLabel(total)} total</span>
     </div>
 
     {started?(
       <div className="space-y-3">
-        <div className={`rounded-xl px-3.5 py-3 border ${done?'border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30':isWork?'border-teal-300 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/25':'border-amber-300/80 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/20'}`}>
+        <div className={`rounded-xl px-3.5 py-3 border ${done?'border-neutral-900 dark:border-neutral-100 bg-white dark:bg-[#171717]':isWork?'border-neutral-900 dark:border-neutral-200 bg-white dark:bg-[#171717]':'border-neutral-300 dark:border-[#303030] bg-neutral-100 dark:bg-[#1A1A1A]'}`}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className={`text-xs font-semibold ${done||isWork?'text-teal-800 dark:text-teal-300':'text-amber-800 dark:text-amber-300'}`} role="status">
+              <p className={`text-xs font-semibold ${done||isWork?'text-neutral-900 dark:text-neutral-100':'text-neutral-600 dark:text-neutral-300'}`} role="status">
                 {done?'Cronômetro concluído':`${p.rowName} ${phase.round+1} de ${p.rows.length} · ${isWork?'Esforço':'Recuperação'}`}
               </p>
-              <p className="font-mono text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight text-stone-900 dark:text-zinc-100 mt-0.5" aria-label="Tempo restante">
+              <p className="font-mono text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight text-neutral-900 dark:text-neutral-50 mt-0.5" aria-label="Tempo restante">
                 {formatRestTime(pos.remaining)}
               </p>
             </div>
             <div className="flex gap-1.5 shrink-0">
-              <button type="button" onClick={running?pause:start} className="min-h-11 px-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-stone-100 dark:hover:bg-zinc-800">
+              <button type="button" onClick={running?pause:start} className="min-h-11 px-3 rounded-xl border border-neutral-300 dark:border-[#303030] bg-white dark:bg-[#202020] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-[#2A2A2A]">
                 {running?<Pause size={15}/>:<Play size={15}/>}
                 <span>{running?'Pausar':done?'Repetir':'Continuar'}</span>
               </button>
-              {!done&&<button type="button" onClick={skipPhase} aria-label="Pular etapa atual" title="Pular etapa" className="min-h-11 min-w-11 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 grid place-items-center hover:bg-stone-100 dark:hover:bg-zinc-800">
+              {!done&&<button type="button" onClick={skipPhase} aria-label="Pular etapa atual" title="Pular etapa" className="min-h-11 min-w-11 rounded-xl border border-neutral-300 dark:border-[#303030] bg-white dark:bg-[#202020] grid place-items-center hover:bg-neutral-100 dark:hover:bg-[#2A2A2A]">
                 <SkipForward size={15}/>
               </button>}
-              <button type="button" onClick={reset} aria-label="Reiniciar cronômetro de intervalos" title="Reiniciar" className="min-h-11 min-w-11 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 grid place-items-center hover:bg-stone-100 dark:hover:bg-zinc-800">
+              <button type="button" onClick={reset} aria-label="Reiniciar cronômetro de intervalos" title="Reiniciar" className="min-h-11 min-w-11 rounded-xl border border-neutral-300 dark:border-[#303030] bg-white dark:bg-[#202020] grid place-items-center hover:bg-neutral-100 dark:hover:bg-[#2A2A2A]">
                 <RotateCcw size={15}/>
               </button>
             </div>
@@ -107,21 +107,21 @@ export function ProtocolTimer({exercise,completedRounds,onCompleteRound}:Protoco
           <div className="mt-2.5 grid gap-1" style={{gridTemplateColumns:`repeat(${phases.length}, minmax(0, 1fr))`}} aria-hidden="true">
             {phases.map((item,idx)=>{
               const filled=done||idx<pos.index?100:idx===pos.index?Math.min(100,Math.round(((item.seconds-pos.remaining)/Math.max(1,item.seconds))*100)):0;
-              return <div key={idx} className="h-1.5 rounded-full bg-stone-200/90 dark:bg-zinc-800 overflow-hidden">
-                <div className={`h-full transition-[width] duration-200 ${item.kind==='work'?'bg-teal-600 dark:bg-teal-400':'bg-amber-500 dark:bg-amber-400'}`} style={{width:`${filled}%`}}/>
+              return <div key={idx} className="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                <div className={`h-full transition-[width] duration-200 ${item.kind==='work'?'bg-neutral-900 dark:bg-neutral-100':'bg-neutral-400 dark:bg-neutral-500'}`} style={{width:`${filled}%`}}/>
               </div>;
             })}
           </div>
         </div>
-        {!done&&onCompleteRound&&!currentRoundDone&&<button type="button" onClick={()=>onCompleteRound(phase.round)} className="w-full min-h-11 rounded-xl border border-teal-600/40 dark:border-teal-500/40 bg-white dark:bg-zinc-900 text-teal-800 dark:text-teal-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-teal-50 dark:hover:bg-teal-950/30">
+        {!done&&onCompleteRound&&!currentRoundDone&&<button type="button" onClick={()=>onCompleteRound(phase.round)} className="w-full min-h-11 rounded-xl border border-neutral-900 dark:border-neutral-200 bg-white dark:bg-[#171717] text-neutral-900 dark:text-neutral-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-[#262626]">
           <Check size={15}/> Marcar {p.rowName.toLowerCase()} {phase.round+1} como feito
         </button>}
       </div>
     ):(
-      <button type="button" onClick={start} className="w-full min-h-11 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors">
+      <button type="button" onClick={start} className="w-full min-h-11 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-950 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors">
         <Play size={15}/> Iniciar {p.protocol==='tabata'?'Tabata':p.protocol==='hiit'?'HIIT':'cronômetro'}
       </button>
     )}
-    <p className="text-[11px] text-stone-500 dark:text-zinc-400">O cronômetro guia o tempo; marque os blocos conforme concluir.</p>
+    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">O cronômetro guia o tempo; marque os blocos conforme concluir.</p>
   </div>;
 }

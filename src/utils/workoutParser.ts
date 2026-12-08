@@ -14,6 +14,7 @@ import type {
 import { detectExerciseExplanations } from './gymGlossary';
 
 import { normalizeText } from './textNormalization';
+import { isEquipmentCompatible } from './exerciseMediaSafety';
 export { normalizeText } from './textNormalization';
 
 const STOP_WORDS = new Set([
@@ -203,7 +204,7 @@ export function matchCatalogExercise(rawName: string): ExerciseTemplate | undefi
   const queryCoreTokens = queryTokens.filter((t) => !GENERIC_MODIFIER_TOKENS.has(t));
 
   for (const tpl of EXERCISE_CATALOG) {
-    if (equipment && tpl.equipment !== equipment) continue;
+    if (equipment && !isEquipmentCompatible(tpl, equipment)) continue;
     if (!isAnatomyCompatible(norm, tpl)) continue;
 
     const candidates = [tpl.name, tpl.englishName, ...tpl.aliases];
@@ -973,9 +974,9 @@ export function parseWorkoutText(
       studentName: detectedStudent,
       goal: detectedGoal,
       cycle: detectedCycle,
-      planTitle: options?.sourceFileName
+      planTitle: (options?.sourceFileName
         ? options.sourceFileName.replace(/\.pdf$/i, '')
-        : 'Ficha personalizada',
+        : 'Ficha personalizada').trim().slice(0, 180) || 'Ficha personalizada',
       source: options?.source ?? 'text',
       sourceFileName: options?.sourceFileName,
       updatedAt: new Date().toISOString().slice(0, 10),

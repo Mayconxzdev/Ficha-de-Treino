@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {deflateSync} from 'node:zlib';
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const navy=[17,24,39],white=[255,255,255];
+const navy=[23,23,23],white=[255,255,255];
 const table=new Uint32Array(256);
 for(let n=0;n<256;n++){let c=n;for(let i=0;i<8;i++)c=(c&1)?0xedb88320^(c>>>1):(c>>>1);table[n]=c>>>0;}
 function crc32(buffer){let crc=0xffffffff;for(const b of buffer)crc=table[(crc^b)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
@@ -72,9 +72,9 @@ function icon(size,maskable,opaque=false){
 const svgShapes=shapes.map(s=>{
  if(s[0]==='poly')return '<polygon points="'+s[1].map(p=>p.join(',')).join(' ')+'"/>';
  if(s[0]==='rect')return '<rect x="'+s[1]+'" y="'+s[2]+'" width="'+s[3]+'" height="'+s[4]+'" rx="'+s[5]+'"/>';
- return '<circle cx="'+s[1]+'" cy="'+s[2]+'" r="'+s[3]+'"'+(s[0]==='hole'?' fill="#111827"':'')+'/>';
+ return '<circle cx="'+s[1]+'" cy="'+s[2]+'" r="'+s[3]+'"'+(s[0]==='hole'?' fill="#171717"':'')+'/>';
 }).join('');
-const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="103" fill="#111827"/><g fill="#fff" transform="translate(256 256) scale(.94) translate(-277.5 -256)">'+svgShapes+'</g></svg>';
+const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="103" fill="#171717"/><g fill="#fff" transform="translate(256 256) scale(.94) translate(-277.5 -256)">'+svgShapes+'</g></svg>';
 await Promise.all([
  writeFile(join(root,'brand.svg'),svg+'\n'),
  writeFile(join(root,'icon-32.png'),icon(32,false)),

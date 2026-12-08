@@ -29,7 +29,7 @@ export function StageEditor({stages,baseFields,custom,onChange,onAddCustom}:{sta
    {s.fields===undefined?<button type="button" className={btn} onClick={()=>patch(s.id,{fields:s.purpose==='recovery'||s.purpose==='transition'?[]:baseFields.map(f=>({...f}))})}>Definir variáveis da etapa</button>:<><MetricSelectionEditor scope={'da etapa '+(i+1)} fields={s.fields} custom={custom} onChange={fields=>patch(s.id,{fields})} onAddCustom={f=>onAddCustom(f,stages.map(x=>x.id===s.id?{...x,fields:[...x.fields!,{id:f.id}]}:x))}/><button type="button" className={btn} onClick={()=>patch(s.id,{fields:undefined})}>Herdar variáveis da série</button></>}
   </div>}
  </div>)}
- {stages.length<30&&<button type="button" className={btn+' text-teal-700 dark:text-teal-300'} onClick={()=>{const id=crypto.randomUUID();onChange([...stages,{id,name:'Etapa '+(stages.length+1),purpose:'work',endCondition:{type:'manual'}}]);setOpen(id);}}>+ Adicionar etapa estruturada</button>}
+ {stages.length<30&&<button type="button" className={btn+' font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#262626]'} onClick={()=>{const id=crypto.randomUUID();onChange([...stages,{id,name:'Etapa '+(stages.length+1),purpose:'work',endCondition:{type:'manual'}}]);setOpen(id);}}>+ Adicionar etapa estruturada</button>}
  <p className="text-[11px] text-stone-500">As etapas são executadas na ordem, dentro de cada série. Podem ter métricas e término próprios. A recuperação não exige valores de execução por padrão.</p>
  </div>;
 }

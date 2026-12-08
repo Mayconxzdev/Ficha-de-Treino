@@ -8,12 +8,13 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 
 ## Missão A — Experiência de uso e design
 - **Estado:** `Validada`
-- **Objetivo:** Design limpo, consistente, responsivo (celular, tablet e desktop), tokens consolidados e painel lateral de demonstração sem ambiguidade visual.
+- **Objetivo:** Design monocromático preto e branco limpo, consistente, responsivo (celular, tablet e desktop), sem jargões técnicos na interface cotidiana e sem redundâncias.
 - **Alterações realizadas:**
-  - Tokens semânticos light/dark (`--tf-bg`, `--tf-surface`, `--tf-surface-muted`, `--tf-border`, `--tf-text`, `--tf-text-muted`, `--tf-accent`, `--tf-accent-soft`) e `::selection` em `src/index.css`.
-  - Indicador `Exercício selecionado · XX de YY` em `src/components/ExerciseDetailPanel.tsx` e destaque integral com rótulo `Em foco` em `src/components/ExerciseRow.tsx`.
-  - Ajuste do `aside` sticky e responsividade do cabeçalho tablet (`md` / `lg`) em `src/App.tsx`.
-- **Evidências:** Inspeção visual de capturas Playwright em `320px`, `390px`, `768px` e `1440px` (claro e escuro), sem overflow horizontal ou erros de página.
+  - Consolidação da paleta monocromática P&B (claro e escuro) em `src/index.css`, `index.html`, `public/manifest.webmanifest`, `scripts/generate-icons.mjs`, páginas HTML estáticas, modais e componentes principais, preservando a leitura anatômica no `MuscleMap`.
+  - Remoção do componente redundante `PrescriptionSummary` e da atribuição fixa de fotos fora dos créditos discretos.
+  - Indicador `Exercício selecionado · XX de YY` em `src/components/ExerciseDetailPanel.tsx`, destaque integral com rótulo `Em foco` em `src/components/ExerciseRow.tsx`, e correção de fechamento por `Escape` em modais e lightbox.
+  - Ajuste do `aside` sticky e responsividade do cabeçalho tablet (`md` / `lg`) em `src/App.tsx`, além de limpeza de jargão técnico em `DiaryModal`, `AuthGate` e `TrainerWorkspace`.
+- **Evidências:** Inspeção visual de capturas Playwright em `320px`, `390px`, `768px`, `1024px`, `1440px` e `1920px` (claro e escuro), sem overflow horizontal ou erros de página, e zero tokens residuais de cor de marca antiga no DOM.
 
 ## Missão B — Simplificar o treino ativo
 - **Estado:** `Validada`
@@ -33,27 +34,29 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 - **Estado:** `Validada`
 - **Objetivo:** Corrigir demonstrações ausentes (como a puxada fechada no Treino B) e auditar correspondências e licenças.
 - **Alterações realizadas:**
-  - `src/types/workout.ts` e `src/data/exerciseCatalog.ts`: suporte explícito a `compatibleEquipment` apenas para máquinas com cabo equivalentes (`Polia` / `Máquina` em `puxada-triangulo`, `puxada-aberta`, `remada-baixa`, `pulldown-bracos-estendidos`) e novos aliases PT-BR abreviados.
+  - `src/types/workout.ts`, `src/utils/exerciseMediaSafety.ts`, `src/data/exerciseCatalog.ts`, `src/utils/workoutParser.ts` e `src/utils/shareLink.ts`: suporte unificado a `compatibleEquipment` (`Polia` / `Máquina`), garantindo que edições compatíveis, importações e links preservem mídias e instruções verificadas.
+  - `src/data/exerciseMedia.ts` e `src/components/ExerciseVisualStage.tsx`: recuperação da alternância entre **Animação** (48 exercícios curados com vídeo MP4 CC-BY-SA 4.0 de `wger.de`, com `poster` imediato, controle de velocidade `1×`/`0,5×`, respeito a `prefers-reduced-motion` e pausa automática ao ocultar a aba) e **Passo a passo** (fotografias `free-exercise-db` com `object-contain`), com créditos discretos expansíveis e atribuição completa.
   - `src/data/defaultPlan.ts`: removida sobrescrita incompatível em `b-w2` e `b-1`.
-  - `src/utils/catalogAudit.test.ts`: testes de regressão cobrindo `Treino B`, fichas legadas e rejeição estrita de equipamentos incompatíveis.
+  - `src/utils/catalogAudit.test.ts` e `src/utils/exerciseMediaSafety.test.ts`: testes cobrindo `Treino B`, `Puxada fechada na máquina`, compatibilidade `Polia`/`Máquina`, rejeição estrita de equipamentos incompatíveis e integridade das 49 entradas de vídeo.
 - **Evidências:** `node scripts/catalog-health.mjs` (880 registros, 873 imagens válidas na revisão `1932bd844`) e `npx tsx scripts/check-curated-media.ts` (209 caminhos verificados, 0 ausentes).
 
 ## Missão E — Criação de fichas para alunos e personais
 - **Estado:** `Validada`
 - **Objetivo:** Editor rápido, duplicação de fichas/treinos/exercícios, reutilização de modelos, organização de alunos no Espaço do Personal e compartilhamento revisado.
 - **Alterações realizadas:**
-  - `src/trainer/planUtils.ts`: `duplicateTrainerSplit`, `duplicateTrainerExercise`, `reorderTrainerSplits`, `clonePlanAsNewStudent`.
+  - `src/trainer/planUtils.ts`: `duplicateTrainerSplit`, `duplicateTrainerExercise`, `reorderTrainerSplits`, `clonePlanAsNewStudent` e `patchTrainerExerciseInline` (edição inline segura preservando `customFields`, `stages`, `tempo`, `group`, `sideMode`, `targets` e duração durante digitação).
   - `src/components/AddExerciseModal.tsx`: modo contínuo `"Continuar adicionando"` com contador.
   - `src/trainer/TrainerWorkspace.tsx` e `src/components/ShareModal.tsx`: busca de alunos, criação com modelo, edição rápida inline, duplicação, PDF direto e compartilhamento via WhatsApp/nativo.
 - **Testes executados:** `src/trainer/planUtils.test.ts` e fluxo E2E completo do personal em `scripts/e2e-smoke.mjs`.
 
 ## Missão F — Exportação profissional em PDF
 - **Estado:** `Validada`
-- **Objetivo:** Exportação client-side em A4 com texto selecionável (versão compacta e ilustrada), lazy-loaded sem impactar o bundle inicial, compatível com reimportação pelo TreinoFicha.
+- **Objetivo:** Exportação client-side em A4 com texto selecionável acessível para qualquer usuário (`Baixar ficha em PDF`), versão compacta e ilustrada, ficha completa ou por divisão, lazy-loaded sem impactar o bundle inicial e compatível com reimportação.
 - **Alterações realizadas:**
   - `src/utils/pdfExporter.ts`, `src/utils/pdfPlanCodec.ts`, `src/components/ExportPdfModal.tsx`, `src/App.tsx`, `src/trainer/TrainerWorkspace.tsx`.
-  - Isolada em chunk próprio carregado sob demanda (`verify:bundle` mantido abaixo de 170 KiB gzip na entrada inicial).
-- **Testes executados:** `src/utils/pdfExporter.test.ts` (4/4) e download real de `.pdf` (`%PDF-`) validado via Playwright.
+  - Allowlist estrita na serialização (`sanitizePlanForExport` omitindo cargas realizadas, `sourceFileName` e campos extras), isolamento do nome do personal por `userId`, colapso de rodadas idênticas (Tabata/HIIT), expansão de séries heterogêneas e metas por bloco, normalização de `≥`/`≤`, aviso explícito acima de 65 KB no metadado embutido e fluxo seguro em dois passos para `NotAllowedError` no Web Share.
+  - Isolada em chunk próprio carregado sob demanda (`verify:bundle` em `166.1 KiB` gzip na entrada inicial).
+- **Testes executados:** `src/utils/pdfExporter.test.ts` e download real de `.pdf` (`%PDF-`) na área do usuário (divisão única) e na área do personal via Playwright.
 
 ## Missão G — Importação inteligente
 - **Estado:** `Validada`
@@ -80,13 +83,13 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 ## Missão K — Testes reais por perfis de usuários
 - **Estado:** `Validada`
 - **Objetivo:** Validar fluxos reais ponta a ponta em navegador com dados fictícios.
-- **Evidências:** Suíte automatizada (`172/172` testes) + `scripts/e2e-smoke.mjs` no Microsoft Edge/Chromium emulado (`320px`, `390px`, `768px`, `1440px`, claro e escuro, offline real e OCR local).
+- **Evidências:** Suíte automatizada (`178/178` testes aprovados) + `scripts/e2e-smoke.mjs` e auditoria Playwright complementar no Microsoft Edge (`320px`, `390px`, `768px`, `1024px`, `1440px`, `1920px`, claro e escuro, offline real, alternância Animação/Passo a passo, download PDF de aluno e personal, e OCR local).
 - **Limitações explicitadas:** Não houve execução em aparelhos físicos Android/iOS ou contas de produção; Firefox/WebKit locais não foram executados nesta máquina (cobertura local realizada em Chromium/Edge).
 
 ## Missão L — Revisão e publicação
 - **Estado:** `Implementada, aguardando validação`
 - **Objetivo:** Push da branch, abertura de PR, CI verde e confirmação do deploy no Netlify (`https://treinoficha.netlify.app/`).
-- **Próximo passo exato:** Executar push da branch `feat/missao-definitiva-treinoficha` e encaminhar integração/PR na `main`.
+- **Próximo passo exato:** Abrir/atualizar o Pull Request da branch `feat/missao-definitiva-treinoficha` para `main` no GitHub, conferir o CI/Deploy Preview e realizar o merge após revisão.
 
 ## Missão M — Documentação e continuidade
 - **Estado:** `Validada`

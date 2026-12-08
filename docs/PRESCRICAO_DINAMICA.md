@@ -27,4 +27,4 @@ Use dados de séries concluídas; o histórico agora distingue cardio, duração
 - A aplicação registra e organiza a prescrição; não prescreve intensidades, progressões de peso ou limites de esforço sem orientação do profissional.
 
 ## Verificação
-`src/utils/trainingPrescription.ts` centraliza regras; `intervalSchedule.ts` define a sequência; `PrescriptionEditor`, `PrescriptionSummary`, `SetTracker` e `SharedSetRows` reutilizam a interpretação. `trainingPrescription.test.ts` cobre a ficha de referência, métricas, recuperação, grupos, histórico, importação e compartilhamento. `scripts/e2e-smoke.mjs` inclui a criação/edição no personal com dados fictícios e os três protocolos em viewport estreito.
+`src/utils/trainingPrescription.ts` centraliza regras; `intervalSchedule.ts` define a sequência; `PrescriptionEditor`, `ExerciseDetailPanel`, `SetTracker` e `SharedSetRows` reutilizam a interpretação. `trainingPrescription.test.ts` cobre a ficha de referência, métricas, recuperação, grupos, histórico, importação e compartilhamento. `scripts/e2e-smoke.mjs` inclui a criação/edição no personal com dados fictícios e os três protocolos em viewport estreito.

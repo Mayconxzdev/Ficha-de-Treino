@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EXERCISE_CATALOG,resolveCatalogVisual} from '../data/exerciseCatalog';
+import {EXERCISE_CATALOG,findCatalogExerciseById,resolveCatalogVisual} from '../data/exerciseCatalog';
+import {VERIFIED_EXERCISE_VIDEOS,resolveExerciseVideo} from '../data/exerciseMedia';
 import {matchCatalogExercise} from './workoutParser';
 import {DEFAULT_WORKOUT_PLAN} from '../data/defaultPlan';
 import {encodeSharedPlan,decodeSharedPlan} from './shareLink';
@@ -50,8 +51,23 @@ test('default plan Treino B close-grip pulldown resolves demonstration and legac
  for(const bad of ['Halteres','Barra','Peso corporal'] as const){
   assert.equal(resolveCatalogVisual({name:'Puxada fechada',templateId:'puxada-triangulo',equipment:bad}),null);
  }
- // Abbreviations resolve accurately
+ // Abbreviations and compatible equipment labels resolve accurately
  assert.equal(matchCatalogExercise('Puxada fechada na máq.')?.id,'puxada-triangulo');
+ assert.equal(matchCatalogExercise('Puxada fechada na máquina')?.id,'puxada-triangulo');
+});
+test('verified CC-BY-SA 4.0 videos map strictly to existing catalog templates and compatible equipment',()=>{
+ const ids=Object.keys(VERIFIED_EXERCISE_VIDEOS);
+ assert.ok(ids.length>=40,'Expected verified CC video coverage');
+ for(const id of ids){
+  const asset=VERIFIED_EXERCISE_VIDEOS[id];
+  const tpl=findCatalogExerciseById(id);
+  assert.ok(tpl,`Video maps to missing template: ${id}`);
+  assert.equal(asset.equipment,tpl.equipment,`Equipment mismatch on video ${id}`);
+  assert.match(asset.url,/^https:\/\/wger\.de\/media\/exercise-video\//);
+  assert.ok(asset.author && asset.license && asset.licenseUrl);
+  assert.equal(resolveExerciseVideo({name:tpl.name,templateId:tpl.id,equipment:tpl.equipment})?.url,asset.url);
+  assert.equal(resolveExerciseVideo({name:tpl.name,templateId:tpl.id,equipment:'Kettlebell'}),null);
+ }
 });
 test('wide training techniques produce explicit instructions and correct selection',()=>{
  for(const method of ['straight','pyramid_up','pyramid_down','dropset','rest_pause','cluster','superset','giant_set','isometric','interval','failure','tempo','emom','amrap','myoreps','mechanical_dropset','gvt','fst7'] as const){
