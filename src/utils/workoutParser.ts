@@ -297,7 +297,7 @@ const EMOM_REGEX = /\bemom\s*(\d{1,2})\s*(?:min|minutos|')/i;
 const AMRAP_REGEX = /\bamrap\s*(\d{1,2})\s*(?:min|minutos|')/i;
 const HIIT_TIROS_REGEX = /(\d{1,2})\s*tiros?\s*(?:de\s*)?(\d{1,2}\s*(?:min|s|seg|m))/i;
 const MAX_REPS_REGEX = /(\d{1,2})\s*[x×]\s*(m[aá]x\.?|falha|at[eé]\s+a\s+falha)/i;
-const TIME_SETS_REGEX = /(\d{1,2})\s*[x×]\s*(\d{1,3})\s*(?:"|''|s|seg|min)\b(?:\s*(?:\/\s*lado|cada\s+lado))?/i;
+const TIME_SETS_REGEX = /(\d{1,2})\s*[x×]\s*(\d{1,3})\s*(?:"|''|(?:seg|min|s)\b)(?:\s*(?:\/\s*lado|cada\s+lado))?/i;
 const VERBOSE_SETS_REGEX =
   /(\d{1,2})\s*s[eé]ries?\s*(?:de\s*)?(\d{1,3}(?:\s*[-–/a]\s*\d{1,3})?)(?:\s*reps?|\s*repeti[cç][oõ]es)?/i;
 const SETS_REPS_REGEX =
@@ -672,6 +672,7 @@ export interface ParseResult {
   plan: WorkoutPlan;
   totalExercises: number;
   matchedVisuals: number;
+  warnings: string[];
 }
 
 export function parseWorkoutText(
@@ -688,6 +689,7 @@ export function parseWorkoutText(
   let currentPhase: ExercisePhase = 'workout';
   let totalExercises = 0;
   let matchedVisuals = 0;
+  const warnings: string[] = [];
   let detectedStudent = options?.studentName || 'Ficha personalizada';
   let detectedGoal: string | undefined;
   let detectedCycle: string | undefined;
@@ -823,14 +825,17 @@ export function parseWorkoutText(
       continue;
     }
 
-    const presc = parsePrescription(line);
-    const cleanedName = cleanExerciseName(line);
+    // Text from table cells may include column separators. Keep split headers above intact.
+    const exerciseLine=line.replace(/\|/g,' ').replace(/\s+/g,' ').trim();
+    const presc = parsePrescription(exerciseLine);
+    const cleanedName = cleanExerciseName(exerciseLine);
     const matchedTemplate = matchCatalogExercise(cleanedName);
 
     // Accept line as exercise if it has a prescription OR matches our verified catalog
     if ((presc.matched && cleanedName.length >= 3) || (matchedTemplate && cleanedName.length >= 4)) {
       const targetSplit = ensureSplit();
-      const rest = parseRestSeconds(line);
+      if(!presc.matched)warnings.push(`Sem séries/repetições identificadas: ${cleanedName}. Valor provisório 3×10–12; confira a ficha original.`);
+      const rest = parseRestSeconds(exerciseLine);
       const weightMatch = line.match(WEIGHT_REGEX);
       const speedMatch = line.match(SPEED_REGEX);
       const inclineMatch = line.match(INCLINE_REGEX);
@@ -921,5 +926,6 @@ export function parseWorkoutText(
     },
     totalExercises,
     matchedVisuals,
+    warnings,
   };
 }
