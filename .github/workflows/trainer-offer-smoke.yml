@@ -1,0 +1,25 @@
+name: Trainer Offers - Security Smoke
+on:
+  push:
+    branches: [feat/audit-personas-trainer-v6, main]
+    paths:
+      - 'src/trainer/**'
+      - 'supabase/functions/training-offer/**'
+      - '.github/workflows/trainer-offer-smoke.yml'
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Public preview rejects invalid, unknown and foreign-origin tokens
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://kdjfabewdldvcrharzzp.supabase.co/functions/v1/training-offer'
+          HEADERS=(-H 'Content-Type: application/json' -H 'Origin: https://treinoficha.netlify.app' -H 'apikey: sb_publishable_GIxAtOdfUpDHxCShQ-nmkg_e7tXVmcb')
+          status=$(curl --retry 2 -sS -o /tmp/offer-1.json -w '%{http_code}' "$URL" "${HEADERS[@]}" -d '{"action":"read","token":"invalid"}')
+          cat /tmp/offer-1.json; test "$status" = "400"
+          status=$(curl --retry 2 -sS -o /tmp/offer-2.json -w '%{http_code}' "$URL" "${HEADERS[@]}" -d '{"action":"read","token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
+          cat /tmp/offer-2.json; test "$status" = "404"
+          status=$(curl --retry 2 -sS -o /tmp/offer-3.json -w '%{http_code}' "$URL" -H 'Content-Type: application/json' -H 'Origin: https://not-trusted.example' -d '{"action":"read","token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
+          cat /tmp/offer-3.json; test "$status" = "403"
