@@ -1,0 +1,16 @@
+name: Catálogo aberto - revisão semanal
+on:
+  schedule:
+    - cron: '17 11 * * 1'
+  workflow_dispatch:
+jobs:
+  upstream-integrity:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/catalog-health.mjs

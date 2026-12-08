@@ -1,3 +1,22 @@
+# TreinoFicha — treine gratuitamente pelo site ou aplicativo
+
+**[ABRIR O TREINOFICHA · GRATUITO](https://treinoficha.netlify.app)**
+
+Qualquer pessoa pode entrar com Google, **importar ou criar sua ficha**, registrar
+séries e cargas, acompanhar a evolução e instalar o PWA no celular. Personal
+pode organizar fichas de vários alunos. **Não é necessário acessar o GitHub
+nem entender programação para usar.**
+
+O aplicativo não cobra mensalidade, não tem anúncios e foi concebido como
+projeto comunitário sem fins comerciais. O código original está sob licença
+MIT. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para colaborar,
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para os direitos de mídias,
+e [docs/CATALOGO_E_SUSTENTABILIDADE.md](docs/CATALOGO_E_SUSTENTABILIDADE.md)
+para manutenção responsável. Gratuidade depende dos limites da infraestrutura
+de terceiros; o serviço não deve prometer capacidade ilimitada.
+
+---
+
 # Minha Ficha — React + Vite + Supabase + Google OAuth
 
 Aplicativo em PT-BR para registrar exercícios, séries, cargas, histórico, evolução
@@ -15,7 +34,7 @@ os valores exatos dos campos que aparecem na tela do Netlify e o passo a passo
 para habilitar o login Google, incluindo os URLs exatos do Supabase.
 
 **Código já publicado:** https://github.com/Mayconxzdev/Ficha-de-Treino,
-na branch `main`. O GitHub Actions confirmou `npm install`, TypeScript,
+na branch `main`. O GitHub Actions confirmou `npm ci`, TypeScript,
 testes e `npm run build
 npm run verify:pwa` em 08/12/2026. Conecte o repositório ao Netlify
 com `main`, base vazia, `npm run build` e publicação `dist`.
@@ -35,7 +54,7 @@ A mídia não é mais inferida de exercício parecido; um catálogo extra aberto
 Node.js 22+, depois:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
