@@ -21,13 +21,16 @@ const allowedMuscles=new Set<MuscleGroup>([
 ]);
 const asMuscles=(list?:string[]):MuscleGroup[]=>list?.map(m=>m.trim().toLowerCase().replace(/\s+/g,'_')).filter((m):m is MuscleGroup=>allowedMuscles.has(m as MuscleGroup)) ?? [];
 export function convertOpenExercise(source:OpenExercise):ExerciseTemplate|null {
-  if(!source || !/^[A-Za-z0-9_-]{2,110}$/.test(source.id) || !source.name?.trim() || !Array.isArray(source.images) || !source.images.length)return null;
+  if(!source || typeof source.id !== 'string' || !/^[A-Za-z0-9_-]{2,110}$/.test(source.id) || typeof source.name !== 'string' || !source.name.trim() || !Array.isArray(source.images) || !source.images.length)return null;
+  const equipmentKey = typeof source.equipment === 'string' ? source.equipment.trim().toLowerCase() : '';
+  // Unknown equipment is not a valid safe demonstration: avoid inventing a machine/rope/bodyweight match.
+  if (!equipmentKey || !Object.prototype.hasOwnProperty.call(equipmentMap, equipmentKey)) return null;
   const paths=source.images.filter(p=>new RegExp('^[A-Za-z0-9_./-]+\\.(?:jpg|jpeg|png)$','i').test(p) && !p.includes('..'));
   if(!paths.length) return null;
   const steps=Array.isArray(source.instructions)?source.instructions.filter(x=>typeof x==='string').slice(0,3):[];
   return {
     id:`${EXTENDED_PREFIX}${source.id}`, name:source.name, englishName:source.name, aliases:[],
-    equipment:equipmentMap[source.equipment??'']??'Acessório',primaryMuscles:asMuscles(source.primaryMuscles),
+    equipment:equipmentMap[equipmentKey],primaryMuscles:asMuscles(source.primaryMuscles),
     secondaryMuscles:asMuscles(source.secondaryMuscles),imagePaths:[paths[0],paths[1]??paths[0]],
     steps:[steps[0]??'Confira a postura inicial na primeira foto.',steps[1]??'Compare a posição final com a segunda foto.',steps[2]??'Siga a prescrição do seu profissional.'],
     tip:'Fonte: free-exercise-db (Unlicense). Instruções originais em inglês; confirme execução e equipamento com seu treinador.',

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { loadExtendedCatalog } from '../data/extendedCatalog';
+import { mergeCatalogs } from '../data/catalogRegistry';
 import { EXERCISE_CATALOG, getExerciseImageUrls } from '../data/exerciseCatalog';
 import type { ExerciseTemplate, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
@@ -29,9 +30,9 @@ export function AddExerciseModal({
   const [reps, setReps] = useState('10–12');
   const [restSeconds, setRestSeconds] = useState(60);
 
+  const catalog = useMemo(() => mergeCatalogs(EXERCISE_CATALOG, extra), [extra]);
   const filtered = useMemo(() => {
     const q = normalizeText(query);
-    const catalog=[...EXERCISE_CATALOG,...extra];
     if (!q) return catalog.slice(0,130);
     return catalog.filter((item) => {
       const hay = normalizeText(
@@ -45,7 +46,7 @@ export function AddExerciseModal({
       );
       return hay.includes(q);
     }).slice(0,160);
-  }, [query, extra]);
+  }, [query, catalog]);
 
   if (!isOpen) return null;
 
@@ -89,7 +90,7 @@ export function AddExerciseModal({
               Adicionar ao {splitCode}
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
-              Catálogo em PT-BR + base aberta ampliada ({EXERCISE_CATALOG.length + extra.length} exercícios disponíveis)
+              Catálogo em PT-BR + base aberta ampliada ({catalog.length} exercícios disponíveis)
             </p>
           </div>
           <button

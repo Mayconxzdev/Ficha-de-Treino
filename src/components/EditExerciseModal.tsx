@@ -4,6 +4,7 @@ import { EXERCISE_CATALOG, getExerciseImageUrls } from '../data/exerciseCatalog'
 import type { EquipmentType, ExerciseTemplate, WorkoutExercise } from '../types/workout';
 import { normalizeText } from '../utils/workoutParser';
 import { loadExtendedCatalog } from '../data/extendedCatalog';
+import { mergeCatalogs } from '../data/catalogRegistry';
 import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
 import { replaceExercisePreservingId } from '../utils/diary';
 
@@ -24,17 +25,18 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   const [advanced, setAdvanced] = useState(false);
   useEffect(() => { setDraft({ ...exercise }); setQuery(''); setShowCatalog(false); setAdvanced(false); }, [exercise.id]);
 
+  const catalog = useMemo(() => mergeCatalogs(EXERCISE_CATALOG, extra), [extra]);
   const filtered = useMemo(() => {
     const term = normalizeText(query);
     if (!term) {
       // When opening, suggest the current movement first, including variants by equipment.
       const words = normalizeText(exercise.name).split(' ').filter((w) => w.length >= 4);
-      return [...EXERCISE_CATALOG,...extra].filter((item) => words.some((word) => normalizeText(item.name).includes(word))).slice(0, 18);
+      return catalog.filter((item) => words.some((word) => normalizeText(item.name).includes(word))).slice(0, 18);
     }
-    return [...EXERCISE_CATALOG,...extra].filter((item) =>
+    return catalog.filter((item) =>
       normalizeText([item.name, item.englishName, item.equipment, ...item.aliases].join(' ')).includes(term)
     ).slice(0, 35);
-  }, [query, exercise.name, extra]);
+  }, [query, exercise.name, catalog]);
 
   const choose = (template: ExerciseTemplate) => {
     setDraft((current) => replaceExercisePreservingId(exercise, {
@@ -63,7 +65,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
     e.preventDefault();
     const name = draft.name.trim();
     if (!name || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()) return;
-    const matchedTemplate = [...EXERCISE_CATALOG,...extra].find(item=>item.id === draft.templateId);
+    const matchedTemplate = catalog.find(item=>item.id === draft.templateId);
     const manualVariation = matchedTemplate && (matchedTemplate.equipment !== draft.equipment || (draft.name !== exercise.name && matchedTemplate.name !== name));
     const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps;
     const manuallyEditedLabel = draft.prescriptionLabel !== exercise.prescriptionLabel;
