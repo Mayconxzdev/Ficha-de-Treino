@@ -5,6 +5,7 @@ import {sharedAction,type SharedSnapshot} from '../cloud/sharing';
 import type {WorkoutPlan,WorkoutExercise} from '../types/workout';
 import {EditExerciseModal} from './EditExerciseModal';
 import {AddExerciseModal} from './AddExerciseModal';
+import {ExerciseVisualStage} from './ExerciseVisualStage';
 import {nextSplitCode} from '../utils/splitNaming';
 
 const box='rounded-2xl bg-white dark:bg-[#18181A] border border-stone-200 dark:border-zinc-800 p-4';
@@ -17,6 +18,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
   const [splitId,setSplitId]=useState('');
   const [editing,setEditing]=useState<WorkoutExercise|null>(null);
   const [adding,setAdding]=useState(false);
+  const [visualId,setVisualId]=useState<string|null>(null);
   const reload=useCallback(async()=>{
     setWorking(true);setError('');
     try {
@@ -50,6 +52,13 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
     if(!data||!active)return;
     const updated={...data.plan,splits:data.plan.splits.map(s=>s.id===active.id?{...s,exercises:[...s.exercises,ex]}:s)};
     if(await savePlan(updated))setAdding(false);
+  };
+  const moveExercise=async(id:string,delta:-1|1)=>{
+    if(!data||!active)return;
+    const list=[...active.exercises];const index=list.findIndex(x=>x.id===id);
+    const dest=index+delta;if(index<0||dest<0||dest>=list.length)return;
+    [list[index],list[dest]]=[list[dest],list[index]];
+    await savePlan({...data.plan,splits:data.plan.splits.map(s=>s.id===active.id?{...s,exercises:list}:s)});
   };
   const remove=async(id:string)=>{
     if(!data||!active||!window.confirm('Remover da ficha? O histórico do aluno continuará preservado.'))return;
@@ -98,7 +107,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
         {tab==='ficha'&&<div className="space-y-4">
           <div className="flex flex-wrap gap-2">{data.plan.splits.map(s=><button key={s.id} onClick={()=>setSplitId(s.id)} className={`min-h-11 px-3 rounded-xl border text-sm ${s.id===active?.id?'border-teal-600 text-teal-700 dark:text-teal-400 font-semibold':'border-stone-200 dark:border-zinc-700'}`}>{s.code}</button>)}{canEdit&&<button disabled={working} onClick={()=>void addSplit()} className="min-h-11 px-3 rounded-xl border border-teal-500 text-teal-700 dark:text-teal-300 text-sm flex items-center gap-1"><FolderPlus size={16}/> + {nextSplitCode(data.plan.splits)}</button>}</div>
           {active&&<><section className={box}><h2 className="text-xl font-bold">{active.title}</h2><p className="text-sm text-stone-500">{active.focus}</p>{canEdit&&<div className="mt-3 flex flex-wrap gap-2"><button disabled={working} onClick={()=>void renameSplit()} className="text-xs rounded-lg border px-3 py-2">Editar divisão</button><button disabled={working} onClick={()=>void removeSplit()} className="text-xs rounded-lg border px-3 py-2 text-red-600">Excluir divisão</button><button disabled={working} onClick={()=>setAdding(true)} className="text-xs rounded-lg bg-teal-700 text-white px-3 py-2 flex gap-1"><Plus size={14}/> Adicionar exercício</button></div>}</section>
-            <div className="space-y-3">{active.exercises.length===0?<div className={box}>Ainda não há exercícios nesta divisão.</div>:active.exercises.map((ex,i)=><article className={box} key={ex.id}><div className="flex items-start justify-between gap-2"><div><span className="text-xs text-stone-500 mr-2">{i+1}</span><b className="text-sm">{ex.name}</b><p className="text-xs text-stone-500 mt-1">{ex.sets} séries · {ex.reps} reps/tempo · {ex.restSeconds}s descanso · {ex.equipment||'Equipamento livre'}</p>{ex.trainingMethod&&<p className="text-xs text-teal-700 dark:text-teal-300 mt-1">Método: {ex.trainingMethod}</p>}{ex.notes&&<p className="text-xs mt-2">{ex.notes}</p>}</div>{canEdit&&<div className="flex gap-1 shrink-0"><button disabled={working} onClick={()=>setEditing(ex)} className="min-h-10 px-2 rounded-lg border text-xs">Editar</button><button disabled={working} onClick={()=>void remove(ex.id)} className="min-h-10 px-2 rounded-lg border text-red-600 text-xs">Tirar</button></div>}</div></article>)}</div>
+            <div className="space-y-3">{active.exercises.length===0?<div className={box}>Ainda não há exercícios nesta divisão.</div>:active.exercises.map((ex,i)=><article className={box} key={ex.id}><div className="flex items-start justify-between gap-2"><div><span className="text-xs text-stone-500 mr-2">{i+1}</span><b className="text-sm">{ex.name}</b><p className="text-xs text-stone-500 mt-1">{ex.sets} séries · {ex.reps} reps/tempo · {ex.restSeconds}s descanso · {ex.equipment||'Equipamento livre'}</p>{ex.trainingMethod&&<p className="text-xs text-teal-700 dark:text-teal-300 mt-1">Método: {ex.trainingMethod}</p>}{ex.notes&&<p className="text-xs mt-2">{ex.notes}</p>}</div><div className="flex flex-wrap justify-end gap-1 shrink-0"><button type="button" aria-expanded={visualId===ex.id} onClick={()=>setVisualId(v=>v===ex.id?null:ex.id)} className="min-h-10 px-2 rounded-lg border text-xs">{visualId===ex.id?'Ocultar execução':'Ver execução'}</button>{canEdit&&<><button disabled={working||i===0} title="Mover para cima" aria-label={`Subir ${ex.name}`} onClick={()=>void moveExercise(ex.id,-1)} className="min-h-10 px-2 rounded-lg border text-xs disabled:opacity-40">↑</button><button disabled={working||i===active.exercises.length-1} title="Mover para baixo" aria-label={`Descer ${ex.name}`} onClick={()=>void moveExercise(ex.id,1)} className="min-h-10 px-2 rounded-lg border text-xs disabled:opacity-40">↓</button><button disabled={working} onClick={()=>setEditing(ex)} className="min-h-10 px-2 rounded-lg border text-xs">Editar</button><button disabled={working} onClick={()=>void remove(ex.id)} className="min-h-10 px-2 rounded-lg border text-red-600 text-xs">Tirar</button></>}</div></div>{visualId===ex.id&&<div className="mt-4 border-t border-stone-200 dark:border-zinc-800 pt-4 max-w-md"><ExerciseVisualStage key={`${ex.id}-${ex.templateId??''}-${ex.equipment??''}`} exercise={ex}/><p className="mt-2 text-xs text-stone-500">A mídia é exibida somente se corresponder ao movimento cadastrado; confirme equipamentos e técnica com seu personal.</p></div>}</article>)}</div>
           </>}
         </div>}
         {tab==='historico'&&<div className="space-y-4">
