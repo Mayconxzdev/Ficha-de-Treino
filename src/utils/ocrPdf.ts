@@ -34,10 +34,10 @@ export async function recognizeScannedPdf(file:File,onProgress:(value:string)=>v
   const base=new URL(OCR_ASSET_PATH,window.location.origin).href;
   onProgress('Preparando reconhecimento em português…');
   const initializing=createWorker('por',OEM.LSTM_ONLY,{
-   workerPath:base+'/worker.min.js',corePath:base,langPath:base,
+   workerPath:base+'/worker.min.js',corePath:base+'/tesseract-core-lstm.wasm.js',langPath:base,
    workerBlobURL:false,legacyCore:false,legacyLang:false,gzip:true,
    logger:m=>{if(!closed&&!signal.aborted&&m.status==='recognizing text')onProgress('Reconhecendo texto · '+Math.round(m.progress*100)+'%');},
-   errorHandler:()=>rejectWorker(new Error('Não foi possível carregar ou executar o reconhecimento local. Confira a conexão na primeira utilização.')),
+   errorHandler:(error)=>{console.warn('OCR runtime error:',String(error).slice(0,300));rejectWorker(new Error('Não foi possível carregar ou executar o reconhecimento local. Confira a conexão na primeira utilização.'));},
   });
   void initializing.then(w=>{if(closed||signal.aborted)void w.terminate();},()=>{});
   worker=await bounded(Promise.race([initializing,failure]),signal);

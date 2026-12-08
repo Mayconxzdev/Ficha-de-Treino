@@ -147,11 +147,19 @@ try {
   const outsideOcr=[];
   const track=req=>{if(/tesseract|tessdata|traineddata|\/ocr\//i.test(req.url())&&!req.url().startsWith(BASE))outsideOcr.push(req.url());};
   app.on('request',track);
+  app.on('console',msg=>{if(msg.type()==='warning'||msg.type()==='error')console.log('QA browser:',msg.text().slice(0,300));});
+  app.on('requestfailed',req=>{if(/\/ocr\//.test(req.url()))console.log('OCR request failed:',req.url(),req.failure());});
   await app.getByRole('button',{name:'Importar ficha',exact:true}).click();
   await app.locator('#pdf-upload-input').setInputFiles({name:'ficha-escaneada-qa.pdf',mimeType:'application/pdf',buffer:await scannedFixture(app)});
   await app.getByText(/parece escaneado/i).waitFor({timeout:20000});
   await app.getByRole('button',{name:'Reconhecer texto de PDF escaneado'}).click();
-  await app.getByText(/Texto reconhecido\. Revise/).waitFor({timeout:120000});
+  try {
+    await app.getByText(/Texto reconhecido\. Revise/).waitFor({timeout:120000});
+  } catch (e) {
+    await snapshot(app,'09-ocr-falha');
+    console.error('OCR status:',(await app.locator('body').innerText()).slice(-1800));
+    throw e;
+  }
   assert.match(await app.locator('#workout-text-input').inputValue(),/supino reto barra/i);
   assert.equal(outsideOcr.length,0,'OCR requested an external service');
   await snapshot(app,'09-ocr-pdf-escaneado');
