@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /** Weekly upstream check. Does not modify the catalog or any user data. */
 // Keep this checked revision aligned with src/data/exerciseCatalog.ts.
-const reviewedRevision = '1932bd844ae839ec2d9bcdc95be43f49636ee0d4';
+const { readFile } = await import('node:fs/promises');
+const catalogSources = await readFile(new URL('../src/data/catalogSources.ts', import.meta.url), 'utf8');
+const reviewedRevision = catalogSources.match(/FREE_EXERCISE_DB_REVISION = '([a-f0-9]{40})'/)?.[1];
+if (!reviewedRevision) throw new Error('Revisão da fonte não encontrada');
 const url = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${reviewedRevision}/dist/exercises.json`;
 const response = await fetch(url, {
   headers: { 'Accept': 'application/json' },

@@ -1,10 +1,10 @@
 import type { EquipmentType, ExerciseTemplate, MuscleGroup, WorkoutExercise } from '../types/workout';
-import { FREE_EXERCISE_DB_REVISION } from './exerciseCatalog';
+import { EXTENDED_CATALOG_URL } from './catalogSources';
+export { EXTENDED_CATALOG_URL } from './catalogSources';
 /** Public-domain dataset: https://github.com/yuhonas/free-exercise-db (Unlicense).
  * On-demand, optional. Never required for starting a workout or saving it offline.
  * Source exercise IDs and photo pairs are stored in each user's plan; no account data is sent.
  */
-export const EXTENDED_CATALOG_URL=`https://raw.githubusercontent.com/yuhonas/free-exercise-db/${FREE_EXERCISE_DB_REVISION}/dist/exercises.json`;
 export const EXTENDED_PREFIX='open:';
 interface OpenExercise {
   id:string;name:string;equipment?:string|null;primaryMuscles?:string[];secondaryMuscles?:string[];

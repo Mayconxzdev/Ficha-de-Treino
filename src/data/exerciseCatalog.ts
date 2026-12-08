@@ -1,11 +1,9 @@
 import type { ExerciseTemplate } from '../types/workout';
+import { FREE_EXERCISE_DB_BASE } from './catalogSources';
+export { FREE_EXERCISE_DB_BASE, FREE_EXERCISE_DB_REVISION } from './catalogSources';
 import { getGifPathForTemplate } from './exerciseGifs';
 import { cachedExtendedCatalog, savedExtendedExercise } from './extendedCatalog';
 
-/** Reviewed upstream snapshot. Update with tests, never on a mutable main branch. */
-export const FREE_EXERCISE_DB_REVISION = '1932bd844ae839ec2d9bcdc95be43f49636ee0d4';
-export const FREE_EXERCISE_DB_BASE =
-  `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${FREE_EXERCISE_DB_REVISION}/exercises/`;
 
 export function getExerciseImageUrls(imagePaths?: [string, string]): [string, string] | null {
   if (!imagePaths || imagePaths.length < 2) return null;
