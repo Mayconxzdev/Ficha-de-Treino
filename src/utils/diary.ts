@@ -176,11 +176,17 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
   };
 }
 
+/** A recovered snapshot is evidence of a conflict, not a workout the user finalized. */
+export function isRecoveredDraft(session: Pick<WorkoutSession, 'note'>): boolean {
+  return Boolean(session.note?.startsWith('Recuperado durante a mesclagem de dispositivos'));
+}
+
 export function summarizeSessions(sessions: WorkoutSession[]) {
-  const completedSessions = sessions.length;
-  const totalSets = sessions.reduce((sum, s) => sum + s.completedSets, 0);
+  const finished = sessions.filter(s => !isRecoveredDraft(s));
+  const completedSessions = finished.length;
+  const totalSets = finished.reduce((sum, s) => sum + s.completedSets, 0);
   const last7 = localDate(new Date(Date.now() - 6 * 86400000));
-  const last7Sessions = sessions.filter((s) => s.date >= last7).length;
+  const last7Sessions = finished.filter((s) => s.date >= last7).length;
   return { completedSessions, totalSets, last7Sessions };
 }
 

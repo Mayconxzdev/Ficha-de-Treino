@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 import type { DiaryDocument } from '../types/diary';
-import { archivePlan, createWorkoutSession, hasUserData, isDiaryDocument, localDate, mergeDiaries, nextWorkoutProgress, parseDiaryBackup, replaceExercisePreservingId, stableStringify } from './diary';
+import { archivePlan, createWorkoutSession, hasUserData, isDiaryDocument, localDate, mergeDiaries, nextWorkoutProgress, parseDiaryBackup, replaceExercisePreservingId, stableStringify, summarizeSessions, isRecoveredDraft } from './diary';
 import { getExerciseProgress, toggleSetCompletion, updateExerciseWeight } from './workoutLogic';
 import { findCatalogExerciseById } from '../data/exerciseCatalog';
 
@@ -83,4 +83,15 @@ test('when both devices have conflicting active series, remote is archived safel
   assert.equal(merged.progress[supino.id].completedSets[0],false);
   assert.equal(merged.sessions.length,1);
   assert.ok(merged.sessions[0].note?.includes('mesclagem'));
+});
+test('a recovered draft is not counted as a finalized workout in statistics', () => {
+  const remote = toggleSetCompletion({}, supino, 0).nextProgress;
+  const local = toggleSetCompletion({}, supino, 1).nextProgress;
+  const merged = mergeDiaries({...empty,progress:local},{...empty,progress:remote});
+  assert.equal(merged.sessions.length,1);
+  assert.equal(isRecoveredDraft(merged.sessions[0]),true);
+  const summary = summarizeSessions(merged.sessions);
+  assert.equal(summary.completedSessions,0);
+  assert.equal(summary.totalSets,0);
+  assert.equal(summary.last7Sessions,0);
 });
