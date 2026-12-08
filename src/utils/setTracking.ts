@@ -1,5 +1,6 @@
 import type { ExerciseProgress, SetEntry, WorkoutExercise, TrainingMethod } from '../types/workout';
 import type { LoggedExercise, WorkoutSession } from '../types/diary';
+import { isRecoveredDraft } from './sessionStatus';
 
 export const TRAINING_METHODS: Record<TrainingMethod, { label: string; help: string }> = {
   straight: { label: 'Séries tradicionais', help: 'Registre a carga e as repetições realizadas em cada série.' },
@@ -88,13 +89,49 @@ export function findLastExerciseSets(sessions: WorkoutSession[], exercise: Worko
   const similar = (logged: LoggedExercise) => logged.templateId && exercise.templateId
     ? logged.templateId === exercise.templateId && logged.equipment === exercise.equipment
     : logged.exerciseId === exercise.id && logged.name === exercise.name && logged.equipment === exercise.equipment;
-  return [...sessions].sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))
+  return sessions.filter(s=>!isRecoveredDraft(s)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))
     .flatMap(s=>s.exercises).find(v=>v.setsCompleted>0 && similar(v)) ?? null;
+}
+
+export type SetInputMode = 'load' | 'time' | 'reps-only';
+
+/** Match only actually completed historical series. Legacy records have one
+ * exercise-level load and no measured reps; never use prescription as history. */
+export function previousCompletedSet(last: LoggedExercise | null | undefined, index: number): SetEntry | null {
+  if (!last || index < 0) return null;
+  if (last.setEntries?.length) {
+    const row = last.setEntries[index];
+    return row?.completed ? row : null;
+  }
+  if (!last.completedSets?.[index]) return null;
+  return { completed: true, loadKg: last.weightKg ?? '', actualReps: '' };
+}
+
+export function formatPreviousSet(last: LoggedExercise | null | undefined, index: number, mode: SetInputMode): string {
+  const row = previousCompletedSet(last, index);
+  if (!row) return '—';
+  const parts: string[] = [];
+  if (mode === 'load' && row.loadKg !== '') parts.push(row.loadKg.replace('.', ',') + ' kg');
+  if (mode === 'time' && row.durationSeconds) parts.push(row.durationSeconds + ' s');
+  if (row.actualReps) parts.push(row.actualReps + ' reps');
+  return parts.join(' × ') || 'Sem valores';
+}
+
+/** Copy only an empty load/time field. Never rewrite completed sets,
+ * actual reps, notes, segments or intentionally entered zero. */
+export function previousLoadPatch(row: SetEntry, last: LoggedExercise | null | undefined, index: number, mode: SetInputMode): Partial<SetEntry> | null {
+  if (row.completed || mode === 'reps-only') return null;
+  const previous = previousCompletedSet(last, index);
+  if (!previous) return null;
+  if (mode === 'time') return !row.durationSeconds && previous.durationSeconds ? { durationSeconds: previous.durationSeconds } : null;
+  return row.loadKg === '' && previous.loadKg !== '' ? { loadKg: previous.loadKg } : null;
 }
 
 export function formatLastSets(last: LoggedExercise | null, ex: WorkoutExercise): string {
   if (!last) return 'Primeira vez: registre cada série para comparar no próximo treino.';
-  const entries = last.setEntries;
-  if (!entries?.length) return `Último registro: ${last.weightKg || '—'} kg · ${last.setsCompleted} séries`;
-  return entries.map((s,i)=> `${i+1}ª: ${s.loadKg || '—'} kg × ${s.actualReps || ex.setLabels?.[i] || '—'} reps${s.completed?' ✓':''}${s.segments?.length?' + '+s.segments.length+' etapas':''}`).join('  ·  ');
+  const method = inferTrainingMethod(ex);
+  const mode: SetInputMode = method === 'interval' || method === 'isometric' || /(?:^|\s)\d+\s*(?:segundos?|seg\.?|s|minutos?|mins?|min)\b/i.test(ex.reps) ? 'time' : ex.hideWeightInput ? 'reps-only' : 'load';
+  const length = last.setEntries?.length || last.completedSets?.length || 0;
+  return Array.from({length}, (_, i)=>({i, value:formatPreviousSet(last,i,mode)}))
+    .filter(({value})=>value!=='—').map(({i,value})=>`${i+1}ª: ${value}`).join(' · ') || 'Sem valores registrados';
 }
