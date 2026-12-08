@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../cloud/supabase';
 import type { DiaryDocument } from '../types/diary';
-import { hasUserData, isDiaryDocument, mergeDiaries, stableStringify } from '../utils/diary';
+import { hasUserData, isDiaryDocument, stableStringify } from '../utils/diary';
 import { diaryFingerprint } from '../utils/diaryFingerprint';
+import { decideConflictResolution } from '../cloud/conflictResolution';
 
 type CloudStatus = 'desativado' | 'verificando' | 'desconectado' | 'conflito' | 'salvando' | 'sincronizado' | 'offline' | 'erro';
 type CloudChoice = 'nuvem' | 'local' | 'mesclar';
@@ -35,11 +36,12 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const statusRef = useRef(status);
   statusRef.current = status;
 
-  const hydrate = useCallback((doc: DiaryDocument) => {
+  const hydrate = useCallback((doc: DiaryDocument, remoteBaseline: DiaryDocument = doc) => {
     hydrating.current = true;
     latestApply.current(doc);
-    lastSynced.current = stableStringify(doc);
-    if(userId.current)markSaved(userId.current,doc);
+    // Track the ACTUAL cloud snapshot, not a newly merged local draft.
+    lastSynced.current = stableStringify(remoteBaseline);
+    if(userId.current)markSaved(userId.current,remoteBaseline);
     // Wait for React to commit the loaded state before enabling autosave.
     window.setTimeout(() => { hydrating.current = false; setStatus('sincronizado'); }, 350);
   }, []);
@@ -229,10 +231,20 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   };
   const resolveConflict = (choice: CloudChoice) => {
     if (!remoteConflict) return;
-    const doc = choice === 'nuvem' ? remoteConflict : choice === 'mesclar' ? mergeDiaries(latestDoc.current, remoteConflict) : latestDoc.current;
+    const { document: doc, remoteBaseline, requiresUpload } =
+      decideConflictResolution(choice, latestDoc.current, remoteConflict);
     setRemoteConflict(null);
-    if (choice !== 'local') hydrate(doc);
-    else { lastSynced.current = ''; setStatus('sincronizado'); }
+    if (choice === 'nuvem') {
+      hydrate(doc);
+    } else if (choice === 'mesclar') {
+      // A merge is LOCAL UNTIL ACKNOWLEDGED BY POSTGRES. Never mark merged
+      // content as saved or the autosave effect will skip uploading it.
+      hydrate(doc, remoteBaseline);
+    } else {
+      if (userId.current) markSaved(userId.current, remoteBaseline);
+      lastSynced.current = requiresUpload ? stableStringify(remoteBaseline) : stableStringify(doc);
+      setStatus('sincronizado');
+    }
   };
 
   return { status, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
