@@ -17,7 +17,7 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
   const method = inferTrainingMethod(exercise);
   const isTime = exercise.hideWeightInput || method==='interval' || method==='isometric';
   const entries=useMemo(()=>getSetEntries(progress,exercise),[progress,exercise]);
-  const segmentsVisible = method==='cluster' || method==='dropset' || method==='rest_pause';
+  const segmentsVisible = method==='cluster' || method==='dropset' || method==='rest_pause' || method==='myoreps' || method==='mechanical_dropset';
   const previousEntries = previous?.setEntries;
   return <div className="space-y-2.5">
     <div className="flex flex-wrap gap-2 justify-between items-center">

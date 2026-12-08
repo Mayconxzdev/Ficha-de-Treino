@@ -14,12 +14,24 @@ export const TRAINING_METHODS: Record<TrainingMethod, { label: string; help: str
   interval: { label: 'Intervalado / HIIT / Tabata', help: 'Registre a duração e os ciclos executados; carga em kg é opcional.' },
   failure: { label: 'Até a falha', help: 'Anote as repetições efetivamente realizadas e a carga usada.' },
   tempo: { label: 'Cadência controlada', help: 'Registre repetições e, se necessário, a cadência prescrita nas observações.' },
+  emom: {label:'EMOM',help:'Comece cada bloco no minuto programado. Anote repetições e, quando houver carga, os quilos utilizados.'},
+  amrap: {label:'AMRAP',help:'Registre o máximo de repetições ou rodadas dentro do tempo prescrito, sem alterar automaticamente a meta.'},
+  myoreps: {label:'Myo-reps',help:'Registre a série de ativação e os miniblocos como etapas separadas para não perder cargas e repetições.'},
+  mechanical_dropset: {label:'Drop set mecânico',help:'Registre cada variação ou ângulo como etapa; a carga pode permanecer igual.'},
+  gvt: {label:'GVT / 10×10',help:'Registre as dez séries individualmente, com descanso e carga conforme a prescrição.'},
+  fst7: {label:'FST-7',help:'Registre as sete séries individualmente e siga o intervalo prescrito.'},
 };
 
 export function inferTrainingMethod(exercise: WorkoutExercise): TrainingMethod {
   if (exercise.trainingMethod) return exercise.trainingMethod;
   const text = [exercise.name, exercise.reps, exercise.prescriptionLabel, exercise.plainSubtitle,
     exercise.notes, exercise.restLabel, ...(exercise.explanations ?? []).map(e => e.term)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/\bfst\s*[-]?\s*7\b/.test(text)) return 'fst7';
+  if (/\bgvt\b|\b10\s*[x×]\s*10\b/.test(text)) return 'gvt';
+  if (/\bmyo\s*[-]?\s*reps\b/.test(text)) return 'myoreps';
+  if (/\bdrop\s*set\s*mecanico\b/.test(text)) return 'mechanical_dropset';
+  if (/\bemom\b/.test(text)) return 'emom';
+  if (/\bamrap\b/.test(text)) return 'amrap';
   if (/piramide\s*(?:crescente|ascendente)|carga\s*(?:aument|progressiv)|aumente.{0,30}carga/.test(text)) return 'pyramid_up';
   if (/piramide\s*(?:decrescente|descendente)/.test(text)) return 'pyramid_down';
   if (/drop\s*set|dropset|strip\s*set/.test(text)) return 'dropset';

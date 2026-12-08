@@ -8,6 +8,8 @@ import { parseShareHash } from '../utils/shareLink';
 import { SharedAccessPage } from '../components/SharedAccessPage';
 import { LegacySharePage } from '../components/LegacySharePage';
 import {InstallApp} from '../pwa/InstallApp';
+import {readTrainerOfferHash} from '../trainer/trainerApi';
+import {TrainerOfferPage} from '../trainer/TrainerOfferPage';
 
 type AuthPhase = 'carregando' | 'desconectado' | 'conectado';
 
@@ -23,10 +25,15 @@ export default function AuthGate() {
     try {const pending=window.sessionStorage.getItem('ficha_pending_coach_link');return pending?readShareHash(`#coach=${pending}`):null;}catch{return null;}
   });
   const [legacyShare,setLegacyShare]=useState(()=>parseShareHash(window.location.hash));
+  const [trainerOffer,setTrainerOffer]=useState(()=>{
+    const current=readTrainerOfferHash(window.location.hash);if(current)return current;
+    try{const stored=window.sessionStorage.getItem('ficha_pending_trainer_offer');return stored&&/^[a-f0-9]{64}$/.test(stored)?stored:null;}catch{return null;}
+  });
   useEffect(()=>{
     const onHash=()=>{
       const share=readShareHash(window.location.hash);
       if(share)setShareLink(share);
+      const offer=readTrainerOfferHash(window.location.hash);if(offer)setTrainerOffer(offer);
       const legacy=parseShareHash(window.location.hash);
       if(legacy)setLegacyShare(legacy);
     };
@@ -34,9 +41,9 @@ export default function AuthGate() {
     return()=>window.removeEventListener('hashchange',onHash);
   },[]);
   const exitShared=()=>{
-    try{window.sessionStorage.removeItem('ficha_pending_coach_link');}catch{}
+    try{window.sessionStorage.removeItem('ficha_pending_coach_link');window.sessionStorage.removeItem('ficha_pending_trainer_offer');}catch{}
     window.history.replaceState(null,'',window.location.pathname+window.location.search);
-    setShareLink(null);setLegacyShare(null);
+    setShareLink(null);setLegacyShare(null);setTrainerOffer(null);
   };
 
   useEffect(() => {
@@ -71,6 +78,7 @@ export default function AuthGate() {
     setMessage('');
     try {
       if(shareLink?.mode==='editor')window.sessionStorage.setItem('ficha_pending_coach_link',shareLink.token);
+      if(trainerOffer)window.sessionStorage.setItem('ficha_pending_trainer_offer',trainerOffer);
       const {error} = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {redirectTo: `${window.location.origin}/`},
@@ -83,6 +91,7 @@ export default function AuthGate() {
     }
   }, []);
 
+  if(trainerOffer)return <TrainerOfferPage key={trainerOffer+'-'+(user?.id||'guest')} token={trainerOffer} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
   if(shareLink)return <SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
   if(legacyShare)return <LegacySharePage plan={legacyShare.plan} onExit={exitShared}/>;
   if (phase === 'conectado' && user) return <App key={user.id} userId={user.id} userEmail={user.email ?? ''} />;

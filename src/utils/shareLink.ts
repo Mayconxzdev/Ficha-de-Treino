@@ -9,6 +9,7 @@ import type {
 } from '../types/workout';
 import { detectExerciseExplanations } from './gymGlossary';
 import { matchCatalogExercise } from './workoutParser';
+import {stableStringify} from './diary';
 
 interface CompactExercise {
   i: string;
@@ -76,35 +77,9 @@ function base64UrlToBytes(b64url: string): Uint8Array {
   return new Uint8Array((globalThis as any).Buffer.from(padded, 'base64'));
 }
 
+/** Never substitute the stock plan when ANY prescription, equipment or note changed. */
 function isExactDefaultPlan(plan: WorkoutPlan): boolean {
-  if (
-    plan.id !== DEFAULT_WORKOUT_PLAN.id ||
-    plan.studentName !== DEFAULT_WORKOUT_PLAN.studentName ||
-    plan.splits.length !== DEFAULT_WORKOUT_PLAN.splits.length
-  ) {
-    return false;
-  }
-  for (let s = 0; s < plan.splits.length; s += 1) {
-    const a = plan.splits[s];
-    const b = DEFAULT_WORKOUT_PLAN.splits[s];
-    if (a.id !== b.id || a.exercises.length !== b.exercises.length) {
-      return false;
-    }
-    for (let e = 0; e < a.exercises.length; e += 1) {
-      const exA = a.exercises[e];
-      const exB = b.exercises[e];
-      if (
-        exA.id !== exB.id ||
-        exA.name !== exB.name ||
-        exA.sets !== exB.sets ||
-        exA.reps !== exB.reps ||
-        exA.restSeconds !== exB.restSeconds
-      ) {
-        return false;
-      }
-    }
-  }
-  return true;
+  return stableStringify(plan) === stableStringify(DEFAULT_WORKOUT_PLAN);
 }
 
 function compactExercise(ex: WorkoutExercise): CompactExercise {
@@ -129,7 +104,8 @@ function compactExercise(ex: WorkoutExercise): CompactExercise {
 }
 
 function hydrateExercise(ce: CompactExercise): WorkoutExercise {
-  const tpl = findCatalogExerciseById(ce.t) ?? matchCatalogExercise(ce.n);
+  const candidate = findCatalogExerciseById(ce.t) ?? matchCatalogExercise(ce.n);
+  const tpl = !ce.eq || candidate?.equipment===ce.eq ? candidate : undefined;
   const explanations = detectExerciseExplanations({
     name: ce.n,
     reps: ce.r,

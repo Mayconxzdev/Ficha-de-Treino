@@ -8,6 +8,7 @@ interface ImportModalProps {
   onClose: () => void;
   onApplyPlan: (plan: WorkoutPlan) => boolean;
   onResetDefault: () => void;
+  showDefaultReset?: boolean;
 }
 
 const EXAMPLE_TEXT = `TREINO A - Peito, Ombros e Tríceps
@@ -28,6 +29,7 @@ export function ImportModal({
   onClose,
   onApplyPlan,
   onResetDefault,
+  showDefaultReset = true,
 }: ImportModalProps) {
   const [rawText, setRawText] = useState('');
   const [fileName, setFileName] = useState<string | undefined>(undefined);
@@ -221,7 +223,7 @@ export function ImportModal({
 
         {/* Footer */}
         <div className="px-5 py-3.5 border-t border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 bg-stone-50/50 dark:bg-zinc-950/30">
-          <button
+          {showDefaultReset && <button
             type="button"
             onClick={() => {
               onResetDefault();
@@ -231,7 +233,7 @@ export function ImportModal({
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Ficha original</span>
-          </button>
+          </button>}
 
           <div className="flex items-center gap-2">
             <button

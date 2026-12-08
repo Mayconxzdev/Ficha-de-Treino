@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
   FolderPlus,
+  UsersRound,
   Share2,
   Sun,
   Upload,
@@ -48,6 +49,8 @@ import {
   updateExerciseWeight,
   updateSetProgress,
 } from './utils/workoutLogic';
+
+const TrainerWorkspace = lazy(() => import('./trainer/TrainerWorkspace').then(m=>({default:m.TrainerWorkspace})));
 
 const STORAGE_KEYS = {
   plan: 'ficha_plan_v2',
@@ -187,6 +190,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   const [onboardingOpen,setOnboardingOpen] = useState(() => !window.localStorage.getItem(userStorageKey(userId,'ficha_onboarding_v1')));
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
+  const [trainerOpen, setTrainerOpen] = useState(false);
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [diaryOpen, setDiaryOpen] = useState(false);
@@ -209,7 +213,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setRestTimer(null);
   }, []);
 
-  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (onboardingOpen && ownPlan.source === 'template' && !hasUserData(diaryDocument)));
+  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (ownPlan.source === 'template' && !hasUserData(diaryDocument)));
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
@@ -625,6 +629,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
               <InstallApp compact/>
+              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" className="min-h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden sm:inline">Personal</span></button>
               <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
                 <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
                 <span className="hidden sm:inline">Evolução</span>
@@ -708,7 +713,8 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                   <span className="block text-xs text-stone-500 dark:text-zinc-400 mt-1">Adicionar divisões e exercícios manualmente</span>
                 </button>
               </div>
-              <p className="text-xs text-stone-500 dark:text-zinc-400 mt-6">Você pode alterar exercícios ou importar uma nova ficha mais tarde. Importações de PDF com texto selecionável funcionam melhor.</p>
+              <button type="button" onClick={()=>setTrainerOpen(true)} className="text-xs text-teal-700 dark:text-teal-400 font-semibold mt-6 underline underline-offset-2">Sou personal · gerenciar alunos e enviar fichas</button>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 mt-3">Você pode alterar exercícios ou importar uma nova ficha mais tarde. Importações de PDF com texto selecionável funcionam melhor.</p>
             </section>
           </div>
         )}
@@ -1155,6 +1161,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
+      {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-zinc-950 grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal
         isOpen={glossaryOpen}

@@ -176,9 +176,27 @@ function hasWholePhrase(haystack: string, phrase: string): boolean {
   return new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`).test(haystack);
 }
 
+/** Only equipment explicitly named in the prescription constrains automatic media matching.
+ * A different implementation is NOT a valid demonstration (barbell vs dumbbell, Smith vs free weight).
+ */
+function explicitEquipment(name: string): ExerciseTemplate['equipment'] | null {
+  const norm = normalizeText(name);
+  if (/\bsmith\b/.test(norm)) return 'Smith';
+  if (/\b(?:esteira|treadmill)\b/.test(norm)) return 'Esteira';
+  // A barra W pode ser um acessório de uma estação de cabos; a estação define a animação.
+  if (/\b(?:polia|cabo|cable|corda)\b/.test(norm)) return 'Polia';
+  if (/\bbarra\s*(?:w|ez)\b/.test(norm)) return 'Barra W';
+  if (/\b(?:halteres?|dumbbells?)\b/.test(norm)) return 'Halteres';
+  if (/\b(?:maquina|maquinas|machine)\b/.test(norm)) return 'Máquina';
+  // "barra fixa" is a movement, not a barbell implement.
+  if (/\bbarra\b/.test(norm) && !/\bbarra\s+fixa\b/.test(norm)) return 'Barra';
+  return null;
+}
+
 export function matchCatalogExercise(rawName: string): ExerciseTemplate | undefined {
   const norm = normalizeText(rawName);
   if (!norm || norm.length < 3) return undefined;
+  const equipment = explicitEquipment(rawName);
 
   let bestMatch: ExerciseTemplate | undefined;
   let bestScore = 0;
@@ -187,6 +205,7 @@ export function matchCatalogExercise(rawName: string): ExerciseTemplate | undefi
   const queryCoreTokens = queryTokens.filter((t) => !GENERIC_MODIFIER_TOKENS.has(t));
 
   for (const tpl of EXERCISE_CATALOG) {
+    if (equipment && tpl.equipment !== equipment) continue;
     if (!isAnatomyCompatible(norm, tpl)) continue;
 
     const candidates = [tpl.name, tpl.englishName, ...tpl.aliases];

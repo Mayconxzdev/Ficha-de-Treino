@@ -34,7 +34,7 @@ export type EquipmentType =
 export type TrainingMethod =
   | 'straight' | 'pyramid_up' | 'pyramid_down' | 'dropset' | 'rest_pause'
   | 'cluster' | 'superset' | 'giant_set' | 'isometric' | 'interval'
-  | 'failure' | 'tempo';
+  | 'failure' | 'tempo' | 'emom' | 'amrap' | 'myoreps' | 'mechanical_dropset' | 'gvt' | 'fst7';
 
 export interface SetSegment {
   loadKg: string;

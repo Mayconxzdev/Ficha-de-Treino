@@ -109,3 +109,8 @@ O Meu Treino foi preparado como **PWA instalável**: Chrome no Android pode exib
 **Validação:** `npm run lint && npm run test && npm run build && npm run verify:pwa`. O build escreve um service worker em `dist/sw.js` com os arquivos estáticos reais gerados pelo Vite; nunca armazena respostas da API, tokens OAuth ou fichas pessoais no cache do service worker.
 
 Guia e checklist de teste por dispositivo: [`docs/PWA_CELULAR.md`](docs/PWA_CELULAR.md).
+
+
+## Auditoria V6 e espaço do personal
+
+O aluno pode importar/criar a própria ficha. O profissional usa a área **Personal** para criar fichas separadas por aluno, editar ou importar exercícios e gerar convites opcionais de adoção. O aluno só recebe a ficha na própria conta após login Google e confirmação; histórico prévio é preservado. Veja [`docs/AUDITORIA_PERSONAS_E_ARQUITETURA_V6.md`](docs/AUDITORIA_PERSONAS_E_ARQUITETURA_V6.md). A instalação da migração e Edge Function `training-offer` é obrigatória para esse recurso e está descrita no repositório.
