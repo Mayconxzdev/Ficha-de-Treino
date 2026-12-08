@@ -94,6 +94,14 @@ export function findLastExerciseSets(sessions: WorkoutSession[], exercise: Worko
 }
 
 export type SetInputMode = 'load' | 'time' | 'reps-only';
+/** Distinguish bodyweight/mobility REPS from isometric/timed routines.
+ * hideWeightInput says nothing about timing: mobility 3×15 is still 15 reps.
+ */
+export function setInputMode(exercise: WorkoutExercise): SetInputMode {
+  const method = inferTrainingMethod(exercise);
+  if (method === 'interval' || method === 'isometric' || /(?:^|\s)\d+\s*(?:segundos?|seg\.?|s|minutos?|mins?|min)\b/i.test(exercise.reps)) return 'time';
+  return exercise.hideWeightInput ? 'reps-only' : 'load';
+}
 
 /** Match only actually completed historical series. Legacy records have one
  * exercise-level load and no measured reps; never use prescription as history. */
@@ -129,8 +137,7 @@ export function previousLoadPatch(row: SetEntry, last: LoggedExercise | null | u
 
 export function formatLastSets(last: LoggedExercise | null, ex: WorkoutExercise): string {
   if (!last) return 'Primeira vez: registre cada série para comparar no próximo treino.';
-  const method = inferTrainingMethod(ex);
-  const mode: SetInputMode = method === 'interval' || method === 'isometric' || /(?:^|\s)\d+\s*(?:segundos?|seg\.?|s|minutos?|mins?|min)\b/i.test(ex.reps) ? 'time' : ex.hideWeightInput ? 'reps-only' : 'load';
+  const mode = setInputMode(ex);
   const length = last.setEntries?.length || last.completedSets?.length || 0;
   return Array.from({length}, (_, i)=>({i, value:formatPreviousSet(last,i,mode)}))
     .filter(({value})=>value!=='—').map(({i,value})=>`${i+1}ª: ${value}`).join(' · ') || 'Sem valores registrados';
