@@ -22,5 +22,5 @@ assert.match(sw,/request.mode === 'navigate'/);
 assert.match(sw,/CACHE_PREFIX/);
 assert.ok(!sw.includes('supabase.co'));
 const compiled=await readdir(join(dir,'assets'));
-for(const filename of compiled.filter(x=>/\.(js|css)$/.test(x))) assert.ok(sw.includes(`/assets/${filename}`),`Asset não incluído no cache offline: ${filename}`);
+for(const filename of compiled.filter(x=>/\.(js|css|mjs)$/.test(x))) assert.ok(sw.includes(`/assets/${filename}`),`Asset não incluído no cache offline: ${filename}`);
 console.log(`PWA validada: ${manifest.icons.length} ícones, ${compiled.length} arquivos em assets e worker versionado.`);

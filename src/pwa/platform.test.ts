@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { detectBrowser, identifyInstallPlatform, installInstructions, isStandalone } from './platform';
+import { detectBrowser, identifyInstallPlatform, installInstructions, isStandalone } from './platform.ts';
 
 test('identifica Samsung Android e instruções de instalação', () => {
   const ua='Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 Chrome/158.0 Mobile Safari/537.36';

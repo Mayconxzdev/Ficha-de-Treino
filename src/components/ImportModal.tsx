@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { FileText, RotateCcw, Upload, X } from 'lucide-react';
 import type { WorkoutPlan } from '../types/workout';
-import { extractTextFromPdfFile } from '../utils/pdfExtractor';
 import { parseWorkoutText } from '../utils/workoutParser';
 
 interface ImportModalProps {
@@ -57,6 +56,8 @@ export function ImportModal({
 
     setIsReadingPdf(true);
     try {
+      // PDF parser is loaded only when importing a PDF, keeping the workout screen lighter.
+      const { extractTextFromPdfFile } = await import('../utils/pdfExtractor');
       const extracted = await extractTextFromPdfFile(file);
       if (!extracted.trim()) {
         setError(
