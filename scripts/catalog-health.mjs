@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /** Weekly upstream check. Does not modify the catalog or any user data. */
-const url = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
+// Keep this checked revision aligned with src/data/exerciseCatalog.ts.
+const reviewedRevision = '1932bd844ae839ec2d9bcdc95be43f49636ee0d4';
+const url = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${reviewedRevision}/dist/exercises.json`;
 const response = await fetch(url, {
   headers: { 'Accept': 'application/json' },
   signal: AbortSignal.timeout(30000),
@@ -21,7 +23,14 @@ for (const item of data) {
   if (Array.isArray(item.images) && item.images.length >= 1 && item.images.every(p => typeof p === 'string' && /^[\w./-]+\.(jpg|jpeg|png)$/i.test(p) && !p.includes('..'))) validPhotos++;
 }
 if (validPhotos < 700) throw new Error(`Menos de 700 entradas com mídia válida: ${validPhotos}`);
-const summary = `free-exercise-db: ${data.length} registros, ${knownEquipment} equipamentos conhecidos, ${validPhotos} imagens válidas. Nenhuma ficha foi alterada.`;
+const latestRequest = await fetch('https://api.github.com/repos/yuhonas/free-exercise-db/commits/main', {
+  headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'TreinoFicha-integrity-check' },
+  signal: AbortSignal.timeout(15000),
+});
+const latestInfo = latestRequest.ok ? await latestRequest.json() : null;
+const newer = latestInfo?.sha && latestInfo.sha !== reviewedRevision;
+const summary = `free-exercise-db revisão ${reviewedRevision.slice(0, 9)}: ${data.length} registros, ${knownEquipment} equipamentos conhecidos, ${validPhotos} imagens válidas. ${newer ? 'Nova revisão disponível ' + latestInfo.sha.slice(0,9) + ', revisar antes de atualizar.' : 'Versão revisada atual.'} Nenhuma ficha foi alterada.`;
+if (newer) console.warn('::warning::Uma nova revisão da fonte está disponível. NÃO atualizar as mídias sem testes e revisão de licença.');
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) {
   const fs = await import('node:fs/promises');

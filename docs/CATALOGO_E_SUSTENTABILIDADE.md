@@ -10,7 +10,7 @@ O repositório aberto existe para transparência e contribuições.
 
 1. **Curadoria PT-BR local é prioritária:** instruções, posição, amplitude,
    respiração e alertas do movimento exato.
-2. **free-exercise-db (Unlicense) complementa sob demanda:** entra somente
+2. **free-exercise-db (Unlicense) complementa sob demanda:** usa um commit revisado e imutável para JSON e fotos, entra somente
    no catálogo de busca, sem enviar dados de usuários à fonte.
 3. A função `mergeCatalogs` mantém **IDs de origem** e elimina entradas externas
    que coincidam em **nome canônico exato + equipamento** com a curadoria.
@@ -64,3 +64,9 @@ O repositório aberto existe para transparência e contribuições.
 
 > Não prometer cobertura universal ou correção profissional automática.
 > Uma ficha importada deve permitir revisão humana antes de ser aplicada.
+
+### Versão de origem atualmente revisada
+
+Commit do free-exercise-db: `1932bd844ae839ec2d9bcdc95be43f49636ee0d4`.
+JSON e fotos são lidos dessa mesma revisão para impedir mudanças silenciosas de mídia.
+Uma nova versão só deve atualizar esses dois endereços juntos, após testes e revisão.
