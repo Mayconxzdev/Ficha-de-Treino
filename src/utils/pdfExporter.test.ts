@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 import type { WorkoutPlan } from '../types/workout';
 import { buildPdfFileName, generatePlanPdfBytes, generatePlanPdfResult } from './pdfExporter';
-import { extractEmbeddedPlanFromPdfBytes, extractTextFromPdfBytes } from './pdfReader';
+import { extractEmbeddedPlanFromPdfBytes, extractPagesTextFromPdfBytes, extractTextFromPdfBytes } from './pdfReader';
 import { encodeEmbeddedPlan, decodeEmbeddedPlan, sanitizePdfText, sanitizePlanForExport } from './pdfPlanCodec';
 
 test('buildPdfFileName normalizes accents and produces safe filename', () => {
@@ -232,4 +232,66 @@ test('oversized plan signals embeddedTruncated instead of failing PDF generation
   const res = await generatePlanPdfResult(huge, { layout: 'compact' });
   assert.equal(new TextDecoder().decode(res.bytes.subarray(0, 5)), '%PDF-');
   assert.equal(res.embeddedTruncated, true);
+});
+
+test('multi-split PDF starts each workout split on its own dedicated page and labels continuations cleanly', async () => {
+  const bytes5 = await generatePlanPdfBytes(DEFAULT_WORKOUT_PLAN, {
+    layout: 'compact',
+    createdAt: new Date('2026-12-08T12:00:00Z'),
+  });
+  const pages5 = await extractPagesTextFromPdfBytes(bytes5);
+  assert.equal(pages5.length >= 5, true, `Expected at least 5 pages for 5 splits, got ${pages5.length}`);
+  assert.equal(pages5.every((p) => p.trim().length > 0), true, 'PDF must never produce blank pages');
+  assert.match(pages5[0], /Treino A - Push/);
+  assert.equal(pages5[0].includes('Treino B - Pull'), false, 'Treino B must not share page 1 with Treino A');
+  const idxB = pages5.findIndex((p) => p.includes('Treino B - Pull'));
+  const idxC = pages5.findIndex((p) => p.includes('Treino C - Legs'));
+  const idxD = pages5.findIndex((p) => p.includes('Treino D - Upper'));
+  const idxE = pages5.findIndex((p) => p.includes('Treino E - Lower'));
+  assert.ok(idxB > 0 && idxC > idxB && idxD > idxC && idxE > idxD, 'Every split must begin on a strictly new page');
+  for (const p of pages5) {
+    assert.equal(p.includes('Dados pessoais e cargas realizadas não são exibidos'), false, 'Footer must never falsely claim personal names are omitted');
+  }
+
+  // Test long split overflowing onto a continuation page + next split starting clean on the following page
+  const longPlan: WorkoutPlan = {
+    id: 'plan-long-split',
+    studentName: 'Atleta Volume Alto',
+    planTitle: 'Divisões Extensas',
+    source: 'custom',
+    updatedAt: '2026-12-08T12:00:00Z',
+    splits: [
+      {
+        id: 'sp-1',
+        code: 'Treino A',
+        title: 'Sessão Longa',
+        focus: 'Superior',
+        exercises: Array.from({ length: 24 }, (_, idx) => ({
+          id: `ex-long-${idx}`,
+          name: `Exercício numerado ${idx + 1}`,
+          sets: 3,
+          reps: '12',
+          restSeconds: 60,
+          notes: 'Controle excêntrico de 3 segundos e respiração constante.',
+        })),
+      },
+      {
+        id: 'sp-2',
+        code: 'Treino B',
+        title: 'Inferior',
+        focus: 'Pernas',
+        exercises: [{ id: 'ex-b', name: 'Agachamento livre', sets: 4, reps: '8', restSeconds: 120 }],
+      },
+    ],
+  };
+
+  const longBytes = await generatePlanPdfBytes(longPlan, { layout: 'compact' });
+  const longPages = await extractPagesTextFromPdfBytes(longBytes);
+  assert.ok(longPages.length >= 3, 'Long Treino A + Treino B must span >= 3 pages');
+  assert.match(longPages[0], /Treino A - Sess/);
+  assert.match(longPages[1], /continua/);
+  assert.equal(longPages[1].includes('Treino B - Inferior'), false, 'Treino B must not start on Treino A continuation page');
+  const bPage = longPages.at(-1)!;
+  assert.match(bPage, /Treino B - Inferior/);
+  assert.ok(await extractEmbeddedPlanFromPdfBytes(longBytes), 'Long plan must remain cleanly re-importable');
 });

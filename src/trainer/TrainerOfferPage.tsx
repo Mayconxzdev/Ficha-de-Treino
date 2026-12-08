@@ -5,7 +5,7 @@ import {readTrainerOffer,type PublicTrainerOffer} from './trainerApi';
 import {acceptTrainerOfferForUser} from './accept';
 import {ExerciseDetailPanel} from '../components/ExerciseDetailPanel';
 import {getExerciseProgress} from '../utils/workoutLogic';
-import {InstallApp} from '../pwa/InstallApp';
+import {PwaStatusBadge} from '../pwa/InstallApp';
 
 export function TrainerOfferPage({token,user,onSignIn,onExit}:{token:string;user:User|null;onSignIn:()=>void;onExit:()=>void}){
  const [data,setData]=useState<PublicTrainerOffer|null>(null);
@@ -30,7 +30,7 @@ export function TrainerOfferPage({token,user,onSignIn,onExit}:{token:string;user
   finally{setBusy(false);}
  };
  return <main className="min-h-dvh bg-white dark:bg-[#0A0A0A] text-[#171717] dark:text-[#FAFAFA]">
-  <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 dark:bg-[#171717]/95 dark:border-[#303030]"><div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2"><strong>Ficha enviada pelo personal</strong><div className="flex gap-2 items-center"><InstallApp compact/><button aria-label="Alternar claro/escuro" className="min-h-10 min-w-10 rounded-xl border border-neutral-200 dark:border-[#303030] grid place-items-center" onClick={()=>setDark(v=>!v)}>{dark?<Sun size={16}/>:<Moon size={16}/>}</button><button onClick={onExit} className="text-xs px-3 min-h-10 rounded-xl border border-neutral-200 dark:border-[#303030] inline-flex items-center gap-1"><ArrowLeft size={14}/> Voltar</button></div></div></header>
+  <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 dark:bg-[#171717]/95 dark:border-[#303030]"><div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2"><strong>Ficha enviada pelo personal</strong><div className="flex gap-2 items-center"><PwaStatusBadge/><button aria-label="Alternar claro/escuro" className="min-h-10 min-w-10 rounded-xl border border-neutral-200 dark:border-[#303030] grid place-items-center" onClick={()=>setDark(v=>!v)}>{dark?<Sun size={16}/>:<Moon size={16}/>}</button><button onClick={onExit} className="text-xs px-3 min-h-10 rounded-xl border border-neutral-200 dark:border-[#303030] inline-flex items-center gap-1"><ArrowLeft size={14}/> Voltar</button></div></div></header>
   <div className="max-w-6xl mx-auto p-3 sm:p-6 space-y-5">
    {error&&<p role="alert" className="border border-red-300 rounded-xl p-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
    {busy&&!data&&<p className="text-sm">Carregando o convite…</p>}

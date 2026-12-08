@@ -35,10 +35,12 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 - **Objetivo:** Corrigir demonstrações ausentes (como a puxada fechada no Treino B) e auditar correspondências e licenças.
 - **Alterações realizadas:**
   - `src/types/workout.ts`, `src/utils/exerciseMediaSafety.ts`, `src/data/exerciseCatalog.ts`, `src/utils/workoutParser.ts` e `src/utils/shareLink.ts`: suporte unificado a `compatibleEquipment` (`Polia` / `Máquina`), garantindo que edições compatíveis, importações e links preservem mídias e instruções verificadas.
-  - `src/data/exerciseMedia.ts` e `src/components/ExerciseVisualStage.tsx`: recuperação da alternância entre **Animação** (48 exercícios curados com vídeo MP4 CC-BY-SA 4.0 de `wger.de`, com `poster` imediato, controle de velocidade `1×`/`0,5×`, respeito a `prefers-reduced-motion` e pausa automática ao ocultar a aba) e **Passo a passo** (fotografias `free-exercise-db` com `object-contain`), com créditos discretos expansíveis e atribuição completa.
+  - `src/data/exerciseMedia.ts` e `src/components/ExerciseVisualStage.tsx`: política estrita de demonstrações sem vídeos com pessoas reais e sem GIFs não licenciados (`VERIFIED_ANATOMICAL_ANIMATIONS = {}` com contrato `kind: 'anatomical'`); exibição fiel de fotografias `free-exercise-db` passo a passo (`object-contain`), créditos discretos expansíveis e instruções + aviso honesto quando não há mídia exata.
   - `src/data/defaultPlan.ts`: removida sobrescrita incompatível em `b-w2` e `b-1`.
-  - `src/utils/catalogAudit.test.ts` e `src/utils/exerciseMediaSafety.test.ts`: testes cobrindo `Treino B`, `Puxada fechada na máquina`, compatibilidade `Polia`/`Máquina`, rejeição estrita de equipamentos incompatíveis e integridade das 49 entradas de vídeo.
-- **Evidências:** `node scripts/catalog-health.mjs` (880 registros, 873 imagens válidas na revisão `1932bd844`) e `npx tsx scripts/check-curated-media.ts` (209 caminhos verificados, 0 ausentes).
+  - Auditoria semântica do catálogo: equipamento `'Barra T'` adicionado em `workout.ts`, `trainingPrescription.ts` e `workoutParser.ts`; 12 correspondências corrigidas (incluindo `remada-cavalinho` -> `T-Bar_Row_with_Handle`, `desenvolvimento-arnold` -> `Arnold_Dumbbell_Press`, `rosca-direta-w` -> `EZ-Bar_Curl`, `agachamento-goblet` -> `Goblet_Squat`) e remoção de fotos incompatíveis em `agachamento-sumo` e `abdominal-canoa`.
+  - Cobertura verificada (`107` curados): **103** com fotografias passo a passo (`205` caminhos, `0` ausentes), **0** com animação anatômica licenciada ativa, **0** com ambos e **4** sem mídia exata (`abdominal-canoa`, `agachamento-sumo`, `burpee`, `polichinelo`).
+  - `src/utils/catalogAudit.test.ts`, `src/utils/catalogSearch.test.ts`, `src/utils/gymGlossary.test.ts` e `src/utils/exerciseMediaSafety.test.ts`: regressões garantindo compatibilidade `Polia`/`Máquina`, rejeição de substituições semânticas incompatíveis e aderência à política anatômica.
+- **Evidências:** `node scripts/catalog-health.mjs` (880 registros, 873 imagens válidas na revisão `1932bd844`) e `npx tsx scripts/check-curated-media.ts` (205 caminhos verificados, 0 ausentes).
 
 ## Missão E — Criação de fichas para alunos e personais
 - **Estado:** `Validada`
@@ -78,19 +80,26 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 ## Missão J — Performance e acessibilidade
 - **Estado:** `Validada`
 - **Objetivo:** Orçamento de bundle controlado, lazy loading de módulos pesados (PDF export, PDF import, OCR, Espaço do Personal) e controles acessíveis (`>= 44px` em ações principais, `aria-label`, contraste claro/escuro).
-- **Evidências:** `npm run verify:bundle` e `npm run verify:pwa` aprovados; `jspdf` isolado em chunk dinâmico.
+- **Evidências:** `npm run verify:bundle` (`Entrada JS: 580.2 KiB, gzip 166.3 KiB. CSS: 57.6 KiB.`) e `npm run verify:pwa` (`29 public assets precached, SW version 87d3d059dacacb56`) aprovados; `jspdf` isolado em chunk dinâmico.
 
 ## Missão K — Testes reais por perfis de usuários
 - **Estado:** `Validada`
 - **Objetivo:** Validar fluxos reais ponta a ponta em navegador com dados fictícios.
-- **Evidências:** Suíte automatizada (`178/178` testes aprovados) + `scripts/e2e-smoke.mjs` e auditoria Playwright complementar no Microsoft Edge (`320px`, `390px`, `768px`, `1024px`, `1440px`, `1920px`, claro e escuro, offline real, alternância Animação/Passo a passo, download PDF de aluno e personal, e OCR local).
+- **Evidências:** Suíte automatizada (`184/184` testes aprovados) + `scripts/e2e-smoke.mjs` e auditoria Playwright complementar em Edge (`10` viewports de `320px` a `1920px` em claro e escuro, offline real com SW/IndexedDB, fluxo adicionar/confirmar/continuar, isolamento entre contas, PDF A4 e OCR local).
 - **Limitações explicitadas:** Não houve execução em aparelhos físicos Android/iOS ou contas de produção; Firefox/WebKit locais não foram executados nesta máquina (cobertura local realizada em Chromium/Edge).
+
+## Rodada complementar (Missões 1 a 10 — UX, Catálogo, PDF e Navegação)
+- **Estado:** `Validada` (exceto abertura de PR/merge para `main` e validação em produção no Netlify, que aguardam ação no GitHub/Netlify)
+- **Entregas consolidadas:**
+  - **Fluxo Adicionar e Editar (`AddExerciseModal`, `EditExerciseModal`, `ExercisePicker`, `ExerciseConfigForm`, `catalogSearch.ts`):** busca inteligente ranqueada com sinônimos de academia PT-BR e tolerância a acentos/erros leves; fluxo obrigatório em 2 passos (`selecionar -> configurar -> confirmar`), barra de rolagem única, modo contínuo `"Adicionar e continuar"` com reset de alvos incompatíveis e estabilidade durante re-renderizações em segundo plano; rótulos contextuais no lugar de `"Reps/tempo"`; troca de exercício redefinindo campos incompatíveis (`hideWeightInput`, carga, método) e desanexando mídia ao renomear manualmente.
+  - **PDF A4 (`pdfExporter.ts`, `pdfReader.ts`):** início garantido de cada divisão em uma nova página com cabeçalho contextual, continuação `(continuação)` sem sobreposição em títulos longos e rodapé verdadeiro.
+  - **Área pessoal `Eu` e cabeçalho limpo (`DiaryModal.tsx`, `InstallApp.tsx`, `App.tsx`, `SharedAccessPage.tsx`, `TrainerOfferPage.tsx`, `useCloudDiary.ts`):** área `Eu` (`Evolução`, `Medidas`, `Conta`) reunindo status de sincronização, download de PDF, guia, `<InstallApp />` e `Sair da conta` com aviso real de alterações pendentes (`hasPendingChanges`) e fallback offline; cabeçalhos principais mantendo apenas `<PwaStatusBadge />` (Offline/Atualizar).
 
 ## Missão L — Revisão e publicação
 - **Estado:** `Implementada, aguardando validação`
 - **Objetivo:** Push da branch, abertura de PR, CI verde e confirmação do deploy no Netlify (`https://treinoficha.netlify.app/`).
-- **Próximo passo exato:** Abrir/atualizar o Pull Request da branch `feat/missao-definitiva-treinoficha` para `main` no GitHub, conferir o CI/Deploy Preview e realizar o merge após revisão.
+- **Próximo passo exato:** Abrir/atualizar o Pull Request da branch `feat/missao-definitiva-treinoficha` para `main` no GitHub, conferir o CI/Deploy Preview e realizar o merge após revisão (`gh`/`netlify` CLIs não estão instalados neste ambiente).
 
 ## Missão M — Documentação e continuidade
 - **Estado:** `Validada`
-- **Objetivo:** Atualizar `README.md` e manter `docs/ESTADO_DO_PROJETO.md` fiel ao estado real do código e das verificações.
+- **Objetivo:** Atualizar `README.md`, `THIRD_PARTY_NOTICES.md`, `docs/CATALOGO_E_SUSTENTABILIDADE.md` e `docs/ESTADO_DO_PROJETO.md` fiéis ao estado real do código e das verificações.

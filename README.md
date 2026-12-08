@@ -11,11 +11,11 @@ Organize treinos de musculação, registre séries e acompanhe seu progresso sem
 ## Para quem treina
 
 - Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo TreinoFicha ou reconheça um PDF escaneado no próprio aparelho.
-- Consulte demonstrações verificadas com alternância entre **Animação contínua** (vídeos CC-BY-SA 4.0) e **Passo a passo** (fotografias em domínio público), com adaptação automática para redução de movimento e pausa ao sair da tela.
+- Consulte demonstrações verificadas por fotografias passo a passo em domínio público, com instruções em português e política estrita que bloqueia demonstrações incorretas ou vídeos sem origem anatômica licenciada.
 - Registre peso, repetições, tempo, descanso e observações por série, com execução simplificada para HIIT, Tabata e protocolos intervalados. Consulte as cargas anteriores sem sair do treino.
-- Consulte histórico, medidas e evolução por exercício; mantenha seus registros ao trocar de ficha. Baixe sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco) para impressão ou uso offline.
+- Acesse a área pessoal **Eu** (`Evolução`, `Medidas` e `Conta`) para acompanhar seu progresso, sair com segurança ou baixar sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco, uma divisão por página).
 - Entre com Google, sincronize entre aparelhos e continue registrando localmente quando estiver sem internet.
-- Instale pelo navegador como aplicativo (PWA); exporte seus dados em JSON ou backup protegido por senha.
+- Instale pelo navegador como aplicativo (PWA) a partir de **Eu → Conta**; exporte seus dados em JSON ou backup protegido por senha.
 
 ## Para o personal
 
@@ -23,7 +23,7 @@ Crie fichas separadas por aluno, personalize exercícios, duplique treinos/ficha
 
 ## Instalação no celular
 
-Abra o site no Chrome/Samsung Internet (Android) ou Safari (iOS). Use **Instalar aplicativo** ou **Adicionar à tela de início**. Faça o primeiro login conectado. Mídias remotas e o primeiro carregamento do OCR podem exigir conexão.
+Abra o site no Chrome/Samsung Internet (Android) ou Safari (iOS) e acesse **Eu → Conta → Instalar aplicativo** (ou use **Adicionar à tela de início** no menu do navegador). Faça o primeiro login conectado. Mídias remotas e o primeiro carregamento do OCR podem exigir conexão.
 
 ## Desenvolvimento
 

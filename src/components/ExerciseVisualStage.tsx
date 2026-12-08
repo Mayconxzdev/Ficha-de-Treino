@@ -419,7 +419,7 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
                 >
                   {videoAsset.license}
                 </a>{' '}
-                (wger.de)
+                ({videoAsset.sourceName})
               </p>
             )}
             {total > 0 && <p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>}

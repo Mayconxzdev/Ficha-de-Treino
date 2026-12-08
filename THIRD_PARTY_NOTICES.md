@@ -8,7 +8,7 @@ conteúdo de terceiros hospedados fora deste repositório.
 |---|---|---|
 | yuhonas/free-exercise-db | Fotos e dados por consulta no navegador | Unlicense, base principal |
 | JahelCuadrado/ExerciseGymGifsDB | Fonte histórica; não renderizada no aplicativo atual | Direitos individuais não confirmados; não redistribuir nem reativar sem autorização |
-| wger (`wger.de`) | Vídeos curados em `src/data/exerciseMedia.ts` (49 entradas curadas / 48 exercícios únicos verificados por variação, autor e URL) com atribuição visível e link da licença | CC-BY-SA 4.0 por entrada verificada (`Goulart` via API `wger.de/api/v2/video/`) |
+| wger (`wger.de`) | Não renderizada no aplicativo atual; vídeos com pessoas reais foram removidos em favor da política exclusivamente anatômica (`VERIFIED_ANATOMICAL_ANIMATIONS = {}` em `src/data/exerciseMedia.ts`) | CC-BY-SA 4.0 quando aplicável; uso vetado para vídeos humanos enquanto não houver ativo anatômico licenciado e verificado |
 | kinetic-place/exercises-db | Fonte candidata de instruções, NÃO importada automaticamente | Texto e guias MIT; vídeos possuem direitos/licenças separados |
 | RepDB/exercise-dataset | Pesquisa; NÃO importada automaticamente | Dados/imagens com restrições específicas de republicação |
 

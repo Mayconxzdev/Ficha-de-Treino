@@ -9,10 +9,10 @@ import {
   Moon,
   Pencil,
   MoreHorizontal,
-  Cloud,
   Plus,
   RotateCcw,
   FolderPlus,
+  UserRound,
   UsersRound,
   Share2,
   Sun,
@@ -29,7 +29,7 @@ import { GlossaryModal } from './components/GlossaryModal';
 import { ImportModal } from './components/ImportModal';
 import { RestTimerBar } from './components/RestTimerBar';
 import { ShareModal } from './components/ShareModal';
-import {InstallApp, InstallSuggestion} from './pwa/InstallApp';
+import {PwaStatusBadge, InstallSuggestion} from './pwa/InstallApp';
 import {secondsRemaining} from './pwa/clock';
 import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
@@ -618,11 +618,12 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           {/* Zone 3: Primary Action (hidden in Shared Guest View) */}
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
-              <InstallApp compact/>
-              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden lg:inline">Personal</span></button>
-              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 inline-flex gap-1.5 items-center text-xs font-medium">
-                <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-neutral-900 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'}`} />
-                <span className="hidden lg:inline">Evolução</span>
+              <PwaStatusBadge/>
+              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 text-xs"><UsersRound size={16}/> <span className="hidden lg:inline">Personal</span></button>
+              <button type="button" onClick={() => setDiaryOpen(true)} title={`Área pessoal Eu (${userEmail || "sua conta"}): ${cloud.status}`} aria-label="Abrir área pessoal Eu" className="h-10 min-w-10 justify-center px-2 lg:px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 inline-flex gap-1.5 items-center text-xs font-medium">
+                <UserRound className="w-4 h-4" />
+                <span className="hidden sm:inline">Eu</span>
+                {cloud.status === 'pendente' && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />}
               </button>
             <button
               type="button"
@@ -708,7 +709,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
             </section>
           </div>
         )}
-        {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Evolução → Nuvem e backup e exporte um backup agora.</button>}
+        {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Eu → Conta e exporte um backup agora.</button>}
         {/* Quiet Contextual Notice when on default template */}
         {!isSharedView && plan.source === 'template' && !noticeDismissed && (
           <div className="mb-6 rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-3 flex items-center justify-between gap-3">
@@ -763,20 +764,32 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                     )}
                   </div>
 
-                  {/* Clean Secondary Controls */}
+                  {/* Contextual Split Actions */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setGlossaryOpen(true)}
-                      aria-label="Abrir guia de siglas e métodos da ficha"
-                      className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Guia</span>
-                    </button>
-
-                    {!isSharedView && (
+                    {isSharedView ? (
+                      <button
+                        type="button"
+                        onClick={() => setGlossaryOpen(true)}
+                        aria-label="Abrir guia de siglas e métodos da ficha"
+                        className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Guia</span>
+                      </button>
+                    ) : (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => setAddExerciseOpen(true)}
+                          className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Exercício</span>
+                        </button>
+
+                        {activeSplit.exercises.length>0&&<button type="button" onClick={()=>{window.dispatchEvent(new Event("tf-rest-start"));setRestTimer(null);setGuidedOpen(true);}} className="min-h-10 px-3 rounded-xl border border-neutral-900 dark:border-neutral-200 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold">Treino guiado</button>}
+                        <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
+
                         <button
                           type="button"
                           onClick={() => setExportPdfOpen(true)}
@@ -797,23 +810,12 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                           <span>Compartilhar</span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => setAddExerciseOpen(true)}
-                          className="min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Exercício</span>
-                        </button>
-
-                        {activeSplit.exercises.length>0&&<button type="button" onClick={()=>{window.dispatchEvent(new Event("tf-rest-start"));setRestTimer(null);setGuidedOpen(true);}} className="min-h-10 px-3 rounded-xl border border-neutral-900 dark:border-neutral-200 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold">Treino guiado</button>}
-                        <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
-
                         <details className="relative group">
                           <summary className="list-none cursor-pointer min-h-[40px] px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800" aria-label="Mais opções da divisão">
                             <MoreHorizontal className="w-4 h-4" /> <span>Mais</span>
                           </summary>
-                          <div className="absolute right-0 top-full mt-1 min-w-[200px] z-40 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-700 p-1.5 shadow-xl space-y-1">
+                          <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 min-w-[220px] z-40 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-700 p-1.5 shadow-xl space-y-1">
+                            <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setGlossaryOpen(true); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><BookOpen size={14}/> Guia de siglas e métodos</button>
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleResetSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><RotateCcw size={14}/> Reiniciar marcações</button>
                             {ownPlan.splits.length > 1 && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); removeSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">Excluir esta divisão</button>}
@@ -1151,6 +1153,8 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         onUpdateSession={(id, patch) => setSessions(prev => prev.map(s => s.id === id ? {...s,...patch} : s))}
         onDeleteSession={(id) => setSessions(prev => prev.filter(s => s.id !== id))}
         onRestore={handleRestoreBackup}
+        onExportPdf={() => { setDiaryOpen(false); setExportPdfOpen(true); }}
+        onOpenGlossary={() => { setDiaryOpen(false); setGlossaryOpen(true); }}
       />}
       {!isSharedView && editingExerciseId && (() => {
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);

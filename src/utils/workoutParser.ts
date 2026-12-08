@@ -185,6 +185,7 @@ function explicitEquipment(name: string): ExerciseTemplate['equipment'] | null {
   if (/\b(?:polia|cabo|cable)\b/.test(norm) ||
       (/\bcorda\b/.test(norm) && /\b(?:triceps|puxada|pulldown|remada|face\s*pull|rosca)\b/.test(norm))) return 'Polia';
   if (/\bbarra\s*(?:w|ez)\b/.test(norm)) return 'Barra W';
+  if (/\b(?:barra\s*t|t[-\s]*bar|cavalinho)\b/.test(norm)) return 'Barra T';
   if (/\b(?:halteres?|dumbbells?)\b/.test(norm)) return 'Halteres';
   if (/\b(?:maquina|maquinas|machine)\b/.test(norm)) return 'Máquina';
   // "barra fixa" is a movement, not a barbell implement.

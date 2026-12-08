@@ -4,7 +4,8 @@ import {ExerciseEvolution} from './ExerciseEvolution';
 import { AccountDeletionPanel } from './AccountDeletionPanel';
 import { PrivateBackupPanel } from './PrivateBackupPanel';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownToLine, Cloud, Database, Download, ImagePlus, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
+import { Activity, ArrowDownToLine, BookOpen, Cloud, Download, FileDown, ImagePlus, LockKeyhole, LogOut, Ruler, UserRound, X } from 'lucide-react';
+import { InstallApp } from '../pwa/InstallApp';
 import type { CloudDiary } from '../hooks/useCloudDiary';
 import { supabase } from '../cloud/supabase';
 import { BODY_PHOTO_BUCKET, bodyPhotoPath, compressBodyPhoto, validateBodyPhoto } from '../utils/measurePhotos';
@@ -23,6 +24,8 @@ interface Props {
   onUpdateSession: (id: string, patch: Partial<Pick<WorkoutSession, 'date' | 'note' | 'exercises'>>) => void;
   onDeleteSession: (id: string) => void;
   onRestore: (doc: DiaryDocument) => void;
+  onExportPdf?: () => void;
+  onOpenGlossary?: () => void;
 }
 
 type Tab = 'historico' | 'medidas' | 'dados';
@@ -60,7 +63,7 @@ function MeasurementPhoto({photoPath,date}:{photoPath:string;date:string}) {
   return url?<img loading="lazy" src={url} alt={`Fotografia de avaliação corporal em ${date}`} className="w-full rounded-xl aspect-[3/4] object-cover bg-stone-100 dark:bg-zinc-900"/>:<div className="rounded-xl aspect-[3/4] bg-stone-100 dark:bg-zinc-900 p-2 text-xs flex items-center justify-center text-center text-stone-500">{error||'Carregando foto privada...'}</div>;
 }
 
-export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, onDeleteMeasurement, onUpdateSession, onDeleteSession, onRestore }: Props) {
+export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, onDeleteMeasurement, onUpdateSession, onDeleteSession, onRestore, onExportPdf, onOpenGlossary }: Props) {
   const [tab, setTab] = useState<Tab>('historico');
   const [date, setDate] = useState(localDate());
   const [fieldValues, setFieldValues] = useState<Record<string,string>>({});
@@ -129,14 +132,19 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
     } catch(e) { setMessage(e instanceof Error ? e.message : 'Não foi possível restaurar o arquivo.'); }
   };
 
-  return <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 sm:p-5" role="dialog" aria-modal="true" aria-label="Evolução e dados do treino" onMouseDown={e => {if(e.target===e.currentTarget) onClose();}}>
-    <section className="w-full sm:max-w-2xl max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden bg-white dark:bg-[#171719] text-stone-900 dark:text-zinc-100 border border-stone-200 dark:border-zinc-800 shadow-2xl">
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-stone-200 dark:border-zinc-800">
-        <div><h2 className="text-lg font-bold">Minha evolução</h2><p className="text-xs text-stone-500 dark:text-zinc-400">Treinos, medidas e cópias de segurança</p></div>
-        <button onClick={onClose} aria-label="Fechar evolução" className="h-11 w-11 flex items-center justify-center rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800"><X className="w-5 h-5"/></button>
+  return <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 sm:p-5" role="dialog" aria-modal="true" aria-label="Área pessoal Eu" onMouseDown={e => {if(e.target===e.currentTarget) onClose();}}>
+    <section className="w-full sm:max-w-2xl max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden bg-white dark:bg-[#171717] text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-[#303030] shadow-2xl">
+      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-neutral-200 dark:border-[#303030]">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold">Eu</h2>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+            {cloud.email ? `${cloud.email} · ` : ''}Evolução, medidas, PDF e conta
+          </p>
+        </div>
+        <button onClick={onClose} aria-label="Fechar área pessoal" className="h-11 w-11 flex items-center justify-center rounded-xl hover:bg-neutral-100 dark:hover:bg-[#242424] shrink-0"><X className="w-5 h-5"/></button>
       </div>
-      <nav className="grid grid-cols-3 border-b border-stone-200 dark:border-zinc-800" aria-label="Seções de evolução">
-        {([{id:'historico',title:'Histórico',icon:Activity},{id:'medidas',title:'Medidas',icon:Ruler},{id:'dados',title:'Nuvem e backup',icon:Database}] as const).map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`min-h-12 inline-flex gap-1.5 items-center justify-center px-2 text-xs sm:text-sm font-semibold ${tab === item.id ? 'border-b-2 border-neutral-900 dark:border-neutral-100 text-neutral-900 dark:text-neutral-50' : 'text-neutral-500 dark:text-neutral-400'}`} aria-current={tab === item.id ? 'page':undefined}><item.icon className="w-4 h-4"/>{item.title}</button>)}
+      <nav className="grid grid-cols-3 border-b border-neutral-200 dark:border-[#303030]" aria-label="Seções da área pessoal">
+        {([{id:'historico',title:'Evolução',icon:Activity},{id:'medidas',title:'Medidas',icon:Ruler},{id:'dados',title:'Conta',icon:UserRound}] as const).map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`min-h-12 inline-flex gap-1.5 items-center justify-center px-2 text-xs sm:text-sm font-semibold ${tab === item.id ? 'border-b-2 border-neutral-900 dark:border-neutral-100 text-neutral-900 dark:text-neutral-50' : 'text-neutral-500 dark:text-neutral-400'}`} aria-current={tab === item.id ? 'page':undefined}><item.icon className="w-4 h-4"/>{item.title}</button>)}
       </nav>
       <div className="overflow-y-auto p-5 space-y-5">
         {message && <p role="status" className="text-xs text-neutral-800 dark:text-neutral-200">{message}</p>}
@@ -189,18 +197,64 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
           <div className="space-y-2"><h3 className="text-sm font-semibold">Histórico de avaliações com datas e fotos</h3>{measures.length===0?<p className="text-xs text-neutral-500 dark:text-neutral-400">Sem avaliações ainda.</p>:measures.map(m=><article key={m.id} className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 space-y-3"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-sm">{m.date.split('-').reverse().join('/')}</p><p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{FIELDS.filter(f=>m[f.key]!=null).map(f=>`${f.label}: ${m[f.key]} ${f.unit}`).join(' · ')} {m.notes&&`· ${m.notes}`}</p></div><button type="button" onClick={()=>void deleteMeasurement(m)} className="text-xs text-red-700 dark:text-red-400 px-2 py-2 shrink-0">Excluir</button></div>{Boolean(m.photoPaths?.length)&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{m.photoPaths!.map(path=><MeasurementPhoto key={path} photoPath={path} date={m.date}/>)}</div>}</article>)}</div>
         </>}
         {tab === 'dados' && <>
-          <div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-4 space-y-3">
-            <div className="flex items-start gap-2"><Cloud className="w-5 h-5 text-neutral-900 dark:text-neutral-100 shrink-0"/><div><h3 className="font-semibold text-sm">Sincronização da conta</h3><p className="text-xs text-neutral-500 dark:text-neutral-400">Estado: {cloud.status === 'pendente' ? 'aguardando envio à nuvem' : cloud.status === 'sincronizado' ? 'salvo na nuvem' : cloud.status} {cloud.lastSync && `· ${cloud.lastSync}`}</p></div></div>
+          <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Cloud className="w-5 h-5 text-neutral-900 dark:text-neutral-100 shrink-0 mt-0.5"/>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-sm">{cloud.email || 'Minha conta'}</h3>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Sincronização: {cloud.status === 'pendente' ? 'aguardando envio à nuvem' : cloud.status === 'sincronizado' ? 'salvo na nuvem' : cloud.status} {cloud.lastSync && `· ${cloud.lastSync}`}
+                  </p>
+                </div>
+              </div>
+              {cloud.email && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const msg = cloud.hasPendingChanges || cloud.status === 'pendente'
+                      ? 'Há alterações ainda aguardando envio à nuvem. Deseja sair da conta mesmo assim? Seus registros locais continuam isolados apenas para esta conta neste aparelho.'
+                      : 'Sair da conta neste aparelho? Seu histórico e fichas permanecem guardados e isolados neste dispositivo.';
+                    if (confirm(msg)) void cloud.logout();
+                  }}
+                  className="min-h-10 px-3 rounded-xl border border-neutral-300 dark:border-[#3A3A3A] text-xs font-semibold text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#242424] inline-flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Sair da conta
+                </button>
+              )}
+            </div>
             {cloud.message && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{cloud.message}</p>}
-            {cloud.status === 'pendente' && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Alterações locais aguardando confirmação do servidor. Não feche a conta nem limpe o navegador antes de sincronizar.</p>}
+            {cloud.status === 'pendente' && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Alterações locais aguardando confirmação do servidor. Não limpe o navegador antes de sincronizar.</p>}
             {cloud.status === 'offline' && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Você pode continuar treinando sem conexão. Os registros ficam neste aparelho e serão conferidos com a nuvem quando voltar a internet.</p>}
             {cloud.status === 'erro' && <button type="button" onClick={() => void cloud.retry()} className="w-full h-11 rounded-xl border border-amber-300 dark:border-amber-700 text-sm font-semibold">Reverificar conexão sem sobrescrever dados</button>}
             {cloud.status === 'desconectado' && <p className="text-xs text-amber-700 dark:text-amber-300">Sessão encerrada. Entre novamente com a sua conta Google para sincronizar seus dados.</p>}
             {cloud.status === 'conflito' && <div className="space-y-3"><p className="text-xs text-amber-700 dark:text-amber-300">Há alterações locais e na nuvem. Escolha conscientemente; nada foi sobrescrito.</p><button onClick={()=>cloud.resolveConflict('mesclar')} className="h-11 w-full bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-950 rounded-xl text-sm font-semibold">Mesclar histórico e manter minha ficha local</button><div className="grid grid-cols-2 gap-2"><button onClick={()=>cloud.resolveConflict('nuvem')} className="rounded-xl border min-h-11 text-xs px-2">Usar dados da nuvem</button><button onClick={()=>{ if(confirm('Enviar os dados locais e substituir a versão da nuvem? Faça um backup antes.')) cloud.resolveConflict('local'); }} className="rounded-xl border min-h-11 text-xs px-2">Usar dados locais</button></div></div>}
-            {cloud.email && cloud.status !== 'desconectado' && <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5"/> Conectado: {cloud.email}</p>}
-            {['sincronizado','salvando','pendente'].includes(cloud.status) && <button onClick={cloud.syncNow} className="rounded-xl h-10 w-full border border-neutral-200 dark:border-[#303030] text-xs">Sincronizar agora</button>}
-            {cloud.email && <button onClick={() => {if(confirm('Sair da nuvem neste aparelho? Os dados locais serão mantidos.')) void cloud.logout();}} className="text-xs text-neutral-500 dark:text-neutral-400 underline">Sair da conta neste aparelho</button>}
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-start gap-1"><LockKeyhole className="w-4 h-4 shrink-0"/> Seus dados são protegidos por autenticação e controle de acesso individual.</p>
+            {['sincronizado','salvando','pendente'].includes(cloud.status) && <button onClick={cloud.syncNow} className="rounded-xl h-10 w-full border border-neutral-200 dark:border-[#303030] text-xs font-medium hover:bg-neutral-100 dark:hover:bg-[#242424]">Sincronizar agora</button>}
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-start gap-1"><LockKeyhole className="w-4 h-4 shrink-0"/> Seus dados são protegidos por autenticação e isolados por conta.</p>
+          </div>
+
+          {(onExportPdf || onOpenGlossary) && (
+            <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-2.5">
+              <h3 className="font-semibold text-sm">Minha ficha e ajuda</h3>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {onExportPdf && (
+                  <button type="button" onClick={onExportPdf} className="min-h-11 px-3 rounded-xl border border-neutral-300 dark:border-[#3A3A3A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-[#242424]">
+                    <FileDown className="w-4 h-4" /> Baixar ficha em PDF
+                  </button>
+                )}
+                {onOpenGlossary && (
+                  <button type="button" onClick={onOpenGlossary} className="min-h-11 px-3 rounded-xl border border-neutral-300 dark:border-[#3A3A3A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-[#242424]">
+                    <BookOpen className="w-4 h-4" /> Guia de siglas e métodos
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-2">
+            <h3 className="font-semibold text-sm">Aplicativo no dispositivo</h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">Use como aplicativo para abrir direto da tela inicial e treinar offline.</p>
+            <InstallApp />
           </div>
           <div className="border border-neutral-200 dark:border-[#303030] p-4 rounded-xl space-y-3"><div><h3 className="font-semibold text-sm">Backup independente</h3><p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Guarde fichas, séries, cargas e medidas em um arquivo de dados. Não depende da nuvem, mas não inclui arquivos de fotografias.</p></div>
             <button onClick={()=>downloadJson(diary)} className="w-full h-11 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-950 text-sm font-semibold inline-flex items-center justify-center gap-2"><Download className="w-4 h-4"/> Exportar ficha e histórico</button>

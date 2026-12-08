@@ -5,6 +5,26 @@ import {getInstallState,initializeInstallEvents,promptInstall,subscribeInstallSt
 import {installInstructions} from './platform';
 import {acceptUpdate,hasWaitingUpdate,initializePwaUpdates,listenPwa} from './register';
 
+export function PwaStatusBadge() {
+  const [online,setOnline]=useState(()=>typeof navigator==='undefined'||navigator.onLine);
+  const [updateAvailable,setUpdateAvailable]=useState(hasWaitingUpdate);
+  useEffect(()=>{
+    initializeInstallEvents();initializePwaUpdates();
+    const unPwa=listenPwa(event=>{
+      if(event==='offline')setOnline(false);
+      else if(event==='online')setOnline(true);
+      else if(event==='updated')setUpdateAvailable(true);
+    });
+    setUpdateAvailable(hasWaitingUpdate());
+    return unPwa;
+  },[]);
+  if(online && !updateAvailable) return null;
+  return <div className="inline-flex items-center gap-1.5">
+    {!online&&<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300" title="Registros locais continuam disponíveis. Sincronize ao reconectar."><WifiOff size={14}/><span>Offline</span></span>}
+    {updateAvailable&&<button type="button" onClick={acceptUpdate} className="min-h-10 rounded-xl inline-flex items-center gap-1 px-3 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold"><RefreshCw size={14}/>Atualizar</button>}
+  </div>;
+}
+
 export function InstallApp({compact=false}: {compact?:boolean}) {
   const [info,setInfo]=useState(getInstallState);
   const [showHelp,setShowHelp]=useState(false);
@@ -22,6 +42,17 @@ export function InstallApp({compact=false}: {compact?:boolean}) {
     setInfo(getInstallState());setUpdateAvailable(hasWaitingUpdate());
     return()=>{unsub();unPwa();};
   },[]);
+  useEffect(()=>{
+    if(!showHelp||info.installed)return;
+    const onKeyDown=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){
+        e.stopImmediatePropagation();
+        setShowHelp(false);
+      }
+    };
+    window.addEventListener('keydown',onKeyDown,{capture:true});
+    return()=>window.removeEventListener('keydown',onKeyDown,{capture:true});
+  },[showHelp,info.installed]);
   const startInstall=async()=>{
     if(info.installed)return;
     if(!info.canPrompt){setShowHelp(true);return;}
@@ -31,11 +62,17 @@ export function InstallApp({compact=false}: {compact?:boolean}) {
   };
   const steps=installInstructions(info.platform,info.browser);
   return <>
-    <div className="inline-flex items-center gap-1.5 flex-wrap">
-      {!info.installed && <button type="button" title="Instalar TreinoFicha neste dispositivo" aria-label="Instalar aplicativo" onClick={()=>void startInstall()} disabled={status==='requesting'}
-        className="min-h-10 min-w-10 rounded-xl inline-flex items-center justify-center gap-1.5 border border-neutral-300 dark:border-[#303030] bg-neutral-100 dark:bg-[#202020] text-neutral-900 dark:text-neutral-100 px-2.5 sm:px-3 text-xs font-semibold hover:bg-neutral-200 dark:hover:bg-[#2A2A2A] disabled:opacity-50">
-        <ArrowDownToLine size={15}/>{compact?<span className="hidden sm:inline">Instalar</span>:<span>Instalar app</span>}
-      </button>}
+    <div className="inline-flex items-center gap-2 flex-wrap">
+      {info.installed ? (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-300">
+          <CheckCircle2 size={15}/> Aplicativo instalado neste dispositivo
+        </span>
+      ) : (
+        <button type="button" title="Instalar TreinoFicha neste dispositivo" aria-label="Instalar aplicativo" onClick={()=>void startInstall()} disabled={status==='requesting'}
+          className="min-h-10 min-w-10 rounded-xl inline-flex items-center justify-center gap-1.5 border border-neutral-300 dark:border-[#303030] bg-neutral-100 dark:bg-[#202020] text-neutral-900 dark:text-neutral-100 px-3 text-xs font-semibold hover:bg-neutral-200 dark:hover:bg-[#2A2A2A] disabled:opacity-50">
+          <ArrowDownToLine size={15}/>{compact?<span className="hidden sm:inline">Instalar</span>:<span>Instalar aplicativo</span>}
+        </button>
+      )}
       {!online&&<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300" title="Registros locais continuam disponíveis. Sincronize ao reconectar."><WifiOff size={14}/><span>Offline</span></span>}
       {updateAvailable&&<button type="button" onClick={acceptUpdate} className="min-h-10 rounded-xl inline-flex items-center gap-1 px-3 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold"><RefreshCw size={14}/>Atualizar</button>}
     </div>
@@ -65,7 +102,7 @@ export function InstallSuggestion() {
   },[]);
   if(!visible)return null;
   return <aside className="rounded-2xl px-4 py-3 border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#171717] flex items-center justify-between gap-3 text-xs" aria-label="Sugestão de instalação">
-    <div className="flex items-center gap-2 min-w-0"><Download size={18} className="text-neutral-900 dark:text-neutral-100 shrink-0"/><span><strong>Use como app no celular.</strong> Instale pela opção <strong>Instalar</strong> no topo da tela.</span></div>
+    <div className="flex items-center gap-2 min-w-0"><Download size={18} className="text-neutral-900 dark:text-neutral-100 shrink-0"/><span><strong>Use como aplicativo no celular.</strong> Quando quiser, acesse <strong>Eu → Conta</strong> para instalar.</span></div>
     <button aria-label="Dispensar sugestão de instalação" type="button" className="min-h-9 min-w-9 rounded-lg hover:bg-neutral-200 dark:hover:bg-[#262626] grid place-content-center shrink-0" onClick={()=>{setVisible(false);try{window.localStorage.setItem('ficha_install_tip_dismissed_v1','1');}catch{}}}><X size={15}/></button>
   </aside>;
 }

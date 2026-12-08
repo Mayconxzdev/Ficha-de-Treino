@@ -7,17 +7,17 @@ export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_PDF_PAGES = 50;
 export const MAX_PDF_TEXT = 100000;
 
-export async function extractTextFromPdfBytes(
+export async function extractPagesTextFromPdfBytes(
   data: Uint8Array,
   lib: typeof pdfjsLib = pdfjsLib
-): Promise<string> {
+): Promise<string[]> {
   const loadingTask = lib.getDocument({ data: data.slice(), verbosity: 0 });
   try {
     const pdf = await loadingTask.promise;
     if (pdf.numPages > MAX_PDF_PAGES) {
       throw new Error('Limite do PDF: 50 páginas por arquivo. Divida o documento.');
     }
-    const allLines: string[] = [];
+    const pageTexts: string[] = [];
     let chars = 0;
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
@@ -40,6 +40,7 @@ export async function extractTextFromPdfBytes(
           if (last && Math.abs(last.y - item.y) <= 4) last.items.push(item);
           else rows.push({ y: item.y, items: [item] });
         }
+        const pageLines: string[] = [];
         for (const row of rows) {
           row.items.sort((a, b) => a.x - b.x);
           const line = row.items.map((i) => i.str.trim()).join(' ').trim();
@@ -48,16 +49,25 @@ export async function extractTextFromPdfBytes(
           if (chars > MAX_PDF_TEXT) {
             throw new Error('Limite do PDF: texto acima de 100 mil caracteres. Divida a ficha.');
           }
-          allLines.push(line);
+          pageLines.push(line);
         }
+        pageTexts.push(pageLines.join('\n'));
       } finally {
         page.cleanup();
       }
     }
-    return allLines.join('\n');
+    return pageTexts;
   } finally {
     await loadingTask.destroy().catch(() => {});
   }
+}
+
+export async function extractTextFromPdfBytes(
+  data: Uint8Array,
+  lib: typeof pdfjsLib = pdfjsLib
+): Promise<string> {
+  const pages = await extractPagesTextFromPdfBytes(data, lib);
+  return pages.filter(Boolean).join('\n');
 }
 
 export async function extractEmbeddedPlanFromPdfBytes(

@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft,ArrowUp,ArrowDown,BookOpen,Copy,CopyPlus,FileDown,FolderPlus,Import,Link2,MessageCircle,Pencil,Plus,RefreshCw,Save,Search,Share2,Trash2,UserRound} from 'lucide-react';
 import {AddExerciseModal} from '../components/AddExerciseModal';
 import {EditExerciseModal} from '../components/EditExerciseModal';
+import {getTargetFieldMeta} from '../components/ExerciseConfigForm';
 import {ExerciseDetailPanel} from '../components/ExerciseDetailPanel';
 import {ExportPdfModal} from '../components/ExportPdfModal';
 import {ImportModal} from '../components/ImportModal';
@@ -24,6 +25,29 @@ import {createTrainerOffer,createTrainerPlan,deleteTrainerPlan,listTrainerOffers
 
 const smallButton='min-h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 disabled:opacity-40';
 const entry='w-full rounded-xl min-h-10 px-3 border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm';
+
+function InlineIntInput({value,min,max,className,onCommit}:{value:number;min:number;max:number;className:string;onCommit:(next:number)=>void}){
+ const [text,setText]=useState(String(value));
+ const focused=useRef(false);
+ useEffect(()=>{if(!focused.current)setText(String(value));},[value]);
+ return <input type="number" min={min} max={max} className={className} value={text}
+   onFocus={()=>{focused.current=true;}}
+   onChange={e=>{
+     const raw=e.target.value;
+     setText(raw);
+     if(raw.trim()==='')return;
+     const parsed=Math.floor(Number(raw));
+     if(Number.isFinite(parsed)&&parsed>=min)onCommit(Math.min(max,parsed));
+   }}
+   onBlur={()=>{
+     focused.current=false;
+     const parsed=Number(text);
+     const next=text.trim()===''?(min===0?0:value):Math.max(min,Math.min(max,Math.floor(Number.isFinite(parsed)?parsed:value)));
+     setText(String(next));
+     if(next!==value)onCommit(next);
+   }}
+ />;
+}
 
 export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:string;onClose:()=>void;onUseInMyAccount:(plan:WorkoutPlan)=>boolean}){
   const [records,setRecords]=useState<TrainerPlanRecord[]>([]);
@@ -359,22 +383,27 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
                           <button type="button" className={smallButton+' text-red-600 dark:text-red-400'} aria-label={`Remover ${ex.name}`} title="Remover exercício" onClick={()=>removeExercise(ex)}><Trash2 size={13}/></button>
                         </div>
                       </div>
-                      {isFocused && (
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                          <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                            Séries
-                            <input type="number" min={1} max={30} className={entry+' mt-0.5 font-mono'} value={ex.sets} onChange={e=>patchExerciseInline(ex,{sets:Math.max(1,Math.min(30,Math.floor(Number(e.target.value)||1)))})}/>
-                          </label>
-                          <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                            Reps / tempo
-                            <input type="text" maxLength={100} className={entry+' mt-0.5 font-mono'} value={ex.reps} onChange={e=>patchExerciseInline(ex,{reps:e.target.value})}/>
-                          </label>
-                          <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                            Descanso (s)
-                            <input type="number" min={0} max={36000} className={entry+' mt-0.5 font-mono'} value={ex.restSeconds} onChange={e=>patchExerciseInline(ex,{restSeconds:Math.max(0,Math.min(36000,Math.floor(Number(e.target.value)||0))),restLabel:undefined})}/>
-                          </label>
-                        </div>
-                      )}
+                      {isFocused && (() => {
+                        const targetMeta = getTargetFieldMeta(ex);
+                        return (
+                          <div className={`grid gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800 ${targetMeta.showTarget ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                            <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              Séries
+                              <InlineIntInput key={`${ex.id}-sets`} value={ex.sets} min={1} max={30} className={entry+' mt-0.5 font-mono'} onCommit={next=>patchExerciseInline(ex,{sets:next})}/>
+                            </label>
+                            {targetMeta.showTarget && (
+                              <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                                {targetMeta.label}
+                                <input type="text" maxLength={100} className={entry+' mt-0.5 font-mono'} value={ex.reps} onChange={e=>patchExerciseInline(ex,{reps:e.target.value})}/>
+                              </label>
+                            )}
+                            <label className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              Descanso (s)
+                              <InlineIntInput key={`${ex.id}-rest`} value={ex.restSeconds} min={0} max={36000} className={entry+' mt-0.5 font-mono'} onCommit={next=>patchExerciseInline(ex,{restSeconds:next,restLabel:undefined})}/>
+                            </label>
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })}

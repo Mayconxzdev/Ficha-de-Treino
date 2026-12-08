@@ -71,12 +71,14 @@ Commit do free-exercise-db: `1932bd844ae839ec2d9bcdc95be43f49636ee0d4`.
 JSON e fotos são lidos dessa mesma revisão para impedir mudanças silenciosas de mídia.
 Uma nova versão só deve atualizar esses dois endereços juntos, após testes e revisão.
 
-### Verificação da curadoria (08/12/2026)
+### Verificação da curadoria (auditoria semântica e visual)
 
-A rotina `check-curated-media.ts` comparou **209 caminhos de imagem**
-referenciados nos exercícios curados com o manifesto da fonte fixa:
-**0 ausentes**. O catálogo externo tinha 880 registros, 873 com caminhos
-válidos de imagem e 803 com equipamento reconhecido pelo importador.
+- **Total de exercícios curados:** `107`.
+- **Com fotografias passo a passo verificadas** (`free-exercise-db` revisão `1932bd844`): **103 exercícios** (**205 caminhos de imagem** conferidos por `npx tsx scripts/check-curated-media.ts`, **0 ausentes**). Catálogo externo: `880` registros, `873` com imagens válidas e `803` com equipamento conhecido.
+- **Com animação anatômica verificada (`kind: 'anatomical'`):** **0 exercícios** (`VERIFIED_ANATOMICAL_ANIMATIONS = {}`). Vídeos com pessoas reais do `wger.de` e GIFs externos sem licença confirmada (`JahelCuadrado/ExerciseGymGifsDB`) são excluídos por política.
+- **Com fotografia + animação anatômica:** **0 exercícios**.
+- **Sem correspondência visual exata (exibem apenas instruções passo a passo e aviso honesto):** **4 exercícios** (`abdominal-canoa`, `agachamento-sumo`, `burpee`, `polichinelo`).
+- **Correções semânticas aplicadas:** introdução do equipamento `'Barra T'` e ajuste de 12 correspondências na curadoria (`remada-cavalinho`, `desenvolvimento-arnold`, `rosca-direta-w`, `elevacao-lateral-polia`, `voador-inverso`, `rosca-inversa`, `roda-abdominal`, `caminhada-inclinada`, `agachamento-goblet`, `gluteo-quatro-apoios`), além da remoção de fotografias sem equivalência biomecânica em `agachamento-sumo` e `abdominal-canoa`.
 Entradas com equipamento desconhecido devem ser revisadas antes de aparecer
 como exercícios de execução confirmada.
 

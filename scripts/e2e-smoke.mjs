@@ -83,11 +83,14 @@ try {
   await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
   await snapshot(app,'04-treino-em-branco');
 
-  // Create a custom exercise (not a real person; no cloud writes reach production).
+  // Create a custom exercise via select -> configure -> confirm (not a real person; no cloud writes reach production).
   await app.getByRole('button',{name:'Exercício',exact:true}).click();
-  await app.getByRole('dialog',{name:/Adicionar/}).waitFor({timeout:10000});
-  await app.getByRole('searchbox',{name:/Buscar exercício/}).fill('Movimento fictício de QA');
-  await app.getByRole('button',{name:/Criar exercício personalizado com este nome/}).click();
+  const addModal=app.getByRole('dialog',{name:/Adicionar/});
+  await addModal.waitFor({timeout:10000});
+  await addModal.getByRole('combobox',{name:/Buscar exercício/}).fill('Movimento fictício de QA');
+  await addModal.getByRole('button',{name:/Criar exercício personalizado/}).click();
+  assert.equal(await app.locator('[data-testid="exercise-list"]').count(),0,'Draft creation must not persist before confirming');
+  await addModal.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
   await app.getByText('Movimento fictício de QA').first().waitFor({timeout:10000});
   await snapshot(app,'05-exercicio-criado');
   await app.setViewportSize({width:320,height:700});
@@ -103,8 +106,8 @@ try {
   await app.getByRole('button',{name:`${exercise}, 1ª série pendente`}).click();
   app.on('dialog',d=>void d.accept(d.type()==='prompt'?'Aluno QA personal':undefined));
   await app.getByRole('button',{name:'Finalizar',exact:true}).click();
-  await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
-  await app.getByRole('button',{name:'Fechar evolução'}).click();
+  await app.getByRole('dialog',{name:'Área pessoal Eu'}).waitFor({timeout:10000});
+  await app.getByRole('button',{name:'Fechar área pessoal'}).click();
   await app.getByLabel('1ª série anterior: 42,5 kg · 11 reps').waitFor({timeout:10000});
   await snapshot(app,'06-ultima-carga-por-serie');
 
@@ -132,10 +135,10 @@ try {
   await snapshot(app,'07-offline-indexeddb-recuperado');
   await logged.setOffline(false);
 
-  // Evolution is an overlay with tabs and truthful, distinct JSON and encrypted backup labels.
-  await app.getByRole('button',{name:'Abrir evolução e sincronização'}).click();
-  await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
-  await app.getByRole('button',{name:/Nuvem e backup/}).click();
+  // Personal area Eu holds evolution, measurements, PDF/app controls, and truthful backup options.
+  await app.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
+  await app.getByRole('dialog',{name:'Área pessoal Eu'}).waitFor({timeout:10000});
+  await app.getByRole('button',{name:'Conta',exact:true}).click();
   await app.getByRole('button',{name:/Exportar ficha e histórico/}).waitFor({timeout:10000});
   await app.getByText('Backup com fotos (cifrado)',{exact:true}).click();
   await app.getByLabel('Senha exclusiva do arquivo').fill('qa-only-backup-passphrase');
@@ -147,7 +150,7 @@ try {
   assert.equal(bytes.subarray(0,4).toString(),'TFB1','Wrong encrypted backup header');
   assert.equal(bytes.includes(Buffer.from(exercise)),false,'Backup contains plaintext exercise name');
   await snapshot(app,'08-evolucao-backup-cifrado');
-  await app.getByRole('button',{name:'Fechar evolução'}).click();
+  await app.getByRole('button',{name:'Fechar área pessoal'}).click();
   // Real local OCR of a generated raster-only PDF. No source text layer.
   const outsideOcr=[];
   const track=req=>{if(/tesseract|tessdata|traineddata|\/ocr\//i.test(req.url())&&!req.url().startsWith(BASE))outsideOcr.push(req.url());};
@@ -194,7 +197,7 @@ try {
   await snapshot(app,'10-convite-personal');
   await app.getByRole('button',{name:'Usar esta ficha na minha conta'}).click();
   await app.waitForURL(url=>url.hash==='',{timeout:20000});
-  await app.getByRole('button',{name:'Abrir evolução e sincronização'}).waitFor({timeout:20000});
+  await app.getByRole('button',{name:'Abrir área pessoal Eu'}).waitFor({timeout:20000});
   await app.getByText('Exercício do personal QA').first().waitFor({timeout:20000});
   const accepted=writes.findLast(row=>row.diary.plan.planTitle==='Ficha QA personal');
   assert.ok(accepted,'No cloud acceptance write');
@@ -264,12 +267,13 @@ try {
   try {await workspace.getByText('Ficha de Aluno QA personal',{exact:true}).waitFor({timeout:10000});} catch(e){console.error('Personal QA:',(await workspace.innerText()).slice(0,1800));await snapshot(app,'personal-qa-falha');throw e;}
   await workspace.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
   const add=app.getByRole('dialog',{name:/Adicionar ao/});
-  await add.getByRole('searchbox').fill('Abdominal QA personalizado');
-  await add.getByRole('button',{name:'Configurar técnica e alvos'}).click();
+  await add.getByRole('combobox',{name:/Buscar exercício/}).fill('Abdominal QA personalizado');
+  await add.getByRole('button',{name:/Criar exercício personalizado/}).click();
+  await add.getByRole('button',{name:/Técnica, variáveis e etapas/}).click();
   await add.getByLabel('Método de treino').selectOption('tabata');
   await add.getByLabel('Execução (s)').fill('25');
   await add.getByLabel('Recuperação (s)').fill('15');
-  await add.getByRole('button',{name:/Criar exercício personalizado/}).click();
+  await add.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
   await workspace.getByText('1. Abdominal QA personalizado',{exact:true}).waitFor();
   await workspace.getByRole('button',{name:'Editar exercício'}).click();
   const editor=app.getByRole('dialog',{name:'Editar Abdominal QA personalizado'});

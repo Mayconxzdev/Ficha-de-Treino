@@ -55,19 +55,38 @@ test('default plan Treino B close-grip pulldown resolves demonstration and legac
  assert.equal(matchCatalogExercise('Puxada fechada na máq.')?.id,'puxada-triangulo');
  assert.equal(matchCatalogExercise('Puxada fechada na máquina')?.id,'puxada-triangulo');
 });
-test('verified CC-BY-SA 4.0 videos map strictly to existing catalog templates and compatible equipment',()=>{
- const ids=Object.keys(VERIFIED_EXERCISE_VIDEOS);
- assert.ok(ids.length>=40,'Expected verified CC video coverage');
- for(const id of ids){
-  const asset=VERIFIED_EXERCISE_VIDEOS[id];
+test('anatomical animation registry excludes unverified or live-action videos until rights-cleared anatomical assets exist',()=>{
+ for(const [id,asset] of Object.entries(VERIFIED_EXERCISE_VIDEOS)){
   const tpl=findCatalogExerciseById(id);
-  assert.ok(tpl,`Video maps to missing template: ${id}`);
-  assert.equal(asset.equipment,tpl.equipment,`Equipment mismatch on video ${id}`);
-  assert.match(asset.url,/^https:\/\/wger\.de\/media\/exercise-video\//);
+  assert.ok(tpl,`Animation maps to missing template: ${id}`);
+  assert.equal(asset.kind,'anatomical');
+  assert.equal(asset.equipment,tpl.equipment);
   assert.ok(asset.author && asset.license && asset.licenseUrl);
-  assert.equal(resolveExerciseVideo({name:tpl.name,templateId:tpl.id,equipment:tpl.equipment})?.url,asset.url);
-  assert.equal(resolveExerciseVideo({name:tpl.name,templateId:tpl.id,equipment:'Kettlebell'}),null);
  }
+ assert.equal(resolveExerciseVideo({name:'Supino reto com barra',templateId:'supino-reto-barra',equipment:'Barra'}),null);
+ assert.equal(resolveExerciseVideo({name:'Agachamento livre',templateId:'agachamento-livre',equipment:'Kettlebell'}),null);
+});
+test('semantic catalog audit: no cross-movement reused photos and corrected T-Bar/Arnold/EZ/Machine mappings hold',()=>{
+ const seenImages=new Map<string,string>();
+ for(const tpl of EXERCISE_CATALOG){
+  if(!tpl.imagePaths)continue;
+  const key=tpl.imagePaths.join('|');
+  const prev=seenImages.get(key);
+  assert.equal(prev,undefined,`Duplicate photo pair ${key} between ${prev} and ${tpl.id}`);
+  seenImages.set(key,tpl.id);
+ }
+ assert.equal(findCatalogExerciseById('remada-cavalinho')?.imagePaths?.[0],'T-Bar_Row_with_Handle/0.jpg');
+ assert.equal(findCatalogExerciseById('remada-cavalinho')?.equipment,'Barra T');
+ assert.equal(findCatalogExerciseById('desenvolvimento-arnold')?.imagePaths?.[0],'Arnold_Dumbbell_Press/0.jpg');
+ assert.equal(findCatalogExerciseById('rosca-direta-w')?.imagePaths?.[0],'EZ-Bar_Curl/0.jpg');
+ assert.equal(findCatalogExerciseById('voador-inverso')?.imagePaths?.[0],'Reverse_Machine_Flyes/0.jpg');
+ assert.equal(findCatalogExerciseById('agachamento-goblet')?.imagePaths?.[0],'Goblet_Squat/0.jpg');
+ assert.equal(findCatalogExerciseById('roda-abdominal')?.imagePaths?.[0],'Ab_Roller/0.jpg');
+ assert.equal(findCatalogExerciseById('agachamento-sumo')?.imagePaths,undefined);
+ assert.equal(findCatalogExerciseById('abdominal-canoa')?.imagePaths,undefined);
+ // Compatible Barra label still resolves T-Bar Row on legacy prescriptions, whereas dumbbells never do
+ assert.equal(resolveCatalogVisual({name:'Remada cavalinho',templateId:'remada-cavalinho',equipment:'Barra'})?.id,'remada-cavalinho');
+ assert.equal(resolveCatalogVisual({name:'Remada cavalinho',templateId:'remada-cavalinho',equipment:'Halteres'}),null);
 });
 test('wide training techniques produce explicit instructions and correct selection',()=>{
  for(const method of ['straight','pyramid_up','pyramid_down','dropset','rest_pause','cluster','superset','giant_set','isometric','interval','failure','tempo','emom','amrap','myoreps','mechanical_dropset','gvt','fst7'] as const){

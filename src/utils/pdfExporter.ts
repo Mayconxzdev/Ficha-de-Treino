@@ -185,81 +185,93 @@ export async function generatePlanPdfResult(
     creator: 'TreinoFicha',
   });
 
-  // Top accent strip
-  doc.setFillColor(23, 23, 23); // monochrome neutral-900
-  doc.rect(0, 0, pageWidth, 3.5, 'F');
+  const drawSplitPageHeader = (splitIndex: number): number => {
+    doc.setFillColor(23, 23, 23);
+    doc.rect(0, 0, pageWidth, 3.5, 'F');
 
-  let cursorY = 13;
+    let cursorY = 12;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(23, 23, 23);
+    doc.text('TreinoFicha', marginX, cursorY);
 
-  // Brand + date row
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(23, 23, 23);
-  doc.text('TreinoFicha', marginX, cursorY);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(115, 115, 115);
-  doc.text(sanitizePdfText(`Emitida em ${formatDateBr(createdAt)}`), pageWidth - marginX, cursorY, { align: 'right' });
-
-  cursorY += 6;
-
-  // Title
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(23, 23, 23);
-  const titleLines = doc.splitTextToSize(sanitizePdfText(plan.planTitle || 'Ficha de treino'), contentWidth) as string[];
-  doc.text(titleLines, marginX, cursorY);
-  cursorY += titleLines.length * 6.2 + 1;
-
-  // Metadata summary box
-  const metaParts: string[] = [];
-  if (plan.studentName) metaParts.push(`Aluno(a): ${plan.studentName}`);
-  if (options.trainerName?.trim()) metaParts.push(`Personal: ${options.trainerName.trim()}`);
-  if (plan.goal?.trim()) metaParts.push(`Objetivo: ${plan.goal.trim()}`);
-  if (options.validity?.trim()) metaParts.push(`Validade: ${options.validity.trim()}`);
-  else if (plan.cycle?.trim()) metaParts.push(`Ciclo: ${plan.cycle.trim()}`);
-
-  if (metaParts.length > 0) {
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(64, 64, 64);
-    const metaLines = doc.splitTextToSize(sanitizePdfText(metaParts.join('  |  ')), contentWidth) as string[];
-    doc.text(metaLines, marginX, cursorY);
-    cursorY += metaLines.length * 4.5 + 2;
-  }
+    doc.setFontSize(8.5);
+    doc.setTextColor(115, 115, 115);
+    doc.text(sanitizePdfText(`Emitida em ${formatDateBr(createdAt)}`), pageWidth - marginX, cursorY, { align: 'right' });
+    cursorY += 5.5;
 
-  if (options.generalNotes?.trim()) {
-    const noteText = sanitizePdfText(`Orientações gerais: ${options.generalNotes.trim()}`);
-    const noteLines = doc.splitTextToSize(noteText, contentWidth - 6) as string[];
-    const boxHeight = noteLines.length * 4.3 + 5;
-    doc.setFillColor(245, 245, 245);
-    doc.setDrawColor(212, 212, 212);
-    doc.roundedRect(marginX, cursorY, contentWidth, boxHeight, 1.5, 1.5, 'FD');
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.8);
-    doc.setTextColor(38, 38, 38);
-    doc.text(noteLines, marginX + 3, cursorY + 4.8);
-    cursorY += boxHeight + 4;
-  } else {
-    doc.setDrawColor(229, 229, 229);
-    doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
-    cursorY += 4;
-  }
+    const metaParts: string[] = [];
+    if (plan.studentName) metaParts.push(`Aluno(a): ${plan.studentName}`);
+    if (options.trainerName?.trim()) metaParts.push(`Personal: ${options.trainerName.trim()}`);
+    if (plan.goal?.trim()) metaParts.push(`Objetivo: ${plan.goal.trim()}`);
+    if (options.validity?.trim()) metaParts.push(`Validade: ${options.validity.trim()}`);
+    else if (plan.cycle?.trim()) metaParts.push(`Ciclo: ${plan.cycle.trim()}`);
 
-  const renderSplitSection = (split: WorkoutSplit) => {
-    if (cursorY > pageHeight - 36) {
-      doc.addPage();
-      cursorY = 16;
+    if (splitIndex === 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(23, 23, 23);
+      const titleLines = doc.splitTextToSize(sanitizePdfText(plan.planTitle || 'Ficha de treino'), contentWidth) as string[];
+      doc.text(titleLines, marginX, cursorY);
+      cursorY += titleLines.length * 5.8 + 1;
+
+      if (metaParts.length > 0) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(64, 64, 64);
+        const metaLines = doc.splitTextToSize(sanitizePdfText(metaParts.join('  |  ')), contentWidth) as string[];
+        doc.text(metaLines, marginX, cursorY);
+        cursorY += metaLines.length * 4.2 + 1.5;
+      }
+
+      if (options.generalNotes?.trim()) {
+        const noteText = sanitizePdfText(`Orientações gerais: ${options.generalNotes.trim()}`);
+        const noteLines = doc.splitTextToSize(noteText, contentWidth - 6) as string[];
+        const boxHeight = noteLines.length * 4.2 + 4.5;
+        doc.setFillColor(245, 245, 245);
+        doc.setDrawColor(212, 212, 212);
+        doc.roundedRect(marginX, cursorY, contentWidth, boxHeight, 1.5, 1.5, 'FD');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(38, 38, 38);
+        doc.text(noteLines, marginX + 3, cursorY + 4.5);
+        cursorY += boxHeight + 3.5;
+      } else {
+        doc.setDrawColor(229, 229, 229);
+        doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+        cursorY += 3.5;
+      }
+    } else {
+      const compactSummary = [plan.planTitle || 'Ficha de treino', ...metaParts].join(' · ');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.8);
+      doc.setTextColor(64, 64, 64);
+      const summaryLines = doc.splitTextToSize(sanitizePdfText(compactSummary), contentWidth) as string[];
+      doc.text(summaryLines, marginX, cursorY);
+      cursorY += summaryLines.length * 4 + 1.5;
+      doc.setDrawColor(229, 229, 229);
+      doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+      cursorY += 3.5;
     }
+
+    return cursorY;
+  };
+
+  const renderSplitSection = (split: WorkoutSplit, splitIndex: number) => {
+    if (splitIndex > 0) {
+      doc.addPage();
+    }
+    let cursorY = drawSplitPageHeader(splitIndex);
 
     // Split heading
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11.5);
+    doc.setFontSize(12);
     doc.setTextColor(23, 23, 23);
     const splitTitle = sanitizePdfText(split.title && split.title !== split.code ? `${split.code} - ${split.title}` : split.code);
-    doc.text(splitTitle, marginX, cursorY);
-    cursorY += 4.5;
+    const splitTitleLines = doc.splitTextToSize(splitTitle, contentWidth) as string[];
+    doc.text(splitTitleLines, marginX, cursorY);
+    cursorY += splitTitleLines.length * 4.5 + 0.5;
 
     if (split.focus?.trim() && split.focus.trim() !== split.title.trim()) {
       doc.setFont('helvetica', 'normal');
@@ -317,10 +329,11 @@ export async function generatePlanPdfResult(
     }
 
     const thumbReserve = layout === 'illustrated' && rowThumbs.size > 0;
+    const splitStartPage = doc.getNumberOfPages();
 
     autoTable(doc, {
       startY: cursorY + 1,
-      margin: { left: marginX, right: marginX, bottom: 16 },
+      margin: { top: 21, left: marginX, right: marginX, bottom: 16 },
       head: [['#', 'Exercício', 'Prescrição', 'Pausa', 'Detalhes e orientações']],
       body: bodyRows,
       theme: 'grid',
@@ -332,7 +345,7 @@ export async function generatePlanPdfResult(
         textColor: [23, 23, 23],
         lineColor: [212, 212, 212],
         lineWidth: 0.2,
-        cellPadding: { top: 2.4, right: 2.2, bottom: 2.4, left: 2.2 },
+        cellPadding: { top: 2.3, right: 2.2, bottom: 2.3, left: 2.2 },
         valign: 'middle',
       },
       headStyles: {
@@ -346,7 +359,7 @@ export async function generatePlanPdfResult(
       },
       columnStyles: {
         0: { cellWidth: 9, halign: 'center', fontStyle: 'bold' },
-        1: { cellWidth: thumbReserve ? 56 : 48, cellPadding: thumbReserve ? { top: 2.4, right: 2.2, bottom: 2.4, left: 14 } : undefined },
+        1: { cellWidth: thumbReserve ? 56 : 48, cellPadding: thumbReserve ? { top: 2.3, right: 2.2, bottom: 2.3, left: 14 } : undefined },
         2: { cellWidth: 32 },
         3: { cellWidth: 22 },
         4: { cellWidth: 'auto' },
@@ -354,6 +367,30 @@ export async function generatePlanPdfResult(
       didParseCell: (hook) => {
         if (hook.section === 'body' && thumbReserve && hook.column.index === 1 && rowThumbs.has(hook.row.index)) {
           hook.cell.styles.minCellHeight = 13.5;
+        }
+      },
+      didDrawPage: (hook) => {
+        if (hook.pageNumber > splitStartPage) {
+          doc.setFillColor(23, 23, 23);
+          doc.rect(0, 0, pageWidth, 3.5, 'F');
+          const rawStudent = sanitizePdfText(plan.studentName || 'TreinoFicha');
+          const studentHeader = rawStudent.length > 28 ? `${rawStudent.slice(0, 27)}...` : rawStudent;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(115, 115, 115);
+          const studentWidth = doc.getTextWidth(studentHeader);
+          doc.text(studentHeader, pageWidth - marginX, 11.5, { align: 'right' });
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(23, 23, 23);
+          const contTitle = doc.splitTextToSize(
+            sanitizePdfText(`${splitTitle} (continuação)`),
+            Math.max(60, contentWidth - studentWidth - 6)
+          )[0] || sanitizePdfText(`${splitTitle} (continuação)`);
+          doc.text(contTitle, marginX, 11.5);
+          doc.setDrawColor(229, 229, 229);
+          doc.line(marginX, 15, pageWidth - marginX, 15);
         }
       },
       didDrawCell: (hook) => {
@@ -371,22 +408,19 @@ export async function generatePlanPdfResult(
         }
       },
     });
-
-    const finalY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? cursorY + 20;
-    cursorY = finalY + 7;
   };
 
-  for (const split of plan.splits) {
-    renderSplitSection(split);
-  }
+  plan.splits.forEach((split, splitIndex) => {
+    renderSplitSection(split, splitIndex);
+  });
 
   // Page footer on every page
   const totalPages = doc.getNumberOfPages();
   const hasPhotos = layout === 'illustrated' && thumbs.size > 0;
   const footerLeft = sanitizePdfText(
     hasPhotos
-      ? 'TreinoFicha · Ficha de prescrição · Dados pessoais e cargas realizadas omitidos · Fotos: free-exercise-db (Domínio Público)'
-      : 'TreinoFicha · Ficha de prescrição · Dados pessoais e cargas realizadas não são exibidos.'
+      ? 'TreinoFicha · Prescrição · Histórico e cargas omitidos · Fotos: free-exercise-db (Domínio Público)'
+      : 'TreinoFicha · Ficha de prescrição · Cargas realizadas, histórico, medidas e fotos pessoais não são incluídos.'
   );
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);

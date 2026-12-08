@@ -26,6 +26,7 @@ export type EquipmentType =
   | 'Peso corporal'
   | 'Barra W'
   | 'Barra H'
+  | 'Barra T'
   | 'Smith'
   | 'Esteira'
   | 'Bastão'

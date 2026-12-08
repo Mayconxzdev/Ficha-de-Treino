@@ -28,10 +28,14 @@ test('DEFAULT_WORKOUT_PLAN contains all 5 splits from Maycon Ferreira PDF with c
       `${split.code} should have Treino principal section`
     );
     for (const ex of split.exercises) {
-      assert.ok(
-        ex.imagePaths && ex.imagePaths.length === 2,
-        `${ex.name} must have 2 verified open-source image paths`
-      );
+      if (ex.templateId !== 'abdominal-canoa') {
+        assert.ok(
+          ex.imagePaths && ex.imagePaths.length === 2,
+          `${ex.name} must have 2 verified open-source image paths`
+        );
+      } else {
+        assert.equal(ex.imagePaths, undefined, 'Abdominal canoa isométrico must not use mismatched dynamic sit-up photos');
+      }
       assert.ok(
         ex.steps && ex.steps.length === 3,
         `${ex.name} must have 3 execution steps`
