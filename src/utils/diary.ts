@@ -2,6 +2,8 @@ import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from
 import type { ProgressMap, WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { getExerciseProgress, resetSplitProgress } from './workoutLogic';
 import { snapshotSets, inferTrainingMethod } from './setTracking';
+import { isRecoveredDraft } from './sessionStatus';
+export { isRecoveredDraft } from './sessionStatus';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 
 export const DIARY_STORAGE_KEY = 'ficha_diary_v3';
@@ -177,10 +179,6 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
 }
 
 /** A recovered snapshot is evidence of a conflict, not a workout the user finalized. */
-export function isRecoveredDraft(session: Pick<WorkoutSession, 'note'>): boolean {
-  return Boolean(session.note?.startsWith('Recuperado durante a mesclagem de dispositivos'));
-}
-
 export function summarizeSessions(sessions: WorkoutSession[]) {
   const finished = sessions.filter(s => !isRecoveredDraft(s));
   const completedSessions = finished.length;
