@@ -16,7 +16,7 @@ treinamento. Trate qualquer acesso cruzado a contas como vulnerabilidade grave.
 - Todos os dados de conta são isolados por `auth.uid()` e políticas RLS.
 - Convites privados precisam validar token, expiração, permissões e revogação
   **no servidor**, nunca confiando em flags no endereço.
-- Tests de duas contas devem impedir leitura ou escrita cruzada.
+- Testes de duas contas devem impedir leitura ou escrita cruzada.
 - Dependabot cria PRs, nunca faz merge automático para produção.
 - Backups completos devem ser cifrados e guardados **fora do repositório público**,
   com teste periódico de restauração. Supabase Free não inclui backup automático.

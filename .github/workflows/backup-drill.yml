@@ -1,0 +1,57 @@
+name: Backup drill — synthetic only
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup-*.mjs'
+      - '.github/workflows/backup-drill.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_test_only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install restic and verify manifest tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq restic
+          node --test scripts/backup-integrity.test.mjs
+      - name: Encrypt, restore, verify and import synthetic PostgreSQL data
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          RESTIC_PASSWORD: synthetic-only-never-use-in-production
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          export RESTIC_REPOSITORY="$root/repository"
+          mkdir -p "$root/payload/database" "$root/payload/storage/body-progress-private"
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE TABLE public.synthetic_training (id integer PRIMARY KEY, load_kg numeric NOT NULL); INSERT INTO public.synthetic_training VALUES (1, 42.5);"
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -d postgres --no-owner --no-privileges --table public.synthetic_training > "$root/payload/database/data.sql"
+          printf 'synthetic-photo-fixture' > "$root/payload/storage/body-progress-private/example.jpg"
+          export TF_DRILL_ROOT="$root"
+          node --input-type=module -e "import {writeManifest} from './scripts/backup-integrity.mjs'; await writeManifest(process.env.TF_DRILL_ROOT+'/payload',{synthetic:true})"
+          restic init --quiet
+          (cd "$root/payload"; restic backup --quiet --tag synthetic .)
+          restic restore latest --target "$root/restored" --quiet
+          node --input-type=module -e "import {findManifest,verifyManifest} from './scripts/backup-integrity.mjs'; const root=await findManifest(process.env.TF_DRILL_ROOT+'/restored'); console.log('Verified restored files:',await verifyManifest(root))"
+          sql="$(find "$root/restored" -name data.sql -type f)"
+          docker exec "$PG_CONTAINER" createdb -U postgres restored_test
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d restored_test -v ON_ERROR_STOP=1 < "$sql"
+          value="$(docker exec "$PG_CONTAINER" psql -U postgres -d restored_test -Atc 'select load_kg from public.synthetic_training where id=1')"
+          test "$value" = "42.5"
+          echo "Synthetic database restore and file integrity verified."

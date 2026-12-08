@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import type { WorkoutPlan } from '../types/workout';
 import { parseWorkoutText } from '../utils/workoutParser';
@@ -32,6 +32,10 @@ export function ImportModal({
   const [isReadingPdf, setIsReadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedPdf,setSelectedPdf]=useState<File|null>(null);
+  const [ocrProgress,setOcrProgress]=useState('');
+  const ocrAbort=useRef<AbortController|null>(null);
+  useEffect(()=>{if(!isOpen)ocrAbort.current?.abort();return()=>ocrAbort.current?.abort();},[isOpen]);
 
   const preview = useMemo(() => {
     if (!rawText.trim()) return null;
@@ -46,12 +50,14 @@ export function ImportModal({
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
+    setSelectedPdf(null);setOcrProgress('');
 
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       setError('Selecione um arquivo PDF válido ou cole o texto da sua ficha abaixo.');
       return;
     }
 
+    setSelectedPdf(file);
     setIsReadingPdf(true);
     try {
       // PDF parser is loaded only when importing a PDF, keeping the workout screen lighter.
@@ -59,31 +65,43 @@ export function ImportModal({
       const extracted = await extractTextFromPdfFile(file);
       if (!extracted.trim()) {
         setError(
-          'Este PDF parece ser uma imagem escaneada sem texto selecionável. Cole o texto dos exercícios abaixo para importar.'
+          'Este PDF parece escaneado. Reconheça o texto neste aparelho ou cole o conteúdo da ficha. O texto anterior não foi alterado.'
         );
       } else {
         setFileName(file.name);
         setRawText(extracted);
       }
-    } catch {
-      setError(
-        'Não foi possível ler este PDF automaticamente. Você pode copiar o texto da ficha e colar no campo abaixo.'
-      );
+    } catch(e) {
+      setError(e instanceof Error&&e.message.startsWith('Limite do PDF:')?e.message:'Não foi possível ler este PDF. O texto anterior, se houver, foi mantido. Cole ou edite o texto para prosseguir.');
     } finally {
       setIsReadingPdf(false);
     }
   };
 
+  const handleOcr=async()=>{
+    if(!selectedPdf||isReadingPdf)return;
+    const controller=new AbortController();ocrAbort.current=controller;
+    setIsReadingPdf(true);setError(null);setOcrProgress('Preparando reconhecimento…');
+    try{
+      const {recognizeScannedPdf}=await import('../utils/ocrPdf');
+      const result=await recognizeScannedPdf(selectedPdf,setOcrProgress,controller.signal);
+      if(controller.signal.aborted)return;
+      setFileName(selectedPdf.name);setRawText(result);setOcrProgress('Texto reconhecido. Revise todos os exercícios, séries e cargas antes de aplicar.');
+    }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'Não foi possível reconhecer o PDF.');setOcrProgress('');}else setOcrProgress('Leitura cancelada. O texto anterior foi preservado.');}
+    finally{if(ocrAbort.current===controller){ocrAbort.current=null;setIsReadingPdf(false);}}
+  };
   const handleApply = () => {
+    if(isReadingPdf||error)return;
     if (!preview || preview.totalExercises === 0) {
       setError('Nenhum exercício reconhecido. Use o formato "Nome do exercício 3x12 60s".');
       return;
     }
+    if(preview.warnings.length&&!window.confirm('Há prescrições provisórias identificadas na prévia. Confirme as séries e repetições na ficha original antes de treinar. Continuar?'))return;
     const uncertain=preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId);
     if (uncertain.length && !window.confirm(`${uncertain.length} exercícios não possuem correspondência visual exata. Eles serão importados sem animação; você poderá escolher a variação correta depois. Continuar?`)) return;
     if (!onApplyPlan(preview.plan)) return;
     setRawText('');
-    setFileName(undefined);
+    setFileName(undefined);setSelectedPdf(null);setOcrProgress('');
     setError(null);
     onClose();
   };
@@ -106,7 +124,7 @@ export function ImportModal({
               Importar ficha do personal
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
-              Envie um PDF com texto ou cole sua ficha. Associações visuais precisam ser conferidas.
+              Importe um PDF ou cole sua ficha. Confira as séries e os exercícios antes de aplicar.
             </p>
           </div>
           <button
@@ -146,11 +164,16 @@ export function ImportModal({
                   : 'Selecionar arquivo PDF da ficha'}
               </span>
               <span className="text-xs text-stone-500 dark:text-zinc-400">
-                Processado no seu dispositivo · PDF com texto selecionável ou texto colado
+                Processamento no aparelho · PDF com texto ou escaneado
               </span>
             </button>
           </div>
 
+          {selectedPdf&&<div className="space-y-2">
+            {ocrAbort.current?<button type="button" onClick={()=>ocrAbort.current?.abort()} className="min-h-11 w-full rounded-xl border text-xs font-semibold">Cancelar reconhecimento</button>:<button type="button" onClick={()=>void handleOcr()} disabled={isReadingPdf} className="min-h-11 w-full rounded-xl border border-stone-300 dark:border-zinc-700 text-xs font-semibold disabled:opacity-50">Reconhecer texto de PDF escaneado</button>}
+            <p className="text-xs text-stone-500 dark:text-zinc-400">Opcional · até 10 páginas. O PDF não sai deste aparelho; o primeiro uso pode precisar baixar o motor de reconhecimento.</p>
+          </div>}
+          {ocrProgress&&<p role="status" className="text-xs text-teal-700 dark:text-teal-300">{ocrProgress}</p>}
           {/* Text Paste / Edit Field */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -176,6 +199,7 @@ export function ImportModal({
             <textarea
               id="workout-text-input"
               rows={7}
+              maxLength={100000}
               value={rawText}
               onChange={(e) => {
                 setRawText(e.target.value);
@@ -210,8 +234,9 @@ export function ImportModal({
               </p>
               {preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length>0 &&
                 <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">{preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length} exercícios precisam de revisão manual: sem demonstração automática para evitar movimento errado.</p>}
+              {preview.warnings.length>0&&<details className="text-xs text-amber-700 dark:text-amber-300"><summary className="cursor-pointer font-semibold">{preview.warnings.length} prescrições provisórias — conferir</summary><ul className="list-disc pl-5 mt-2 max-h-36 overflow-auto">{preview.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul></details>}
               <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Conferir exercícios importados</summary>
-                <div className="mt-2 space-y-1 max-h-44 overflow-auto">{preview.plan.splits.flatMap(split=>split.exercises.map(ex=>({split:split.code,ex}))).map(({split,ex})=><div key={ex.id} className="flex justify-between gap-2"><span>{split} · {ex.name}</span><span className={ex.templateId?'text-teal-700 dark:text-teal-300':'text-amber-700 dark:text-amber-300'}>{ex.templateId?'Catálogo':'Revisar'}</span></div>)}</div>
+                <div className="mt-2 space-y-1 max-h-44 overflow-auto">{preview.plan.splits.flatMap(split=>split.exercises.map(ex=>({split:split.code,ex}))).map(({split,ex})=><div key={ex.id} className="flex justify-between gap-2"><span>{split} · {ex.name}<br/><span className="text-stone-600 dark:text-zinc-400">{ex.prescriptionLabel??`${ex.sets}×${ex.reps}`} · {ex.restLabel??`${ex.restSeconds}s`}{ex.weightKg?' · '+ex.weightKg+' kg':''}</span></span><span className={ex.templateId?'text-teal-700 dark:text-teal-300':'text-amber-700 dark:text-amber-300'}>{ex.templateId?'Catálogo':'Revisar'}</span></div>)}</div>
               </details>
             </div>
           )}
@@ -230,7 +255,7 @@ export function ImportModal({
             <button
               type="button"
               onClick={handleApply}
-              disabled={!preview || preview.totalExercises === 0}
+              disabled={isReadingPdf || Boolean(error) || !preview || preview.totalExercises === 0}
               className="min-h-[44px] px-5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 text-sm font-semibold transition-colors whitespace-nowrap"
             >
               Aplicar ficha

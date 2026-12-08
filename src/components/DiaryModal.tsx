@@ -1,3 +1,6 @@
+import {ExerciseEvolution} from './ExerciseEvolution';
+import { AccountDeletionPanel } from './AccountDeletionPanel';
+import { PrivateBackupPanel } from './PrivateBackupPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownToLine, Cloud, Database, Download, ImagePlus, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
 import type { CloudDiary } from '../hooks/useCloudDiary';
@@ -116,6 +119,8 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
     try {
       if (file.size > 15_000_000) throw new Error('Backup excede 15 MB.');
       const parsed = parseDiaryBackup(await file.text());
+      const foreign=parsed.measurements.some(m=>m.photoPaths?.some(path=>!path.startsWith(userId+'/')));
+      if(foreign){setMessage('Este JSON contém fotos de outra conta. Use o backup completo cifrado para restaurar as imagens sem referências inválidas.');return;}
       if (!window.confirm('Restaurar a ficha do backup e MESCLAR o histórico com os dados atuais? As sessões atuais não serão apagadas.')) return;
       onRestore(mergeDiaries(parsed, diary));
       setMessage('Backup restaurado e histórico mesclado.');
@@ -138,6 +143,7 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
             {[['Treinos',String(summary.completedSessions)],['Últimos 7 dias',String(summary.last7Sessions)],['Séries concluídas',String(summary.totalSets)]].map(([k,v]) => <div key={k} className="rounded-xl bg-stone-50 dark:bg-zinc-900 p-3 border border-stone-200/80 dark:border-zinc-800"><p className="text-xl font-bold tabular-nums">{v}</p><p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">{k}</p></div>)}
           </div>
           {pending.length > 0 && <div className="rounded-xl bg-amber-50 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800 p-3"><p className="font-semibold text-xs text-amber-900 dark:text-amber-300 mb-1">Marcações ainda não finalizadas</p>{pending.map(p=><p key={p.id} className="text-xs text-amber-800 dark:text-amber-300">{p.name} · {p.count} séries · {p.date ?? 'data não registrada'}</p>)}<p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Elas ficam salvas como progresso atual. Para incluí-las no histórico, use Finalizar no treino.</p></div>}
+          <ExerciseEvolution sessions={diary.sessions}/>
           {entries.length === 0 ? <p className="text-sm text-stone-500 dark:text-zinc-400 py-7 text-center">Nenhum treino finalizado ainda. Ao concluir um treino, ele aparecerá aqui com suas cargas e marcações.</p> : <div className="space-y-3">
             {entries.map(s => <details key={s.id} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3.5 group"><summary className="cursor-pointer list-none flex items-center justify-between gap-3"><span className="font-medium text-sm">{s.splitLabel}<span className="block text-xs font-normal text-stone-500 dark:text-zinc-400">{isRecoveredDraft(s) && <span className="font-semibold text-amber-700 dark:text-amber-300">Rascunho recuperado — não finalizado · </span>}{s.date.split('-').reverse().join('/')} · {s.completedSets}/{s.totalSets} séries</span></span><span className="text-xs text-teal-700 dark:text-teal-300">Detalhes</span></summary>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 border-t border-stone-200 dark:border-zinc-800 pt-3">
@@ -189,15 +195,16 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
         </>}
         {tab === 'dados' && <>
           <div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-4 space-y-3">
-            <div className="flex items-start gap-2"><Cloud className="w-5 h-5 text-teal-700 dark:text-teal-300 shrink-0"/><div><h3 className="font-semibold text-sm">Supabase · Treino</h3><p className="text-xs text-stone-500 dark:text-zinc-400">Estado: {cloud.status} {cloud.lastSync && `· ${cloud.lastSync}`}</p></div></div>
+            <div className="flex items-start gap-2"><Cloud className="w-5 h-5 text-teal-700 dark:text-teal-300 shrink-0"/><div><h3 className="font-semibold text-sm">Sincronização da conta</h3><p className="text-xs text-stone-500 dark:text-zinc-400">Estado: {cloud.status === 'pendente' ? 'aguardando envio à nuvem' : cloud.status === 'sincronizado' ? 'confirmado na nuvem' : cloud.status} {cloud.lastSync && `· ${cloud.lastSync}`}</p></div></div>
             {cloud.message && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{cloud.message}</p>}
+            {cloud.status === 'pendente' && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Alterações locais aguardando confirmação do servidor. Não feche a conta nem limpe o navegador antes de sincronizar.</p>}
             {cloud.status === 'offline' && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Você pode continuar treinando sem conexão. Os registros ficam neste aparelho e serão conferidos com a nuvem quando voltar a internet.</p>}
             {cloud.status === 'erro' && <button type="button" onClick={() => void cloud.retry()} className="w-full h-11 rounded-xl border border-amber-300 dark:border-amber-700 text-sm font-semibold">Reverificar conexão sem sobrescrever dados</button>}
             {cloud.status === 'desconectado' && <p className="text-xs text-amber-700 dark:text-amber-300">Sessão encerrada. Entre novamente com a sua conta Google para sincronizar seus dados.</p>}
             {cloud.status === 'conflito' && <div className="space-y-3"><p className="text-xs text-amber-700 dark:text-amber-300">Há alterações locais e na nuvem. Escolha conscientemente; nada foi sobrescrito.</p><button onClick={()=>cloud.resolveConflict('mesclar')} className="h-11 w-full bg-teal-700 text-white rounded-xl text-sm font-semibold">Mesclar histórico e manter minha ficha local</button><div className="grid grid-cols-2 gap-2"><button onClick={()=>cloud.resolveConflict('nuvem')} className="rounded-xl border min-h-11 text-xs px-2">Usar dados da nuvem</button><button onClick={()=>{ if(confirm('Enviar os dados locais e substituir a versão da nuvem? Faça um backup antes.')) cloud.resolveConflict('local'); }} className="rounded-xl border min-h-11 text-xs px-2">Usar dados locais</button></div></div>}
             {cloud.email && cloud.status !== 'desconectado' && <p className="text-xs text-stone-500 dark:text-zinc-400 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5"/> Conectado: {cloud.email}</p>}
-            {['sincronizado','salvando'].includes(cloud.status) && <button onClick={cloud.syncNow} className="rounded-xl h-10 w-full border border-stone-200 dark:border-zinc-700 text-xs">Sincronizar agora</button>}
-            {cloud.email && <button onClick={() => {if(confirm('Sair da nuvem neste aparelho? Os dados locais serão mantidos.')) void cloud.logout();}} className="text-xs text-stone-500 dark:text-zinc-400 underline">Desconectar desta máquina</button>}
+            {['sincronizado','salvando','pendente'].includes(cloud.status) && <button onClick={cloud.syncNow} className="rounded-xl h-10 w-full border border-stone-200 dark:border-zinc-700 text-xs">Sincronizar agora</button>}
+            {cloud.email && <button onClick={() => {if(confirm('Sair da nuvem neste aparelho? Os dados locais serão mantidos.')) void cloud.logout();}} className="text-xs text-stone-500 dark:text-zinc-400 underline">Sair da conta neste aparelho</button>}
             <p className="text-xs text-stone-500 dark:text-zinc-400 flex items-start gap-1"><LockKeyhole className="w-4 h-4 shrink-0"/> Os dados são protegidos por autenticação e regras de acesso por usuário (RLS). Nunca publique uma chave de serviço.</p>
           </div>
           <div className="border border-stone-200 dark:border-zinc-800 p-4 rounded-xl space-y-3"><div><h3 className="font-semibold text-sm">Backup independente</h3><p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">Guarde fichas, séries, cargas e medidas em um JSON. O arquivo não depende da nuvem, mas não contém os arquivos das fotografias.</p></div>
@@ -205,6 +212,8 @@ export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, on
             {diary.measurements.some(m=>Boolean(m.photoPaths?.length)) && <p role="note" className="text-xs text-amber-800 dark:text-amber-300">Importante: este JSON registra apenas os caminhos das fotos privadas, não as imagens. Guarde as fotografias separadamente antes de trocar de serviço ou excluir sua conta.</p>}
             <label className="min-h-11 flex items-center justify-center gap-2 rounded-xl border border-stone-200 dark:border-zinc-700 cursor-pointer text-xs"><ArrowDownToLine className="w-4 h-4"/> Restaurar backup JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>void restoreFile(e.target.files?.[0])}/></label>
           </div>
+          <PrivateBackupPanel diary={diary} userId={userId} cloudStatus={cloud.status} onRestore={onRestore}/>
+          <AccountDeletionPanel userId={userId}/>
           {diary.archivedPlans.length>0 && <p className="text-xs text-stone-500 dark:text-zinc-400">Fichas anteriores preservadas: {diary.archivedPlans.length}. O arquivo de backup inclui essas versões.</p>}
         </>}
       </div>

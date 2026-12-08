@@ -57,7 +57,7 @@ test('unverified movements never inherit a generic but wrong shoulder-press or b
  assert.equal(getExerciseGifUrl({id:'custom',name:'Outro tipo de supino',sets:3,reps:'12',restSeconds:60}),null);
  assert.equal(resolveCatalogVisual({...ex,equipment:'Barra'}),null);
  assert.ok(resolveCatalogVisual(ex));
- assert.equal(getExerciseGifUrl(ex)?.includes('dumbbell-bench-press'),true);
+ assert.equal(getExerciseGifUrl(ex),null);
 });
 
 test('old v3 saved single weight remains readable per-set',()=>{

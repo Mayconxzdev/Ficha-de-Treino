@@ -1,16 +1,40 @@
 // Public, fake-data-only browser release smoke; never use real accounts or production tokens.
 import {chromium} from 'playwright';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const BASE='http://127.0.0.1:4173';
+const BASE=process.env.TF_QA_BASE??'http://127.0.0.1:4173';
 const ID='00000000-0000-4000-8000-0000000000aa';
 const dir='artifacts/qa-browser';
 await mkdir(dir,{recursive:true});
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 const errors=[];
 const logError=err=>errors.push(String(err));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function scannedFixture(page){
+  const jpeg=Buffer.from(await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=1400;canvas.height=800;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,1400,800);
+    ctx.fillStyle='black';ctx.font='48px Arial';ctx.fillText('TREINO A - PEITO',80,125);
+    ctx.font='42px Arial';ctx.fillText('Supino reto barra 4x10 90s',80,230);
+    return canvas.toDataURL('image/jpeg',.95).split(',')[1];
+  }),'base64');
+  const commands='q\n700 0 0 400 0 0 cm\n/Im0 Do\nQ\n';
+  const objects=[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 700 400] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>',
+    '<< /Length '+Buffer.byteLength(commands)+' >>\nstream\n'+commands+'endstream',
+    Buffer.concat([Buffer.from('<< /Type /XObject /Subtype /Image /Width 1400 /Height 800 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'),jpeg,Buffer.from('\nendstream')])
+  ];
+  const parts=[Buffer.from('%PDF-1.4\n')],offsets=[0];let offset=parts[0].length;
+  for(let i=0;i<objects.length;i++){
+    offsets.push(offset);const part=Buffer.concat([Buffer.from((i+1)+' 0 obj\n'),Buffer.isBuffer(objects[i])?objects[i]:Buffer.from(objects[i]),Buffer.from('\nendobj\n')]);
+    parts.push(part);offset+=part.length;
+  }
+  parts.push(Buffer.from('xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+offset+'\n%%EOF\n'));
+  return Buffer.concat(parts);
+}
 async function snapshot(page,name){await page.screenshot({path:`${dir}/${name}.png`,fullPage:false});}
 function jwt(){const now=Math.floor(Date.now()/1000);const encode=s=>Buffer.from(JSON.stringify(s)).toString('base64url');return `${encode({alg:'HS256',typ:'JWT'})}.${encode({sub:ID,email:'qa-user@example.test',aud:'authenticated',role:'authenticated',iat:now,exp:now+36000})}.testsignature`}
 const user={id:ID,email:'qa-user@example.test',app_metadata:{provider:'google',providers:['google']},user_metadata:{},aud:'authenticated',role:'authenticated',created_at:new Date().toISOString()};
@@ -35,10 +59,15 @@ try {
   // Isolated FAKE Google user: no real Supabase project data is fetched or written.
   const logged=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
   await logged.addInitScript(({key,session})=>{localStorage.setItem(key,JSON.stringify(session))},{key:'sb-kdjfabewdldvcrharzzp-auth-token',session});
+  let cloud=null;const writes=[];
   await logged.route('**/rest/v1/**',async route=>{
     if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type'}});return;}
     const method=route.request().method();
-    await route.fulfill({status:method==='POST'?201:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:method==='GET'?'null':JSON.stringify({revision:1})});
+    if(!route.request().url().includes('/treino_diary')){await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'[]'});return;}
+    if(method==='GET'){await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(cloud)});return;}
+    const body=route.request().postDataJSON();
+    if(body?.diary){cloud={diary:body.diary,revision:body.revision};writes.push(cloud);}
+    await route.fulfill({status:method==='POST'?201:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({revision:cloud?.revision??1})});
   });
   await logged.route('**/auth/v1/**',async route=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(user)}));
   const app=await logged.newPage();app.on('pageerror',logError);
@@ -56,14 +85,115 @@ try {
   await app.getByRole('button',{name:/Criar exercício personalizado com este nome/}).click();
   await app.getByText('Movimento fictício de QA').first().waitFor({timeout:10000});
   await snapshot(app,'05-exercicio-criado');
+  await app.setViewportSize({width:320,height:700});
+  assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=322,'Workout overflows narrow mobile screen');
+  await snapshot(app,'05b-mobile-320');
+  await app.setViewportSize({width:390,height:844});
 
-  // Evolution is an overlay with tabs and a truthful, JSON-only backup label.
+  // Record an actual set, finalize it and verify the comparison is attached to that same set.
+  const exercise='Movimento fictício de QA';
+  const load=()=>app.getByRole('textbox',{name:`${exercise}, 1ª série, carga em kg`});
+  const reps=()=>app.getByRole('textbox',{name:`${exercise}, 1ª série, repetições realizadas`});
+  await load().fill('42,5');await reps().fill('11');
+  await app.getByRole('button',{name:`${exercise}, 1ª série pendente`}).click();
+  app.on('dialog',d=>void d.accept());
+  await app.getByRole('button',{name:'Finalizar',exact:true}).click();
+  await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
+  await app.getByRole('button',{name:'Fechar evolução'}).click();
+  await app.getByLabel('1ª série anterior: 42,5 kg × 11 reps').waitFor({timeout:10000});
+  await snapshot(app,'06-ultima-carga-por-serie');
+
+  // Service worker serves only static shell. Force actual browser offline mode, change a
+  // set, await a real IndexedDB transaction, remove the localStorage journal, and reload.
+  await app.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),{},{timeout:20000});
+  await logged.setOffline(true);
+  await load().fill('47,5');await reps().fill('9');
+  await app.waitForFunction(async ({id,name})=>{
+    const record=await new Promise((resolve,reject)=>{
+      const request=indexedDB.open('treinoficha-local-v10',1);
+      request.onerror=()=>reject(request.error);
+      request.onsuccess=()=>{const db=request.result;const tx=db.transaction('diaries','readonly');const q=tx.objectStore('diaries').get(id);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close();};
+    });
+    const ex=record?.diary?.plan?.splits?.flatMap(s=>s.exercises).find(e=>e.name===name);
+    const entry=ex&&record.diary.progress[ex.id]?.setEntries?.[0];
+    return Boolean(record?.diary?.sessions?.length&&entry?.loadKg==='47.5'&&entry?.actualReps==='9');
+  },{id:ID,name:exercise},{timeout:15000});
+  await app.evaluate(id=>localStorage.removeItem('ficha_user_'+id+'_ficha_diary_snapshot_v10'),ID);
+  await app.reload({waitUntil:'domcontentloaded'});
+  await load().waitFor({timeout:15000});
+  assert.equal((await load().inputValue()).replace(',','.'),'47.5','Offline IndexedDB recovery lost current load');
+  assert.equal(await reps().inputValue(),'9','Offline IndexedDB recovery lost actual reps');
+  await app.getByLabel('1ª série anterior: 42,5 kg × 11 reps').waitFor({timeout:10000});
+  await snapshot(app,'07-offline-indexeddb-recuperado');
+  await logged.setOffline(false);
+
+  // Evolution is an overlay with tabs and truthful, distinct JSON and encrypted backup labels.
   await app.getByRole('button',{name:'Abrir evolução e sincronização'}).click();
   await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
   await app.getByRole('button',{name:/Nuvem e backup/}).click();
   await app.getByRole('button',{name:/Exportar ficha e histórico/}).waitFor({timeout:10000});
-  await snapshot(app,'06-evolucao-backup');
+  await app.getByText('Backup com fotos (cifrado)',{exact:true}).click();
+  await app.getByLabel('Senha exclusiva do arquivo').fill('qa-only-backup-passphrase');
+  const downloadPromise=app.waitForEvent('download');
+  await app.getByRole('button',{name:'Exportar backup completo'}).click();
+  const backup=await downloadPromise;
+  assert.match(backup.suggestedFilename(),/\.tfbackup$/);
+  const bytes=await readFile(await backup.path());
+  assert.equal(bytes.subarray(0,4).toString(),'TFB1','Wrong encrypted backup header');
+  assert.equal(bytes.includes(Buffer.from(exercise)),false,'Backup contains plaintext exercise name');
+  await snapshot(app,'08-evolucao-backup-cifrado');
   await app.getByRole('button',{name:'Fechar evolução'}).click();
+  // Real local OCR of a generated raster-only PDF. No source text layer.
+  const outsideOcr=[];
+  const track=req=>{if(/tesseract|tessdata|traineddata|\/ocr\//i.test(req.url())&&!req.url().startsWith(BASE))outsideOcr.push(req.url());};
+  app.on('request',track);
+  app.on('console',msg=>{if(msg.type()==='warning'||msg.type()==='error')console.log('QA browser:',msg.text().slice(0,300));});
+  app.on('requestfailed',req=>{if(/\/ocr\//.test(req.url()))console.log('OCR request failed:',req.url(),req.failure());});
+  await app.getByRole('button',{name:'Importar ficha',exact:true}).click();
+  await app.locator('#pdf-upload-input').setInputFiles({name:'ficha-escaneada-qa.pdf',mimeType:'application/pdf',buffer:await scannedFixture(app)});
+  await app.getByText(/parece escaneado/i).waitFor({timeout:20000});
+  await app.getByRole('button',{name:'Reconhecer texto de PDF escaneado'}).click();
+  try {
+    await app.getByText(/Texto reconhecido\. Revise/).waitFor({timeout:120000});
+  } catch (e) {
+    await snapshot(app,'09-ocr-falha');
+    console.error('OCR status:',(await app.locator('body').innerText()).slice(-1800));
+    throw e;
+  }
+  assert.match(await app.locator('#workout-text-input').inputValue(),/supino reto barra/i);
+  assert.equal(outsideOcr.length,0,'OCR requested an external service');
+  await snapshot(app,'09-ocr-pdf-escaneado');
+  await app.getByRole('button',{name:'Fechar janela de importação'}).click();
+  app.off('request',track);
+
+  // Accept a trainer offer while local journal contains a more recent unfinished workout.
+  const local=await app.evaluate(id=>JSON.parse(localStorage.getItem('ficha_user_'+id+'_ficha_diary_snapshot_v10')).diary,ID);
+  const offered=structuredClone(local.plan);
+  offered.planTitle='Ficha QA personal';offered.studentName='Aluno QA';
+  offered.splits[0].title='Treino recebido';
+  offered.splits[0].exercises[0].name='Exercício do personal QA';
+  await logged.route('**/functions/v1/training-offer',async route=>{
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'};
+    if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+    await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({plan:offered,restricted:true,expiresAt:new Date(Date.now()+86400000).toISOString()})});
+  });
+  await app.goto(BASE+'/#offer='+('b'.repeat(64)),{waitUntil:'domcontentloaded'});
+  await app.getByRole('button',{name:'Usar esta ficha na minha conta'}).waitFor({timeout:20000});
+  await snapshot(app,'10-convite-personal');
+  await app.getByRole('button',{name:'Usar esta ficha na minha conta'}).click();
+  await app.waitForURL(url=>url.hash==='',{timeout:20000});
+  await app.getByRole('button',{name:'Abrir evolução e sincronização'}).waitFor({timeout:20000});
+  await app.getByText('Exercício do personal QA').first().waitFor({timeout:20000});
+  const accepted=writes.findLast(row=>row.diary.plan.planTitle==='Ficha QA personal');
+  assert.ok(accepted,'No cloud acceptance write');
+  assert.ok(accepted.diary.sessions.length>=1,'Acceptance lost existing session');
+  assert.ok(accepted.diary.archivedPlans.some(a=>a.plan.splits.flatMap(s=>s.exercises).some(e=>e.name===exercise)),'Acceptance lost old routine');
+  const journal=await app.evaluate(id=>JSON.parse(localStorage.getItem('ficha_user_'+id+'_ficha_diary_snapshot_v10')).diary,ID);
+  assert.equal(journal.plan.planTitle,'Ficha QA personal');
+  assert.ok(journal.sessions.length>=1,'Local journal lost completed workouts');
+  await snapshot(app,'11-ficha-personal-adotada');
+  await app.setViewportSize({width:1280,height:800});
+  await delay(400);await snapshot(app,'12-desktop');
   if(errors.length)throw new Error(`Erros de página: ${errors.slice(0,4).join(' | ')}`);
-  console.log('QA OK: login, viewer revogado, onboarding vazio, ficha manual, exercício e backup sem fotos.');
+  console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local e convite do personal preservando histórico.');
 }finally{await browser.close();}

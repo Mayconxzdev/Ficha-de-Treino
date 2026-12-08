@@ -69,7 +69,7 @@ export interface ExerciseTemplate {
   secondaryMuscles: MuscleGroup[];
   /** Verified paths inside yuhonas/free-exercise-db/main/exercises/ (optional if verified GIF-only) */
   imagePaths?: [string, string, ...string[]];
-  /** Verified animated GIF path inside JahelCuadrado/ExerciseGymGifsDB@v1.1.0/ (omitted if real photos are more accurate) */
+  /** Legacy optional media reference; never rendered without a rights-cleared catalog source. */
   gifPath?: string;
   steps: string[];
   tip: string;

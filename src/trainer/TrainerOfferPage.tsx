@@ -23,7 +23,7 @@ export function TrainerOfferPage({token,user,onSignIn,onExit}:{token:string;user
   if(!user||busy)return;
   setBusy(true);setError('');
   try{
-   await acceptTrainerOfferForUser(user.id,token,hasData=>!hasData||window.confirm('Esta conta já tem uma ficha ou histórico. A nova ficha substituirá a atual, mas suas sessões, medidas e a ficha antiga ficarão preservadas no histórico. Continuar?'));
+   await acceptTrainerOfferForUser(user.id,token,hasData=>!hasData||window.confirm('Esta conta já tem uma ficha ou histórico. A ficha recebida substituirá a atual; registros locais, histórico, medidas e séries em andamento serão preservados ou arquivados. Continuar?'));
    try{window.sessionStorage.removeItem('ficha_pending_trainer_offer');}catch{}
    window.location.replace(`${window.location.origin}${window.location.pathname}`);
   }catch(e){setError(e instanceof Error?e.message:'Falha ao importar a ficha.');}

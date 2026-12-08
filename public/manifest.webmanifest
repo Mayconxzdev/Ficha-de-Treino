@@ -1,13 +1,13 @@
 {
-  "name": "Meu Treino — Ficha e Evolução",
-  "short_name": "Meu Treino",
-  "description": "Seus treinos, cargas, evolução e ficha compartilhada. Instale e acompanhe no celular.",
+  "name": "TreinoFicha",
+  "short_name": "TreinoFicha",
+  "description": "Organize sua ficha, registre cargas e acompanhe seus treinos.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0d0d0e",
-  "theme_color": "#0f766e",
+  "background_color": "#111827",
+  "theme_color": "#111827",
   "lang": "pt-BR",
   "icons": [
     {

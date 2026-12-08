@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Plus, RotateCcw, X } from 'lucide-react';
 import type { LoggedExercise } from '../types/diary';
 import type { ExerciseProgress, SetEntry, WorkoutExercise } from '../types/workout';
-import { formatLastSets, getSetEntries, inferTrainingMethod, normalizeCount, normalizeLoad, setTarget, TRAINING_METHODS } from '../utils/setTracking';
+import { formatPreviousSet, previousLoadPatch, getSetEntries, inferTrainingMethod, normalizeCount, normalizeLoad, setTarget, TRAINING_METHODS } from '../utils/setTracking';
 import { setInputMode } from '../utils/setInputMode';
 
 interface Props {
@@ -21,17 +21,14 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
   const noWeight = inputMode === 'reps-only';
   const entries=useMemo(()=>getSetEntries(progress,exercise),[progress,exercise]);
   const segmentsVisible = method==='cluster' || method==='dropset' || method==='rest_pause' || method==='myoreps' || method==='mechanical_dropset';
-  const previousEntries = previous?.setEntries;
+  const previousPatches = entries.map((row, i) => previousLoadPatch(row, previous, i, inputMode));
+  const canReuse = previousPatches.some(Boolean);
   return <div className="space-y-2.5">
     <div className="flex flex-wrap gap-2 justify-between items-center">
       <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">{exercise.phase === 'warmup' && method === 'straight' ? 'Aquecimento' : TRAINING_METHODS[method].label}</span>
-      {previous && <button type="button" onClick={()=>{
-        entries.forEach((row,i)=>{
-          const prev=previousEntries?.[i];
-          if (prev) onSetChange(i,{loadKg:row.loadKg || prev.loadKg,actualReps:row.actualReps || '',durationSeconds:row.durationSeconds || ''});
-          else if(!row.loadKg)onSetChange(i,{loadKg:previous.weightKg});
-        });
-      }} className="inline-flex gap-1 items-center rounded-lg px-2 py-1 text-[11px] border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800"><RotateCcw size={12}/> Usar cargas anteriores</button>}
+      {canReuse && <button type="button" onClick={()=>{
+        previousPatches.forEach((patch,i)=>{if(patch)onSetChange(i,patch);});
+      }} className="inline-flex gap-1 items-center rounded-lg px-2 py-1 text-[11px] border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800"><RotateCcw size={12}/> {isTime?'Usar tempos anteriores':'Usar cargas anteriores'}</button>}
     </div>
     {method!=='straight' && <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">{TRAINING_METHODS[method].help}</p>}
     {exercise.methodNotes && <p className="text-xs text-stone-600 dark:text-zinc-300 leading-relaxed">Orientação do método: {exercise.methodNotes}</p>}
@@ -41,7 +38,7 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
       <span className="text-[10px] text-stone-500 text-center">{isTime?'Reps/ciclos':'Reps feitas'}</span>
       <span className="text-[10px] text-stone-500 text-center">Feito</span>
       {entries.map((entry,i)=><div key={i} className="contents">
-        <span className="text-xs font-mono text-stone-700 dark:text-zinc-300 leading-tight"><strong>{i+1}ª</strong> <span className="text-stone-500 dark:text-zinc-500">{setTarget(exercise,i)}</span></span>
+        <div className="min-w-0 text-xs font-mono text-stone-700 dark:text-zinc-300 leading-tight"><strong>{i+1}ª</strong> <span className="text-stone-500 dark:text-zinc-400">{setTarget(exercise,i)}</span>{previous && <span className="block mt-1 text-[10px] font-sans text-teal-800 dark:text-teal-300 break-words" aria-label={`${i+1}ª série anterior: ${formatPreviousSet(previous,i,inputMode)}`}>Últ.: {formatPreviousSet(previous,i,inputMode)}</span>}</div>
         {noWeight ? <span aria-label="Sem carga adicional" className="text-center text-[11px] text-stone-400 dark:text-zinc-500">—</span> :
           <input aria-label={`${exercise.name}, ${i+1}ª série, ${isTime?'tempo em segundos':'carga em kg'}`} inputMode="decimal" type="text" value={isTime ? entry.durationSeconds??'':entry.loadKg} onChange={e=>onSetChange(i,isTime?{durationSeconds:normalizeCount(e.target.value)}:{loadKg:normalizeLoad(e.target.value)})} placeholder={isTime?'seg':'kg'} className={inputClass}/>}
 
@@ -49,7 +46,7 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
         <button type="button" onClick={()=>onToggleSet(i)} aria-label={`${exercise.name}, ${i+1}ª série ${entry.completed?'concluída':'pendente'}`} aria-pressed={entry.completed} className={`h-11 w-11 rounded-xl flex justify-center items-center border ${entry.completed?'bg-teal-700 text-white border-teal-700':'border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-900 text-stone-600'}`}>{entry.completed?<Check size={18}/>:<span className="text-xs">{i+1}</span>}</button>
       </div>)}
     </div>
-    {previous && <p className="text-[11px] leading-relaxed text-stone-500 dark:text-zinc-400"><span className="font-semibold">Último treino:</span> {formatLastSets(previous, exercise)}</p>}
+    {!previous && <p className="text-[11px] text-stone-500 dark:text-zinc-400">Sem treino anterior deste exercício. Registre suas séries para comparar na próxima vez.</p>}
     {(segmentsVisible || method==='straight' || method==='pyramid_up' || method==='pyramid_down') && <>
       <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} className="text-[11px] text-teal-700 dark:text-teal-400 font-semibold inline-flex items-center gap-1">{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>} {expanded?'Ocultar':'Detalhar'} séries (RPE, observações, etapas)</button>
       {expanded && <div className="space-y-2 border-t border-stone-200 dark:border-zinc-800 pt-3">

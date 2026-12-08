@@ -29,8 +29,9 @@ import {InstallApp, InstallSuggestion} from './pwa/InstallApp';
 import {secondsRemaining} from './pwa/clock';
 import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
-import { userStorageKey } from './cloud/scopedStorage';
-import { archivePlan, createWorkoutSession, DIARY_STORAGE_KEY, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate, nextWorkoutProgress } from './utils/diary';
+import { userStorageKey, isLocallyDeleted } from './cloud/scopedStorage';
+import {loadLocalDiary,persistLocalDiary,type LocalDiaryRecord} from './cloud/localDiaryStore';
+import { archivePlan, createWorkoutSession, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate, nextWorkoutProgress } from './utils/diary';
 import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from './types/diary';
 import type {
   ProgressMap,
@@ -38,7 +39,7 @@ import type {
   WorkoutExercise,
   WorkoutPlan,
 } from './types/workout';
-import { findLastExerciseSets } from './utils/setTracking';
+import { indexLastExerciseSets } from './utils/setTracking';
 import { hasUserData } from './utils/diary';
 import { parseShareHash } from './utils/shareLink';
 import { nextSplitCode } from './utils/splitNaming';
@@ -102,7 +103,20 @@ interface RestTimerState {
   deadlineMs?: number;
 }
 
-export default function App({ userId, userEmail }: { userId: string; userEmail: string }) {
+export default function App(props:{userId:string;userEmail:string}){
+  const [loaded,setLoaded]=useState<{userId:string;record:LocalDiaryRecord|null}|null>(null);
+  useEffect(()=>{
+    let active=true;
+    void loadLocalDiary(props.userId).then(record=>{if(active)setLoaded({userId:props.userId,record});});
+    return()=>{active=false;};
+  },[props.userId]);
+  if(!loaded||loaded.userId!==props.userId)return <main className="min-h-dvh grid place-items-center text-sm" role="status">Recuperando seus registros neste aparelho…</main>;
+  return <AppContent key={props.userId} {...props} initialRecord={loaded.record}/>;
+}
+function readLocalString(key:string):string|null{try{return window.localStorage.getItem(key);}catch{return null;}}
+function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:string;initialRecord:LocalDiaryRecord|null}) {
+  const initial=initialRecord?.diary;
+  const lastLocalWrite=useRef(initialRecord?.savedAt??0);
   const [sharedSession, setSharedSession] = useState<{
     plan: WorkoutPlan;
     isPreview: boolean;
@@ -111,7 +125,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   );
 
   const [ownPlan, setOwnPlan] = useState<WorkoutPlan>(() =>
-    loadJson<WorkoutPlan>(STORAGE_KEYS.plan, DEFAULT_WORKOUT_PLAN, userId)
+    initial?.plan??loadJson<WorkoutPlan>(STORAGE_KEYS.plan, DEFAULT_WORKOUT_PLAN, userId)
   );
   const plan = sharedSession ? sharedSession.plan : ownPlan;
   const isSharedView = sharedSession !== null;
@@ -122,18 +136,21 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     : STORAGE_KEYS.progress;
 
   const [progressMap, setProgressMap] = useState<ProgressMap>(() =>
-    loadJson<ProgressMap>(progressStorageKey, {}, userId)
+    (!isSharedView?initial?.progress:undefined)??loadJson<ProgressMap>(progressStorageKey, {}, userId)
   );
-  const [sessions, setSessions] = useState<WorkoutSession[]>(() => loadJson(HISTORY_STORAGE_KEY, [], userId));
-  const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => loadJson(MEASURES_STORAGE_KEY, [], userId));
-  const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => loadJson(ARCHIVES_STORAGE_KEY, [], userId));
-  const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => loadJson(DATES_STORAGE_KEY, {}, userId));
+  const ownProgressRef=useRef(initial?.progress??loadJson<ProgressMap>(STORAGE_KEYS.progress,{},userId));
+  if(!isSharedView)ownProgressRef.current=progressMap;
+  const [sessions, setSessions] = useState<WorkoutSession[]>(() => initial?.sessions??loadJson(HISTORY_STORAGE_KEY, [], userId));
+  const lastExerciseSet=useMemo(()=>indexLastExerciseSets(sessions),[sessions]);
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => initial?.measurements??loadJson(MEASURES_STORAGE_KEY, [], userId));
+  const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => initial?.archivedPlans??loadJson(ARCHIVES_STORAGE_KEY, [], userId));
+  const [sessionDates, setSessionDates] = useState<Record<string,string>>(() => initial?.sessionDates??loadJson(DATES_STORAGE_KEY, {}, userId));
   const [activeSplitId, setActiveSplitId] = useState<string>(() => {
     if (sharedSession) {
       return sharedSession.plan.splits[0]?.id ?? '';
     }
-    const saved = window.localStorage.getItem(userStorageKey(userId, STORAGE_KEYS.activeSplit));
-    const initialPlan = loadJson<WorkoutPlan>(
+    const saved = initial?.activeSplitId??readLocalString(userStorageKey(userId, STORAGE_KEYS.activeSplit));
+    const initialPlan = initial?.plan??loadJson<WorkoutPlan>(
       STORAGE_KEYS.plan,
       DEFAULT_WORKOUT_PLAN,
       userId
@@ -144,11 +161,11 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     return initialPlan.splits[0]?.id ?? '';
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEYS.theme);
+    const saved = readLocalString(STORAGE_KEYS.theme);
     return saved === 'dark';
   });
   const [noticeDismissed, setNoticeDismissed] = useState<boolean>(() => {
-    return window.localStorage.getItem(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
+    return readLocalString(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
   });
 
   // React to URL hash changes (e.g., entering/exiting a shared link)
@@ -164,7 +181,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         );
         setRestTimer(null);
       } else {
-        setProgressMap(loadJson<ProgressMap>(STORAGE_KEYS.progress, {}, userId));
+        setProgressMap(ownProgressRef.current);
         setActiveSplitId(ownPlan.splits[0]?.id ?? '');
         setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
         setRestTimer(null);
@@ -187,7 +204,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [onboardingOpen,setOnboardingOpen] = useState(() => !window.localStorage.getItem(userStorageKey(userId,'ficha_onboarding_v1')));
+  const [onboardingOpen,setOnboardingOpen] = useState(() => !readLocalString(userStorageKey(userId,'ficha_onboarding_v1')));
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
   const [trainerOpen, setTrainerOpen] = useState(false);
@@ -213,20 +230,19 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setRestTimer(null);
   }, []);
 
-  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (ownPlan.source === 'template' && !hasUserData(diaryDocument)));
+  const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (ownPlan.source === 'template' && !hasUserData(diaryDocument)), userId);
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
-    if (isSharedView) return;
-    try {
-      window.localStorage.setItem(userStorageKey(userId, DIARY_STORAGE_KEY), JSON.stringify(diaryDocument));
-      window.localStorage.setItem(userStorageKey(userId, HISTORY_STORAGE_KEY), JSON.stringify(sessions));
-      window.localStorage.setItem(userStorageKey(userId, MEASURES_STORAGE_KEY), JSON.stringify(measurements));
-      window.localStorage.setItem(userStorageKey(userId, ARCHIVES_STORAGE_KEY), JSON.stringify(archivedPlans));
-      window.localStorage.setItem(userStorageKey(userId, DATES_STORAGE_KEY), JSON.stringify(sessionDates));
-      setStorageError(false);
-    } catch { setStorageError(true); }
-  }, [diaryDocument, sessions, measurements, archivedPlans, sessionDates, isSharedView, userId]);
+    if(isSharedView||isLocallyDeleted(userId))return;
+    let active=true;
+    const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
+    lastLocalWrite.current=savedAt;
+    void persistLocalDiary(userId,diaryDocument,savedAt).then(result=>{
+      if(active)setStorageError(!result.local&&!result.indexed);
+    });
+    return()=>{active=false;};
+  },[diaryDocument,isSharedView,userId]);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -242,35 +258,11 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     }
   }, [darkMode]);
 
-  // Persist own plan (never overwrite when viewing a shared link)
-  useEffect(() => {
-    if (isSharedView) return;
-    try {
-      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.plan), JSON.stringify(ownPlan));
-    } catch {
-      // ignore
-    }
-  }, [ownPlan, isSharedView, userId]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        userStorageKey(userId, progressStorageKey),
-        JSON.stringify(progressMap)
-      );
-    } catch {
-      // ignore
-    }
-  }, [progressMap, progressStorageKey, userId]);
-
-  useEffect(() => {
-    if (!activeSplit || isSharedView) return;
-    try {
-      window.localStorage.setItem(userStorageKey(userId, STORAGE_KEYS.activeSplit), activeSplit.id);
-    } catch {
-      // ignore
-    }
-  }, [activeSplit, isSharedView, userId]);
+  // Shared previews are isolated; the personal journal is the only current personal snapshot.
+  useEffect(()=>{
+    if(!isSharedView)return;
+    try{window.localStorage.setItem(userStorageKey(userId,progressStorageKey),JSON.stringify(progressMap));}catch{}
+  },[isSharedView,progressMap,progressStorageKey,userId]);
 
   // Keep selected exercise valid when switching split or deleting
   useEffect(() => {
@@ -432,12 +424,12 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setActiveSplitId(newPlan.splits[0]?.id ?? '');
     setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id ?? '');
     setRestTimer(null); window.scrollTo({top:0});
-    setOnboardingOpen(false); window.localStorage.setItem(onboardingKey,'1'); return true;
+    setOnboardingOpen(false); try{window.localStorage.setItem(onboardingKey,'1');}catch{} return true;
   }, [archiveBeforePlanChange,onboardingKey]);
 
   const closeOnboarding = useCallback(() => {
     setOnboardingOpen(false);
-    window.localStorage.setItem(onboardingKey,'1');
+    try{window.localStorage.setItem(onboardingKey,'1');}catch{}
   },[onboardingKey]);
 
   const startEmptyPlan = useCallback(() => {
@@ -534,10 +526,10 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
   const handleAddMeasurement = useCallback((entry:BodyMeasurement) => { setMeasurements(prev=>[entry,...prev]); },[]);
   const handleRestoreBackup = useCallback((doc:DiaryDocument) => {
-    setArchivedPlans(prev => [...doc.archivedPlans,archivePlan(ownPlan),...prev.filter(p=>!doc.archivedPlans.some(old=>old.id===p.id))]);
+    setArchivedPlans(doc.archivedPlans); // Both restore paths already merge and archive changed plans.
     setOwnPlan(doc.plan);setProgressMap(doc.progress);setSessions(doc.sessions);
     setMeasurements(doc.measurements);setSessionDates(doc.sessionDates);setActiveSplitId(doc.activeSplitId);
-  },[ownPlan]);
+  },[]);
 
   const handleExitSharedPreview = useCallback(() => {
     if (typeof window !== 'undefined') {
@@ -547,7 +539,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         window.location.pathname + window.location.search
       );
       setSharedSession(null);
-      setProgressMap(loadJson<ProgressMap>(STORAGE_KEYS.progress, {}, userId));
+      setProgressMap(ownProgressRef.current);
       setActiveSplitId(ownPlan.splits[0]?.id ?? '');
       setSelectedExerciseId(ownPlan.splits[0]?.exercises[0]?.id ?? '');
       setRestTimer(null);
@@ -573,9 +565,9 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           <div className="flex items-center gap-1.5 shrink-0">
             <a
               href="#treino"
-              className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap"
+              className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap" aria-label="TreinoFicha — início"
             >
-              Ficha
+              <img src="/brand.svg" width="30" height="30" alt="" className="shrink-0"/><span className="hidden sm:inline">TreinoFicha</span>
             </a>
             <button
               type="button"
@@ -624,18 +616,18 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           {!isSharedView ? (
             <div className="flex gap-2 items-center shrink-0">
               <InstallApp compact/>
-              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" className="min-h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden sm:inline">Personal</span></button>
-              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
+              <button type="button" onClick={() => setTrainerOpen(true)} title="Fichas dos meus alunos" aria-label="Espaço do personal" className="min-h-10 min-w-10 justify-center px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 inline-flex items-center gap-1 text-xs"><UsersRound size={16}/> <span className="hidden sm:inline">Personal</span></button>
+              <button type="button" onClick={() => setDiaryOpen(true)} title={`Dados de ${userEmail || "sua conta"}: ${cloud.status}`} aria-label="Abrir evolução e sincronização" className="h-10 min-w-10 justify-center px-2 sm:px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300 inline-flex gap-1.5 items-center text-xs font-medium">
                 <Cloud className={`w-4 h-4 ${cloud.status === 'sincronizado' ? 'text-teal-600 dark:text-teal-400' : ''}`} />
                 <span className="hidden sm:inline">Evolução</span>
               </button>
             <button
               type="button"
-              onClick={() => setImportOpen(true)}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+              onClick={() => setImportOpen(true)} aria-label="Importar ficha" title="Importar ficha"
+              className="min-h-[40px] min-w-10 justify-center px-2 sm:px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Importar ficha</span><span className="sm:hidden">Ficha</span>
+              <span className="hidden sm:inline">Importar ficha</span>
             </button>
             </div>
           ) : isSharedPreview ? (
@@ -692,10 +684,10 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
       >
         {!isSharedView && onboardingOpen && plan.source==='template' && !hasUserData(diaryDocument) && cloud.status!=='verificando' && (
           <div role="dialog" aria-modal="true" aria-label="Comece sua ficha de treino" className="fixed inset-0 z-40 bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-4 py-10 overflow-auto">
-            <section className="max-w-xl w-full rounded-3xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] p-6 sm:p-10 shadow-lg">
-              <span className="text-xs tracking-wide font-semibold text-teal-700 dark:text-teal-400">SUA FICHA, DO SEU JEITO</span>
+            <section className="max-w-xl w-full rounded-3xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] p-6 sm:p-10 ">
+              <span className="text-xs tracking-wide font-semibold text-teal-700 dark:text-teal-400">COMEÇAR</span>
               <h1 className="text-2xl sm:text-3xl font-bold mt-3 tracking-tight">Vamos montar seu treino?</h1>
-              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-2">Esta conta começa sem a ficha de outra pessoa. Escolha como deseja cadastrar seus exercícios. Depois de salvar, os registros ficam vinculados à sua conta Google.</p>
+              <p className="text-sm text-stone-500 dark:text-zinc-400 mt-2">Importe a ficha que já recebeu ou crie uma nova. Você pode alterá-la depois sem perder o histórico.</p>
               <div className="grid gap-3 mt-7 sm:grid-cols-2">
                 <button type="button" onClick={()=>setImportOpen(true)} className="rounded-2xl min-h-32 p-5 bg-teal-700 text-white text-left hover:bg-teal-800 transition-colors">
                   <Upload className="h-6 w-6 mb-4"/>
@@ -924,7 +916,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                                 handleWeightChange(exercise, val)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={findLastExerciseSets(sessions,exercise)}
+                              previous={lastExerciseSet(exercise)}
                             />
                           ))}
                         </div>
@@ -960,7 +952,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                                 handleWeightChange(exercise, val)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={findLastExerciseSets(sessions,exercise)}
+                              previous={lastExerciseSet(exercise)}
                             />
                           ))}
                         </div>
@@ -992,7 +984,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                                 handleWeightChange(exercise, val)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={findLastExerciseSets(sessions,exercise)}
+                              previous={lastExerciseSet(exercise)}
                             />
                           ))}
                         </div>

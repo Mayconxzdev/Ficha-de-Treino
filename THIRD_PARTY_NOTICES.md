@@ -7,7 +7,7 @@ conteúdo de terceiros hospedados fora deste repositório.
 | Fonte | Como é usada | Estado da licença |
 |---|---|---|
 | yuhonas/free-exercise-db | Fotos e dados por consulta no navegador | Unlicense, base principal |
-| JahelCuadrado/ExerciseGymGifsDB | GIFs externos por URLs versionadas | **Não há autorização geral de redistribuição dos GIFs**. O próprio autor da API afirma não deter os direitos das imagens. Revisar/substituir antes de declarar todo o acervo como livre |
+| JahelCuadrado/ExerciseGymGifsDB | Fonte histórica; não renderizada no aplicativo atual | Direitos individuais não confirmados; não redistribuir nem reativar sem autorização |
 | wger | Fonte candidata de metadados, NÃO importada automaticamente | Conteúdo sob licenças Creative Commons por entrada; exige atribuição/verificação |
 | kinetic-place/exercises-db | Fonte candidata de instruções, NÃO importada automaticamente | Texto e guias MIT; vídeos possuem direitos/licenças separados |
 | RepDB/exercise-dataset | Pesquisa; NÃO importada automaticamente | Dados/imagens com restrições específicas de republicação |
@@ -23,3 +23,10 @@ URLs:
 público. Exibição por link remoto também exige observar os direitos de uso.
 A solução mais sustentável é manter as fotos com licenças claras e só aceitar
 novas demonstrações depois de revisão da variação e da procedência.
+
+## OCR local
+
+- Tesseract.js e tesseract.js-core: Apache-2.0. https://github.com/naptha/tesseract.js
+- Modelo por.traineddata: distribuído por @tesseract.js-data/por; consulte a licença do pacote e origem dos modelos Tesseract. https://github.com/naptha/tessdata — https://github.com/tesseract-ocr/tessdata_best
+- PDF.js: Apache-2.0. https://github.com/mozilla/pdf.js
+- Os assets OCR são gerados de pacotes fixados no lockfile; as licenças do motor acompanham a distribuição. O processamento não envia o PDF a serviços externos.

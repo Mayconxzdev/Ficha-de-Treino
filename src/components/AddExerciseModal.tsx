@@ -198,10 +198,7 @@ export function AddExerciseModal({
           ) : (
             filtered.map((tpl) => {
               const thumbs = getExerciseImageUrls(tpl.imagePaths);
-              const gifThumb =
-                !thumbs && tpl.gifPath
-                  ? `https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/${tpl.gifPath}`
-                  : null;
+              const gifThumb: string | null = null;
               const muscleText = tpl.primaryMuscles
                 .map((m) => MUSCLE_LABELS_PT[m])
                 .join(', ');

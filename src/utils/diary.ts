@@ -2,6 +2,8 @@ import type { BodyMeasurement, DiaryDocument, PlanArchive, WorkoutSession } from
 import type { ProgressMap, WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { getExerciseProgress, resetSplitProgress } from './workoutLogic';
 import { snapshotSets, inferTrainingMethod } from './setTracking';
+import { isRecoveredDraft } from './sessionStatus';
+export { isRecoveredDraft } from './sessionStatus';
 import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlan';
 
 export const DIARY_STORAGE_KEY = 'ficha_diary_v3';
@@ -163,13 +165,28 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     const remoteEdited=server?.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.rpe || s.notes || s.segments?.length));
     if (!server || localMarked || (!cloudMarked && (localEdited || !remoteEdited))) progress[id] = value;
   }
-  const remotePlanArchived = stableStringify(local.plan) !== stableStringify(remote.plan) ? [archivePlan(remote.plan)] : [];
+  const remotePlanArchived:PlanArchive[]=[];
+  if(stableStringify(local.plan)!==stableStringify(remote.plan)){
+    const archived=archivePlan(remote.plan);
+    // Different plans can have disjoint exercise IDs. Preserve the complete
+    // pending remote routine, not just its name and exercise prescription.
+    archived.progress=structuredClone(remote.progress);
+    archived.sessionDates=structuredClone(remote.sessionDates);
+    const signature=(a:PlanArchive)=>stableStringify([a.plan,a.progress??{},a.sessionDates??{}]);
+    const target=signature(archived);
+    if(![...remote.archivedPlans,...local.archivedPlans].some(a=>signature(a)===target))remotePlanArchived.push(archived);
+  }
+  const remoteMeasurements=new Map(remote.measurements.map(m=>[m.id,m]));
   return {
     schemaVersion: 3,
     plan: structuredClone(local.plan),
     progress,
     sessions: byId([...remote.sessions, ...remotePending], local.sessions).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)),
-    measurements: byId(remote.measurements, local.measurements).sort((a, b) => b.date.localeCompare(a.date)),
+    measurements: byId(remote.measurements, local.measurements).map(m=>{
+      const other=remoteMeasurements.get(m.id);
+      const photoPaths=[...new Set([...(other?.photoPaths??[]),...(m.photoPaths??[])])];
+      return photoPaths.length?{...m,photoPaths}:m;
+    }).sort((a,b)=>b.date.localeCompare(a.date)),
     archivedPlans: byId([...remote.archivedPlans, ...remotePlanArchived], local.archivedPlans),
     sessionDates: { ...remote.sessionDates, ...local.sessionDates },
     activeSplitId: local.activeSplitId,
@@ -177,10 +194,6 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
 }
 
 /** A recovered snapshot is evidence of a conflict, not a workout the user finalized. */
-export function isRecoveredDraft(session: Pick<WorkoutSession, 'note'>): boolean {
-  return Boolean(session.note?.startsWith('Recuperado durante a mesclagem de dispositivos'));
-}
-
 export function summarizeSessions(sessions: WorkoutSession[]) {
   const finished = sessions.filter(s => !isRecoveredDraft(s));
   const completedSessions = finished.length;

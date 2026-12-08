@@ -1,5 +1,6 @@
 import type { ExerciseProgress, SetEntry, WorkoutExercise, TrainingMethod } from '../types/workout';
 import type { LoggedExercise, WorkoutSession } from '../types/diary';
+import { isRecoveredDraft } from './sessionStatus';
 
 export const TRAINING_METHODS: Record<TrainingMethod, { label: string; help: string }> = {
   straight: { label: 'Séries tradicionais', help: 'Registre a carga e as repetições realizadas em cada série.' },
@@ -84,17 +85,78 @@ export function snapshotSets(progress: ExerciseProgress, ex: WorkoutExercise): S
   return getSetEntries(progress,ex).map(s=>({...s,segments:s.segments?.map(v=>({...v})) ?? []}));
 }
 
-export function findLastExerciseSets(sessions: WorkoutSession[], exercise: WorkoutExercise): LoggedExercise | null {
-  const similar = (logged: LoggedExercise) => logged.templateId && exercise.templateId
-    ? logged.templateId === exercise.templateId && logged.equipment === exercise.equipment
-    : logged.exerciseId === exercise.id && logged.name === exercise.name && logged.equipment === exercise.equipment;
-  return [...sessions].sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))
-    .flatMap(s=>s.exercises).find(v=>v.setsCompleted>0 && similar(v)) ?? null;
+/** Index a diary once instead of sorting all historical sessions for every card and edit. */
+export function indexLastExerciseSets(sessions:WorkoutSession[]):(exercise:WorkoutExercise)=>LoggedExercise|null{
+ type Ranked={log:LoggedExercise;rank:number};
+ const catalog=new Map<string,Ranked>(),fallback=new Map<string,Ranked>(),withoutTemplate=new Map<string,Ranked>();
+ const catalogKey=(ex:LoggedExercise|WorkoutExercise)=>JSON.stringify([ex.templateId,ex.equipment??null]);
+ const fallbackKey=(ex:LoggedExercise|WorkoutExercise)=>JSON.stringify(['exerciseId'in ex?ex.exerciseId:ex.id,ex.name,ex.equipment??null]);
+ const add=(map:Map<string,Ranked>,key:string,value:Ranked)=>{if(!map.has(key))map.set(key,value);};
+ let rank=0;
+ for(const session of sessions.filter(s=>!isRecoveredDraft(s)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))){
+  for(const log of session.exercises){
+   if(log.setsCompleted<=0)continue;
+   const value={log,rank:rank++};
+   add(fallback,fallbackKey(log),value);
+   if(log.templateId)add(catalog,catalogKey(log),value);else add(withoutTemplate,fallbackKey(log),value);
+  }
+ }
+ return ex=>{
+  if(!ex.templateId)return fallback.get(fallbackKey(ex))?.log??null;
+  const a=catalog.get(catalogKey(ex)),b=withoutTemplate.get(fallbackKey(ex));
+  return (!a?b:!b?a:a.rank<=b.rank?a:b)?.log??null;
+ };
+}
+export function findLastExerciseSets(sessions:WorkoutSession[],exercise:WorkoutExercise):LoggedExercise|null{
+ return indexLastExerciseSets(sessions)(exercise);
+}
+
+export type SetInputMode = 'load' | 'time' | 'reps-only';
+/** Distinguish bodyweight/mobility REPS from isometric/timed routines.
+ * hideWeightInput says nothing about timing: mobility 3×15 is still 15 reps.
+ */
+export function setInputMode(exercise: WorkoutExercise): SetInputMode {
+  const method = inferTrainingMethod(exercise);
+  if (method === 'interval' || method === 'isometric' || /(?:^|\s)\d+\s*(?:["″]|(?:segundos?|seg\.?|s|minutos?|mins?|min)\b)/i.test(exercise.reps)) return 'time';
+  return exercise.hideWeightInput ? 'reps-only' : 'load';
+}
+
+/** Match only actually completed historical series. Legacy records have one
+ * exercise-level load and no measured reps; never use prescription as history. */
+export function previousCompletedSet(last: LoggedExercise | null | undefined, index: number): SetEntry | null {
+  if (!last || index < 0) return null;
+  if (last.setEntries?.length) {
+    const row = last.setEntries[index];
+    return row?.completed ? row : null;
+  }
+  if (!last.completedSets?.[index]) return null;
+  return { completed: true, loadKg: last.weightKg ?? '', actualReps: '' };
+}
+
+export function formatPreviousSet(last: LoggedExercise | null | undefined, index: number, mode: SetInputMode): string {
+  const row = previousCompletedSet(last, index);
+  if (!row) return '—';
+  const parts: string[] = [];
+  if (mode === 'load' && row.loadKg !== '') parts.push(row.loadKg.replace('.', ',') + ' kg');
+  if (mode === 'time' && row.durationSeconds) parts.push(row.durationSeconds + ' s');
+  if (row.actualReps) parts.push(row.actualReps + ' reps');
+  return parts.join(' × ') || 'Sem valores';
+}
+
+/** Copy only an empty load/time field. Never rewrite completed sets,
+ * actual reps, notes, segments or intentionally entered zero. */
+export function previousLoadPatch(row: SetEntry, last: LoggedExercise | null | undefined, index: number, mode: SetInputMode): Partial<SetEntry> | null {
+  if (row.completed || mode === 'reps-only') return null;
+  const previous = previousCompletedSet(last, index);
+  if (!previous) return null;
+  if (mode === 'time') return !row.durationSeconds && previous.durationSeconds ? { durationSeconds: previous.durationSeconds } : null;
+  return row.loadKg === '' && previous.loadKg !== '' ? { loadKg: previous.loadKg } : null;
 }
 
 export function formatLastSets(last: LoggedExercise | null, ex: WorkoutExercise): string {
   if (!last) return 'Primeira vez: registre cada série para comparar no próximo treino.';
-  const entries = last.setEntries;
-  if (!entries?.length) return `Último registro: ${last.weightKg || '—'} kg · ${last.setsCompleted} séries`;
-  return entries.map((s,i)=> `${i+1}ª: ${s.loadKg || '—'} kg × ${s.actualReps || ex.setLabels?.[i] || '—'} reps${s.completed?' ✓':''}${s.segments?.length?' + '+s.segments.length+' etapas':''}`).join('  ·  ');
+  const mode = setInputMode(ex);
+  const length = last.setEntries?.length || last.completedSets?.length || 0;
+  return Array.from({length}, (_, i)=>({i, value:formatPreviousSet(last,i,mode)}))
+    .filter(({value})=>value!=='—').map(({i,value})=>`${i+1}ª: ${value}`).join(' · ') || 'Sem valores registrados';
 }
