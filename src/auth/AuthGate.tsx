@@ -89,7 +89,7 @@ export default function AuthGate() {
       setMessage(err instanceof Error ? err.message : 'Não foi possível conectar com o Google.');
       setWorking(false);
     }
-  }, []);
+  }, [shareLink,trainerOffer]);
 
   if(trainerOffer)return <TrainerOfferPage key={trainerOffer+'-'+(user?.id||'guest')} token={trainerOffer} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
   if(shareLink)return <SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
