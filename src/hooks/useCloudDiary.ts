@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../cloud/supabase';
 import type { DiaryDocument } from '../types/diary';
 import { hasUserData, isDiaryDocument, mergeDiaries, stableStringify } from '../utils/diary';
+import { diaryFingerprint } from '../utils/diaryFingerprint';
 
 type CloudStatus = 'desativado' | 'verificando' | 'desconectado' | 'conflito' | 'salvando' | 'sincronizado' | 'erro';
 type CloudChoice = 'nuvem' | 'local' | 'mesclar';
@@ -24,6 +25,13 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const loadingUser = useRef<string | null>(null);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
+  const cloudMarkKey=(uid:string)=>`ficha_cloud_saved_fingerprint_${uid}`;
+  const markSaved=(uid:string,doc:DiaryDocument)=>{
+    try{window.localStorage.setItem(cloudMarkKey(uid),diaryFingerprint(doc));}catch{}
+  };
+  const wasLastCloudVersion=(uid:string,doc:DiaryDocument)=>{
+    try{return window.localStorage.getItem(cloudMarkKey(uid))===diaryFingerprint(doc);}catch{return false;}
+  };
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -31,6 +39,7 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
     hydrating.current = true;
     latestApply.current(doc);
     lastSynced.current = stableStringify(doc);
+    if(userId.current)markSaved(userId.current,doc);
     // Wait for React to commit the loaded state before enabling autosave.
     window.setTimeout(() => { hydrating.current = false; setStatus('sincronizado'); }, 350);
   }, []);
@@ -52,8 +61,9 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
         const serverDoc = data.diary as DiaryDocument;
         if (stableStringify(serverDoc) === stableStringify(latestDoc.current)) {
           lastSynced.current = stableStringify(serverDoc);
+          markSaved(uid,serverDoc);
           setStatus('sincronizado');
-        } else if (hasUserData(latestDoc.current)) {
+        } else if (hasUserData(latestDoc.current) && !wasLastCloudVersion(uid,latestDoc.current)) {
           setRemoteConflict(serverDoc);
           setStatus('conflito');
         } else {
@@ -98,6 +108,34 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [loadCloud]);
 
+  // A trainer can update only the plan on the server. Refresh when owner returns
+  // to the page; do not clobber dirty local series or measurements.
+  const inspectRemote=useCallback(async()=>{
+    if(!supabase||!userId.current||disabledRef.current||saving.current||hydrating.current||statusRef.current!=='sincronizado')return;
+    const uid=userId.current;
+    try{
+      const {data,error}=await supabase.from('treino_diary').select('revision,diary').eq('user_id',uid).maybeSingle();
+      if(error||!data||Number(data.revision)<=remoteRevision.current||!isDiaryDocument(data.diary))return;
+      remoteRevision.current=Number(data.revision);
+      const remoteDoc=data.diary as DiaryDocument;
+      if(stableStringify(latestDoc.current)===lastSynced.current){
+        hydrate(remoteDoc);
+      } else {
+        setRemoteConflict(remoteDoc);
+        setMessage('Seu personal ou outro dispositivo mudou a ficha. Escolha como mesclar antes de continuar a sincronização.');
+        setStatus('conflito');
+      }
+    }catch{/* transient network issue: leave optimistic revision guard intact */}
+  },[hydrate]);
+  useEffect(()=>{
+    if(disabled)return;
+    const onFocus=()=>{if(document.visibilityState==='visible')void inspectRemote();};
+    window.addEventListener('focus',onFocus);
+    document.addEventListener('visibilitychange',onFocus);
+    const id=window.setInterval(onFocus,45000);
+    return()=>{window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus);window.clearInterval(id);};
+  },[disabled,inspectRemote]);
+
   const persist = useCallback(async (doc: DiaryDocument) => {
     if (!supabase || !userId.current || disabledRef.current || hydrating.current ||
         statusRef.current === 'conflito' || statusRef.current === 'erro' || saving.current) return;
@@ -124,6 +162,7 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
       }
       remoteRevision.current = Number(result.data.revision);
       lastSynced.current = payload;
+      if(userId.current)markSaved(userId.current,doc);
       setLastSync(new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}));
       setMessage('');
       setStatus('sincronizado');

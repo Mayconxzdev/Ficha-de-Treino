@@ -3,6 +3,10 @@ import type { User } from '@supabase/supabase-js';
 import { Dumbbell, ShieldCheck, Cloud, LoaderCircle, AlertCircle } from 'lucide-react';
 import App from '../App';
 import { supabase } from '../cloud/supabase';
+import { readShareHash } from '../cloud/sharing';
+import { parseShareHash } from '../utils/shareLink';
+import { SharedAccessPage } from '../components/SharedAccessPage';
+import { LegacySharePage } from '../components/LegacySharePage';
 
 type AuthPhase = 'carregando' | 'desconectado' | 'conectado';
 
@@ -12,6 +16,27 @@ export default function AuthGate() {
   const [user, setUser] = useState<User | null>(null);
   const [message, setMessage] = useState('');
   const [working, setWorking] = useState(false);
+  const [shareLink,setShareLink]=useState(()=>{
+    const current=readShareHash(window.location.hash);
+    if(current)return current;
+    try {const pending=window.sessionStorage.getItem('ficha_pending_coach_link');return pending?readShareHash(`#coach=${pending}`):null;}catch{return null;}
+  });
+  const [legacyShare,setLegacyShare]=useState(()=>parseShareHash(window.location.hash));
+  useEffect(()=>{
+    const onHash=()=>{
+      const share=readShareHash(window.location.hash);
+      if(share)setShareLink(share);
+      const legacy=parseShareHash(window.location.hash);
+      if(legacy)setLegacyShare(legacy);
+    };
+    window.addEventListener('hashchange',onHash);
+    return()=>window.removeEventListener('hashchange',onHash);
+  },[]);
+  const exitShared=()=>{
+    try{window.sessionStorage.removeItem('ficha_pending_coach_link');}catch{}
+    window.history.replaceState(null,'',window.location.pathname+window.location.search);
+    setShareLink(null);setLegacyShare(null);
+  };
 
   useEffect(() => {
     // OAuth failures can return to this origin with an error fragment.
@@ -44,6 +69,7 @@ export default function AuthGate() {
     setWorking(true);
     setMessage('');
     try {
+      if(shareLink?.mode==='editor')window.sessionStorage.setItem('ficha_pending_coach_link',shareLink.token);
       const {error} = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {redirectTo: `${window.location.origin}/`},
@@ -56,6 +82,8 @@ export default function AuthGate() {
     }
   }, []);
 
+  if(shareLink)return <SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
+  if(legacyShare)return <LegacySharePage plan={legacyShare.plan} onExit={exitShared}/>;
   if (phase === 'conectado' && user) return <App key={user.id} userId={user.id} userEmail={user.email ?? ''} />;
 
   return <main className="min-h-dvh bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-5 py-12 text-[#141413] dark:text-[#F4F4F3]">

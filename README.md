@@ -80,3 +80,12 @@ terminou com sucesso em 08/12/2026: instalação de dependências, TypeScript,
 testes e build Vite de produção. O login Google real exige ativação do OAuth no
 Google Cloud e Supabase e testes no domínio publicado. Consulte
 `docs/VERIFICACAO.md` para detalhes.
+
+## Compartilhamento com personal e evolução fotográfica (v3)
+
+- **Compartilhar → Acompanhar:** link privado revogável, sem login, com controles separados de cargas, medidas e fotos.
+- **Compartilhar → Editar:** convite a um e-mail Google específico. O personal edita divisões e exercícios autenticado; nunca recebe permissão para alterar históricos do aluno.
+- **Evolução → Medidas:** avaliações por data, comparação histórica e até quatro fotos opcionais por registro, em bucket privado Supabase.
+- **Criar Treino F/G/H:** botão mais visível para criar e renomear quantas divisões precisar, inclusive pelo celular.
+
+Backend adicional: `supabase/migrations/20261208_sharing_and_body_photos.sql` e `supabase/functions/training-share/index.ts`. Documentação completa em [`docs/COMPARTILHAMENTO_PERSONAL_MEDIDAS.md`](docs/COMPARTILHAMENTO_PERSONAL_MEDIDAS.md). **Nunca coloque a chave de serviço do Supabase no Netlify, em arquivos públicos ou no repositório.**

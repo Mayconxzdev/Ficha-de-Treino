@@ -1,0 +1,4 @@
+# Passwordless view links authenticate via high-entropy capability token inside
+# the function. Editing requires that token AND an invited Google JWT.
+[functions.training-share]
+verify_jwt = false

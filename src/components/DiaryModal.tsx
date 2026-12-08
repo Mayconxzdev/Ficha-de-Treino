@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Activity, ArrowDownToLine, Cloud, Database, Download, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Activity, ArrowDownToLine, Cloud, Database, Download, ImagePlus, LockKeyhole, Ruler, ShieldCheck, X } from 'lucide-react';
 import type { CloudDiary } from '../hooks/useCloudDiary';
+import { supabase } from '../cloud/supabase';
+import { BODY_PHOTO_BUCKET, bodyPhotoPath, compressBodyPhoto, validateBodyPhoto } from '../utils/measurePhotos';
 import type { BodyMeasurement, DiaryDocument, WorkoutSession } from '../types/diary';
 import { getExerciseProgress } from '../utils/workoutLogic';
 import { normalizeCount, normalizeLoad } from '../utils/setTracking';
@@ -9,6 +11,7 @@ import { localDate, mergeDiaries, parseDiaryBackup, sortedMeasurements, summariz
 interface Props {
   diary: DiaryDocument;
   cloud: CloudDiary;
+  userId: string;
   onClose: () => void;
   onAddMeasurement: (entry: BodyMeasurement) => void;
   onDeleteMeasurement: (id: string) => void;
@@ -37,12 +40,29 @@ function downloadJson(doc: DiaryDocument) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-export function DiaryModal({ diary, cloud, onClose, onAddMeasurement, onDeleteMeasurement, onUpdateSession, onDeleteSession, onRestore }: Props) {
+function MeasurementPhoto({photoPath,date}:{photoPath:string;date:string}) {
+  const [url,setUrl]=useState('');
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    supabase?.storage.from(BODY_PHOTO_BUCKET).createSignedUrl(photoPath,300).then(({data,error})=>{
+      if(!active)return;
+      if(error)setError('Imagem indisponível.');
+      else if(data?.signedUrl)setUrl(data.signedUrl);
+    }).catch(()=>{if(active)setError('Imagem indisponível.');});
+    return ()=>{active=false;};
+  },[photoPath]);
+  return url?<img loading="lazy" src={url} alt={`Fotografia de avaliação corporal em ${date}`} className="w-full rounded-xl aspect-[3/4] object-cover bg-stone-100 dark:bg-zinc-900"/>:<div className="rounded-xl aspect-[3/4] bg-stone-100 dark:bg-zinc-900 p-2 text-xs flex items-center justify-center text-center text-stone-500">{error||'Carregando foto privada...'}</div>;
+}
+
+export function DiaryModal({ diary, cloud, userId, onClose, onAddMeasurement, onDeleteMeasurement, onUpdateSession, onDeleteSession, onRestore }: Props) {
   const [tab, setTab] = useState<Tab>('historico');
   const [date, setDate] = useState(localDate());
   const [fieldValues, setFieldValues] = useState<Record<string,string>>({});
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
+  const [photoFiles,setPhotoFiles]=useState<File[]>([]);
+  const [savingMeasure,setSavingMeasure]=useState(false);
   const summary = useMemo(() => summarizeSessions(diary.sessions), [diary.sessions]);
   const entries = useMemo(() => [...diary.sessions].sort((a,b) => b.date.localeCompare(a.date) || b.finishedAt.localeCompare(a.finishedAt)), [diary.sessions]);
   const pending = useMemo(() => diary.plan.splits.map(s => {
@@ -55,13 +75,40 @@ export function DiaryModal({ diary, cloud, onClose, onAddMeasurement, onDeleteMe
   const weightChange = latestWeight !== undefined && firstWeight !== undefined ? latestWeight-firstWeight : null;
   const fieldClass = 'w-full min-h-[42px] rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 px-3 text-sm focus:border-teal-600 focus:outline-none';
 
-  const saveMeasurement = (e: React.FormEvent) => {
+  const saveMeasurement = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(savingMeasure)return;
     const numeric = Object.fromEntries(FIELDS.filter(({key}) => fieldValues[key]?.trim()).map(({key}) => [key, Number(fieldValues[key].replace(',','.'))]));
     if (Object.values(numeric).some(v => !Number.isFinite(v) || v <= 0 || v > 1000)) { setMessage('Verifique os valores das medidas.'); return; }
-    if (!Object.keys(numeric).length && !notes.trim()) { setMessage('Informe pelo menos uma medida ou observação.'); return; }
-    onAddMeasurement({id:`measure-${crypto.randomUUID()}`, date, ...numeric, notes:notes.trim()});
-    setFieldValues({}); setNotes(''); setMessage('Medidas registradas.');
+    if (!Object.keys(numeric).length && !notes.trim() && photoFiles.length===0) { setMessage('Informe ao menos uma medida, uma observação ou uma foto.'); return; }
+    const id=`measure-${crypto.randomUUID()}`;
+    const uploaded:string[]=[];
+    setSavingMeasure(true);setMessage('');
+    try {
+      if(photoFiles.length&&!supabase)throw new Error('A nuvem precisa estar conectada para salvar fotografias.');
+      for(const photo of photoFiles){
+        const compressed=await compressBodyPhoto(photo);
+        const path=bodyPhotoPath(userId,id,crypto.randomUUID());
+        const {error}=await supabase!.storage.from(BODY_PHOTO_BUCKET).upload(path,compressed,{contentType:'image/jpeg',upsert:false,cacheControl:'3600'});
+        if(error)throw error;
+        uploaded.push(path);
+      }
+      onAddMeasurement({id,date,...numeric,notes:notes.trim(),...(uploaded.length?{photoPaths:uploaded}:{})});
+      setFieldValues({});setNotes('');setPhotoFiles([]);
+      setMessage(`Avaliação salva em ${date.split('-').reverse().join('/')}${uploaded.length?` com ${uploaded.length} foto(s)`:''}. O histórico anterior foi mantido.`);
+    }catch(e){
+      if(uploaded.length&&supabase)await supabase.storage.from(BODY_PHOTO_BUCKET).remove(uploaded).catch(()=>{});
+      setMessage(e instanceof Error?`Erro ao salvar: ${e.message}`:'Não foi possível salvar a avaliação.');
+    }finally{setSavingMeasure(false);}
+  };
+  const deleteMeasurement=async(m:BodyMeasurement)=>{
+    if(!window.confirm(`Excluir a avaliação de ${m.date.split('-').reverse().join('/')} e suas fotos? Esta ação não pode ser desfeita.`))return;
+    if(m.photoPaths?.length&&supabase){
+      const {error}=await supabase.storage.from(BODY_PHOTO_BUCKET).remove(m.photoPaths);
+      if(error){setMessage(`Não foi possível apagar as fotos. A medição não foi excluída: ${error.message}`);return;}
+    }
+    onDeleteMeasurement(m.id);
+    setMessage('Avaliação removida. As outras datas foram preservadas.');
   };
 
   const restoreFile = async (file: File | undefined) => {
@@ -122,9 +169,23 @@ export function DiaryModal({ diary, cloud, onClose, onAddMeasurement, onDeleteMe
             <div><label htmlFor="measure-date" className="block text-xs text-stone-500 mb-1">Data</label><input id="measure-date" type="date" className={fieldClass} value={date} onChange={e=>setDate(e.target.value)} required /></div>
             <div className="grid grid-cols-2 gap-3">{FIELDS.map(f => <div key={f.key}><label htmlFor={`measure-${f.key}`} className="block text-xs text-stone-500 mb-1">{f.label} ({f.unit})</label><input id={`measure-${f.key}`} type="text" inputMode="decimal" className={fieldClass} placeholder="—" value={fieldValues[f.key] ?? ''} onChange={e=>setFieldValues(v =>({...v,[f.key]:e.target.value}))}/></div>)}</div>
             <div><label htmlFor="measure-notes" className="text-xs text-stone-500">Observação</label><textarea id="measure-notes" className={fieldClass+' py-2'} rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Como foi sua semana?"/></div>
-            <button type="submit" className="w-full h-11 bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 font-semibold rounded-xl text-sm">Salvar medida</button>
+            <div className="space-y-2"><label className="text-xs font-semibold flex items-center gap-2"><ImagePlus size={16}/> Fotografias desta avaliação (opcional)</label>
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Anexar até quatro fotografias de evolução" className={fieldClass+' pt-2'} onChange={e=>{
+                try {const files=Array.from(e.target.files??[]);if(files.length>4)throw new Error('Selecione até quatro fotos por avaliação.');files.forEach(validateBodyPhoto);setPhotoFiles(files);setMessage('');}catch(err){setPhotoFiles([]);setMessage(err instanceof Error?err.message:'Foto inválida.');}
+              }}/>
+              <p className="text-xs text-stone-500">Até 4 imagens JPG/PNG/WEBP (8 MB cada). São compactadas e enviadas a uma pasta privada da sua conta no Supabase. Você decide se um personal pode vê-las.</p>
+              {photoFiles.length>0&&<p className="text-xs text-teal-700 dark:text-teal-300">Selecionadas: {photoFiles.map(f=>f.name).join(' · ')}</p>}
+            </div>
+            <button type="submit" disabled={savingMeasure} className="w-full h-11 bg-teal-700 disabled:opacity-60 dark:bg-teal-500 text-white dark:text-zinc-950 font-semibold rounded-xl text-sm">{savingMeasure?'Salvando avaliação e fotos...':'Salvar avaliação'}</button>
           </form>
-          <div className="space-y-2"><h3 className="text-sm font-semibold">Histórico de medidas</h3>{measures.length === 0 ? <p className="text-xs text-stone-500">Sem medições ainda.</p> : measures.map(m => <div key={m.id} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3 flex items-center justify-between gap-2"><div><p className="text-xs font-semibold">{m.date.split('-').reverse().join('/')}</p><p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">{FIELDS.filter(f => m[f.key] != null).map(f => `${f.label}: ${m[f.key]} ${f.unit}`).join(' · ')} {m.notes && `· ${m.notes}`}</p></div><button onClick={()=> {if(confirm('Excluir esta medida?')) onDeleteMeasurement(m.id);}} className="text-xs text-red-600 px-2 py-2">Excluir</button></div>)}</div>
+          {measures.length>1&&<div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3 space-y-2"><h3 className="font-semibold text-sm">Comparação: primeiro registro × mais recente</h3>
+            <div className="grid sm:grid-cols-2 gap-2">{FIELDS.map(f=>{
+              const valid=measures.filter(m=>typeof m[f.key]==='number');
+              if(valid.length<2)return null;
+              const recent=Number(valid[0][f.key]); const oldest=Number(valid[valid.length-1][f.key]);
+              return <div key={f.key} className="text-xs rounded-lg bg-stone-50 dark:bg-zinc-900 px-3 py-2"><strong>{f.label}</strong><p>{oldest} → {recent} {f.unit} <span className="text-teal-700 dark:text-teal-300">({recent-oldest>0?'+':''}{(recent-oldest).toFixed(1)} {f.unit})</span></p></div>;
+            })}</div><p className="text-xs text-stone-500">Diferenças numéricas não indicam, por si só, ganho ou perda de músculo ou gordura.</p></div>}
+          <div className="space-y-2"><h3 className="text-sm font-semibold">Histórico de avaliações com datas e fotos</h3>{measures.length===0?<p className="text-xs text-stone-500">Sem avaliações ainda.</p>:measures.map(m=><article key={m.id} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3 space-y-3"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-sm">{m.date.split('-').reverse().join('/')}</p><p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">{FIELDS.filter(f=>m[f.key]!=null).map(f=>`${f.label}: ${m[f.key]} ${f.unit}`).join(' · ')} {m.notes&&`· ${m.notes}`}</p></div><button type="button" onClick={()=>void deleteMeasurement(m)} className="text-xs text-red-600 px-2 py-2 shrink-0">Excluir</button></div>{Boolean(m.photoPaths?.length)&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{m.photoPaths!.map(path=><MeasurementPhoto key={path} photoPath={path} date={m.date}/>)}</div>}</article>)}</div>
         </>}
         {tab === 'dados' && <>
           <div className="rounded-xl border border-stone-200 dark:border-zinc-800 p-4 space-y-3">

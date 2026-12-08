@@ -1,177 +1,58 @@
-import { useMemo, useState } from 'react';
-import { Check, Copy, Eye, Link2, Share2, X } from 'lucide-react';
-import type { WorkoutPlan } from '../types/workout';
-import { buildShareUrl } from '../utils/shareLink';
+import {useEffect,useState} from 'react';
+import {Check,Copy,ExternalLink,Eye,Link2,LockKeyhole,Pencil,ShieldCheck,Trash2,X} from 'lucide-react';
+import type {WorkoutPlan} from '../types/workout';
+import {createTrainingShare,listTrainingShares,revokeTrainingShare,type SharePermission,type TrainingShare} from '../cloud/sharing';
 
-interface ShareModalProps {
-  open: boolean;
-  plan: WorkoutPlan;
-  onClose: () => void;
-  onPreviewShared: (previewUrl: string) => void;
-}
-
-export function ShareModal({
-  open,
-  plan,
-  onClose,
-  onPreviewShared,
-}: ShareModalProps) {
-  const [copied, setCopied] = useState(false);
-
-  const shareUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    return buildShareUrl(plan, window.location.href);
-  }, [plan, open]);
-
-  const previewUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    return buildShareUrl(plan, window.location.href, { preview: true });
-  }, [plan, open]);
-
-  if (!open) return null;
-
-  const totalExercises = plan.splits.reduce(
-    (sum, s) => sum + s.exercises.length,
-    0
-  );
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
-    } catch {
-      // Fallback for restricted clipboard contexts
-      const input = document.getElementById(
-        'share-link-input'
-      ) as HTMLInputElement | null;
-      if (input) {
-        input.select();
-        document.execCommand('copy');
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2400);
-      }
-    }
+export function ShareModal({open,plan,ownerId,cloudStatus,onClose}:{open:boolean;plan:WorkoutPlan;ownerId:string;cloudStatus:string;onClose:()=>void}){
+  const [permission,setPermission]=useState<SharePermission>('viewer');
+  const [email,setEmail]=useState('');
+  const [sessions,setSessions]=useState(true);
+  const [measures,setMeasures]=useState(false);
+  const [photos,setPhotos]=useState(false);
+  const [days,setDays]=useState(30);
+  const [shares,setShares]=useState<TrainingShare[]>([]);
+  const [created,setCreated]=useState('');
+  const [copied,setCopied]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  useEffect(()=>{if(!open)return;let alive=true;setCreated('');setMessage('');listTrainingShares(ownerId).then(items=>{if(alive)setShares(items);}).catch(err=>{if(alive)setMessage(err.message);});return()=>{alive=false;};},[open,ownerId]);
+  if(!open)return null;
+  const make=async()=>{
+    setBusy(true);setMessage('');setCreated('');
+    try{
+      const {url}=await createTrainingShare(ownerId,{permission,invitedEmail:email,includeSessions:sessions,includeMeasurements:measures,includePhotos:photos,days});
+      setCreated(url);
+      setShares(await listTrainingShares(ownerId));
+      setMessage('Link criado. Compartilhe apenas com pessoas de confiança; você pode revogá-lo depois.');
+    }catch(e){setMessage(e instanceof Error?e.message:'Falha ao compartilhar.');}
+    finally{setBusy(false);}
   };
-
-  const canNativeShare =
-    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-
-  const handleNativeShare = async () => {
-    if (!canNativeShare) return;
-    try {
-      await navigator.share({
-        title: plan.planTitle || 'Ficha de treino',
-        text: `Confira minha ficha de treino (${plan.splits.length} divisões · ${totalExercises} exercícios)`,
-        url: shareUrl,
-      });
-    } catch {
-      // user cancelled share sheet
-    }
+  const copy=async()=>{try{await navigator.clipboard.writeText(created);setCopied(true);}catch{setMessage('Selecione o link no campo para copiá-lo.');}};
+  const revoke=async (share:TrainingShare)=>{if(!confirm('Revogar acesso imediatamente? O link deixará de funcionar.'))return;
+    setBusy(true);try{await revokeTrainingShare(ownerId,share.id);setShares(await listTrainingShares(ownerId));setCreated('');setMessage('Acesso revogado.');}catch(e){setMessage(e instanceof Error?e.message:'Erro ao revogar.');}finally{setBusy(false);}
   };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-modal-title"
-    >
-      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#141416] border border-stone-200 dark:border-zinc-800 overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              id="share-modal-title"
-              className="text-base font-semibold text-stone-900 dark:text-zinc-100"
-            >
-              Compartilhar ficha
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5 truncate">
-              {plan.studentName} · {plan.splits.length}{' '}
-              {plan.splits.length === 1 ? 'treino' : 'treinos'} · {totalExercises} exercícios
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar compartilhamento"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-stone-500 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+  const label='text-xs font-medium text-stone-600 dark:text-zinc-300';
+  return <div role="dialog" aria-modal="true" aria-label="Compartilhar ficha e evolução" className="fixed inset-0 z-[60] bg-black/60 flex items-end sm:items-center justify-center sm:p-5">
+    <section className="w-full sm:max-w-xl max-h-[94dvh] overflow-y-auto bg-white dark:bg-[#18181A] text-stone-900 dark:text-zinc-100 rounded-t-3xl sm:rounded-2xl border border-stone-200 dark:border-zinc-800 shadow-2xl">
+      <header className="sticky top-0 z-10 bg-white dark:bg-[#18181A] px-5 py-4 border-b border-stone-200 dark:border-zinc-800 flex justify-between items-center"><div><h2 className="font-bold text-lg">Compartilhar com o personal</h2><p className="text-xs text-stone-500">{plan.planTitle} · Acompanhamento em tempo real</p></div><button type="button" className="min-h-10 min-w-10 rounded-lg flex items-center justify-center" onClick={onClose} aria-label="Fechar"><X size={20}/></button></header>
+      <div className="p-5 space-y-5">
+        {cloudStatus!=='sincronizado'&&<p className="text-xs rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-3 text-amber-800 dark:text-amber-300">A nuvem está em estado “{cloudStatus}”. O link mostra a última versão salva; confira a sincronização em Evolução antes de compartilhar.</p>}
+        <div><p className={label}>Que acesso você quer conceder?</p><div className="grid grid-cols-2 gap-2 mt-2"><button onClick={()=>setPermission('viewer')} className={`min-h-20 rounded-xl border p-3 text-left ${permission==='viewer'?'border-teal-600 bg-teal-50 dark:bg-teal-900/25':'border-stone-200 dark:border-zinc-700'}`}><Eye size={18} className="text-teal-600"/><strong className="block text-sm mt-1">Acompanhar</strong><span className="text-xs text-stone-500">Sem login e sem alterações</span></button><button onClick={()=>setPermission('editor')} className={`min-h-20 rounded-xl border p-3 text-left ${permission==='editor'?'border-teal-600 bg-teal-50 dark:bg-teal-900/25':'border-stone-200 dark:border-zinc-700'}`}><Pencil size={18} className="text-teal-600"/><strong className="block text-sm mt-1">Editar a ficha</strong><span className="text-xs text-stone-500">Somente conta Google convidada</span></button></div></div>
+        {permission==='editor'&&<label className="block space-y-1"><span className={label}>E-mail Google do personal (obrigatório)</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="personal@exemplo.com" autoComplete="off" className="w-full min-h-11 rounded-xl border border-stone-300 dark:border-zinc-700 px-3 bg-transparent text-sm"/><p className="text-xs text-stone-500">O link sozinho não permite edição. A conta Google deve corresponder exatamente ao e-mail autorizado.</p></label>}
+        <div className="space-y-2"><p className={label}>Quais informações o link permite consultar?</p>
+          <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={sessions} onChange={e=>setSessions(e.target.checked)} className="accent-teal-700"/> Histórico dos treinos, séries e cargas</label>
+          <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={measures} onChange={e=>{setMeasures(e.target.checked);if(!e.target.checked)setPhotos(false);}} className="accent-teal-700"/> Histórico de medidas corporais</label>
+          <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={photos} disabled={!measures} onChange={e=>setPhotos(e.target.checked)} className="accent-teal-700"/> Fotos corporais vinculadas às medidas (privadas)</label>
+          <p className="text-xs text-stone-500">Fotos só são exibidas quando você marca explicitamente a opção. Quem tiver o link de acompanhamento pode visualizar o conteúdo autorizado até sua expiração ou revogação.</p>
         </div>
-
-        {/* Body */}
-        <div className="p-5 space-y-4">
-          <p className="text-sm leading-relaxed text-stone-600 dark:text-zinc-300">
-            Quem abrir este link verá exatamente os mesmos treinos, séries,
-            explicações e animações reais de cada exercício — em modo
-            compartilhado, sem opção de importar ou alterar a ficha.
-          </p>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="share-link-input"
-              className="text-xs font-medium text-stone-700 dark:text-zinc-300 inline-flex items-center gap-1.5"
-            >
-              <Link2 className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-              <span>Link da ficha</span>
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="share-link-input"
-                type="text"
-                readOnly
-                value={shareUrl}
-                onFocus={(e) => e.currentTarget.select()}
-                className="flex-1 min-h-[44px] rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 px-3 text-xs font-mono text-stone-700 dark:text-zinc-300 focus:outline-none focus:border-teal-600 dark:focus:border-teal-400"
-              />
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="min-h-[44px] px-4 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4 text-teal-400 dark:text-teal-700" />
-                    <span>Copiado</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4" />
-                    <span>Copiar link</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-            {canNativeShare && (
-              <button
-                type="button"
-                onClick={handleNativeShare}
-                className="flex-1 min-h-[44px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>Enviar pelo celular</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                onPreviewShared(previewUrl);
-                onClose();
-              }}
-              className="flex-1 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-zinc-800 text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-900 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Eye className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-              <span>Ver como convidado</span>
-            </button>
-          </div>
-        </div>
+        <label className="block space-y-1"><span className={label}>Validade do link</span><select value={days} onChange={e=>setDays(Number(e.target.value))} className="w-full min-h-11 rounded-xl border border-stone-300 dark:border-zinc-700 px-3 bg-white dark:bg-zinc-900 text-sm"><option value={1}>1 dia</option><option value={7}>7 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option><option value={365}>365 dias</option></select></label>
+        <button disabled={busy} onClick={()=>void make()} className="w-full min-h-12 rounded-xl bg-teal-700 text-white font-semibold text-sm disabled:opacity-50"><Link2 size={16} className="inline mr-2"/>Criar novo link de acesso</button>
+        {created&&<div className="rounded-xl border border-teal-300 bg-teal-50 dark:bg-teal-950/30 p-3 space-y-2"><b className="text-sm">Link de acesso criado</b><input aria-label="Link de compartilhamento" readOnly value={created} onFocus={e=>e.target.select()} className="w-full min-h-10 rounded-lg border border-teal-300 bg-transparent text-xs font-mono px-2"/><div className="flex gap-2"><button onClick={()=>void copy()} className="min-h-10 rounded-lg bg-teal-700 text-white px-4 text-xs"><Copy size={14} className="inline mr-1"/>{copied?'Copiado':'Copiar'}</button><button onClick={()=>window.open(created,'_blank','noopener,noreferrer')} className="min-h-10 rounded-lg border px-4 text-xs"><ExternalLink size={14} className="inline mr-1"/>Testar</button></div><p className="text-xs text-stone-600 dark:text-zinc-400">Guarde o link agora: por segurança, o token não pode ser recuperado do banco depois que este painel for fechado. Você pode criar outro quando quiser.</p></div>}
+        {message&&<p role="status" className="text-xs p-3 rounded-xl bg-stone-100 dark:bg-zinc-900">{message}</p>}
+        <div className="border-t border-stone-200 dark:border-zinc-800 pt-4 space-y-3"><h3 className="font-semibold text-sm">Links criados nesta conta</h3>{!shares.length?<p className="text-xs text-stone-500">Nenhum link criado ainda.</p>:shares.map(g=>{const active=!g.revoked_at&&new Date(g.expires_at)>new Date();return <div key={g.id} className="rounded-xl border border-stone-200 dark:border-zinc-800 p-3 flex items-center justify-between gap-2"><div><p className="text-sm font-semibold">{g.permission==='editor'?'Personal · editar':'Acompanhamento · leitura'} {active?'· Ativo':'· Encerrado'}</p>{g.invited_email&&<p className="text-xs text-stone-500 truncate">{g.invited_email}</p>}<p className="text-xs text-stone-500">Expira: {new Date(g.expires_at).toLocaleDateString('pt-BR')} · {g.include_sessions?'Cargas':'Sem cargas'} · {g.include_measurements?'Medidas':''} {g.include_photos?'e fotos':''}</p></div>{active&&<button disabled={busy} onClick={()=>void revoke(g)} className="min-h-10 px-3 rounded-lg border border-red-200 text-red-700 dark:text-red-400 text-xs"><Trash2 size={14} className="inline mr-1"/>Revogar</button>}</div>;})}</div>
+        <p className="flex gap-2 text-xs text-stone-500"><LockKeyhole className="w-4 h-4 shrink-0"/> Links são secretos e revogáveis, vinculados à versão atual da ficha na nuvem. Edição exige autenticação e não dá acesso às configurações privadas do banco.</p>
+        <p className="flex gap-2 text-xs text-stone-500"><ShieldCheck className="w-4 h-4 shrink-0"/> Um personal não recebe permissão de alterar séries realizadas, medidas ou fotos; somente o planejamento dos treinos.</p>
       </div>
-    </div>
-  );
+    </section>
+  </div>;
 }

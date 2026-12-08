@@ -37,6 +37,7 @@ import type {
 import { findLastExerciseSets } from './utils/setTracking';
 import { hasUserData } from './utils/diary';
 import { parseShareHash } from './utils/shareLink';
+import { nextSplitCode } from './utils/splitNaming';
 import {
   calculateSplitProgress,
   getExerciseProgress,
@@ -451,12 +452,12 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
   const addSplit = useCallback(() => {
     if (isSharedView) return;
-    const name=window.prompt('Nome da nova divisão (por exemplo: Treino F, Full body, Pernas):',`Treino ${ownPlan.splits.length+1}`)?.trim();
+    const name=window.prompt('Nome da nova divisão (por exemplo: Treino F, Full body, Pernas):',nextSplitCode(ownPlan.splits))?.trim();
     if(!name) return;
     const id=`split-${crypto.randomUUID()}`;
     setOwnPlan(prev=>({...prev,source:'custom',updatedAt:new Date().toISOString(),splits:[...prev.splits,{id,code:name.slice(0,22),title:name.slice(0,60),focus:'',exercises:[]}]}));
     setActiveSplitId(id);setSelectedExerciseId('');
-  },[isSharedView,ownPlan.splits.length]);
+  },[isSharedView,ownPlan.splits]);
 
   const removeSplit = useCallback(() => {
     if(!activeSplit || ownPlan.splits.length<=1 || isSharedView) return;
@@ -522,12 +523,14 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
   const handleEditSplit = useCallback(() => {
     if (!activeSplit || isSharedView) return;
-    const title = window.prompt('Nome do treino:',activeSplit.title);
+    const code = window.prompt('Nome da aba (ex.: Treino F):',activeSplit.code);
+    if (code === null || !code.trim()) return;
+    const title = window.prompt('Título do treino:',activeSplit.title);
     if (title === null || !title.trim()) return;
     const focus=window.prompt('Foco do treino:',activeSplit.focus);
     if (focus === null) return;
     setOwnPlan(prev => ({...prev,source:'custom',updatedAt:localDate(),splits:prev.splits.map(s=>
-      s.id===activeSplit.id ? {...s,title:title.trim().slice(0,60),focus:focus.trim().slice(0,200)} : s
+      s.id===activeSplit.id ? {...s,code:code.trim().slice(0,40),title:title.trim().slice(0,60),focus:focus.trim().slice(0,200)} : s
     )}));
   }, [activeSplit,isSharedView]);
 
@@ -613,7 +616,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
                 </button>
               );
             })}
-            {!isSharedView && <button type="button" title="Nova divisão" aria-label="Adicionar divisão" onClick={addSplit} className="inline-flex min-h-10 min-w-10 justify-center items-center rounded-lg border border-stone-200 dark:border-zinc-700"><FolderPlus size={16}/></button>}
+            {!isSharedView && <button type="button" title={`Criar ${nextSplitCode(plan.splits)}`} aria-label={`Criar ${nextSplitCode(plan.splits)}`} onClick={addSplit} className="inline-flex min-h-10 min-w-10 justify-center items-center rounded-lg border border-stone-200 dark:border-zinc-700"><FolderPlus size={16}/></button>}
           </nav>
 
           {/* Zone 3: Primary Action (hidden in Shared Guest View) */}
@@ -673,7 +676,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
               </button>
             );
           })}
-          {!isSharedView && <button type="button" onClick={addSplit} className="min-h-11 px-3 rounded-xl border border-teal-400 text-teal-700 dark:text-teal-300 text-sm shrink-0">+ Treino</button>}
+          {!isSharedView && <button type="button" onClick={addSplit} className="min-h-11 px-3 rounded-xl border border-teal-400 text-teal-700 dark:text-teal-300 text-sm shrink-0">+ {nextSplitCode(plan.splits)}</button>}
         </nav>
       </div>
 
@@ -762,7 +765,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
                     {!isSharedView && (
                       <>
-                        <button type="button" onClick={addSplit} className="min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-700 text-xs inline-flex items-center gap-1"><FolderPlus size={14}/> Nova divisão</button>
+                        <button type="button" onClick={addSplit} className="min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-700 text-xs inline-flex items-center gap-1"><FolderPlus size={14}/> Criar {nextSplitCode(ownPlan.splits)}</button>
                         {ownPlan.splits.length>1 && <button type="button" onClick={removeSplit} className="min-h-10 px-2 rounded-xl text-xs text-red-600 dark:text-red-400">Excluir divisão</button>}
                         <button
                           type="button"
@@ -1107,8 +1110,9 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
         <ShareModal
           open={shareOpen}
           plan={ownPlan}
+          ownerId={userId}
+          cloudStatus={cloud.status}
           onClose={() => setShareOpen(false)}
-          onPreviewShared={handlePreviewShared}
         />
       )}
 
@@ -1123,7 +1127,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
       )}
 
       {diaryOpen && !isSharedView && <DiaryModal
-        diary={diaryDocument} cloud={cloud} onClose={() => setDiaryOpen(false)}
+        diary={diaryDocument} cloud={cloud} userId={userId} onClose={() => setDiaryOpen(false)}
         onAddMeasurement={handleAddMeasurement}
         onDeleteMeasurement={(id) => setMeasurements(prev => prev.filter(item => item.id !== id))}
         onUpdateSession={(id, patch) => setSessions(prev => prev.map(s => s.id === id ? {...s,...patch} : s))}

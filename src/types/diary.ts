@@ -36,6 +36,8 @@ export interface BodyMeasurement {
   armCm?: number;
   shoulderCm?: number;
   notes?: string;
+  /** Private Supabase Storage object paths. Never public URLs. */
+  photoPaths?: string[];
 }
 export interface PlanArchive {
   id: string;
