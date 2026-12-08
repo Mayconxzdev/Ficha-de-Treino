@@ -171,7 +171,11 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     plan: structuredClone(local.plan),
     progress,
     sessions: byId([...remote.sessions, ...remotePending], local.sessions).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)),
-    measurements: byId(remote.measurements, local.measurements).sort((a, b) => b.date.localeCompare(a.date)),
+    measurements: byId(remote.measurements, local.measurements).map(m=>{
+      const other=remote.measurements.find(x=>x.id===m.id);
+      const photoPaths=[...new Set([...(other?.photoPaths??[]),...(m.photoPaths??[])])];
+      return photoPaths.length?{...m,photoPaths}:m;
+    }).sort((a,b)=>b.date.localeCompare(a.date)),
     archivedPlans: byId([...remote.archivedPlans, ...remotePlanArchived], local.archivedPlans),
     sessionDates: { ...remote.sessionDates, ...local.sessionDates },
     activeSplitId: local.activeSplitId,
