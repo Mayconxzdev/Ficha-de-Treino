@@ -1,0 +1,41 @@
+name: Exclusao de conta - banco descartavel
+on:
+  pull_request:
+    paths:
+      - 'supabase/operations/**'
+      - 'supabase/functions/account-delete/**'
+      - 'supabase/tests/account_deletion*'
+      - '.github/workflows/account-deletion-drill.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-deletion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: deletion_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d deletion_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply staged SQL to synthetic disposable schema
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for script in supabase/tests/account_deletion_fixture.sql supabase/operations/account_deletion_v10.sql supabase/tests/account_deletion_assert.sql; do
+            docker exec -i "$CONTAINER" psql -U postgres -d deletion_fixture -v ON_ERROR_STOP=1 < "$script"
+          done
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Function
+        run: deno check supabase/functions/account-delete/index.ts
