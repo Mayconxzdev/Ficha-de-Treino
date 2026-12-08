@@ -99,7 +99,7 @@ export type SetInputMode = 'load' | 'time' | 'reps-only';
  */
 export function setInputMode(exercise: WorkoutExercise): SetInputMode {
   const method = inferTrainingMethod(exercise);
-  if (method === 'interval' || method === 'isometric' || /(?:^|\s)\d+\s*(?:segundos?|seg\.?|s|minutos?|mins?|min)\b/i.test(exercise.reps)) return 'time';
+  if (method === 'interval' || method === 'isometric' || /(?:^|\s)\d+\s*(?:["″]|(?:segundos?|seg\.?|s|minutos?|mins?|min)\b)/i.test(exercise.reps)) return 'time';
   return exercise.hideWeightInput ? 'reps-only' : 'load';
 }
 
