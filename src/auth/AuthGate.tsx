@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Dumbbell, ShieldCheck, Cloud, LoaderCircle, AlertCircle } from 'lucide-react';
 import { supabase } from '../cloud/supabase';
+import {isLocallyDeleted,deletedAccountKey,clearDeletedAccountStorage} from '../cloud/scopedStorage';
 import { readShareHash } from '../cloud/sharing';
 import { parseShareHash } from '../utils/shareLink';
 import {InstallApp} from '../pwa/InstallApp';
@@ -60,20 +61,38 @@ export default function AuthGate() {
     let mounted = true;
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
-      setUser(session?.user ?? null);
-      setPhase(session?.user ? 'conectado' : 'desconectado');
+      const next=session?.user;
+      if(next&&isLocallyDeleted(next.id)){setUser(null);setPhase('desconectado');setTimeout(()=>void supabase?.auth.signOut({scope:'local'}),0);return;}
+      setUser(next ?? null);
+      setPhase(next ? 'conectado' : 'desconectado');
     });
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!mounted) return;
       if (error) setMessage(error.message);
-      setUser(data.session?.user ?? null);
-      setPhase(data.session?.user ? 'conectado' : 'desconectado');
+      const next=data.session?.user;
+      if(next&&isLocallyDeleted(next.id)){setUser(null);setPhase('desconectado');void supabase?.auth.signOut({scope:'local'});return;}
+      setUser(next ?? null);
+      setPhase(next ? 'conectado' : 'desconectado');
     }).catch((err) => {
       if (mounted) {setMessage(err instanceof Error ? err.message : 'Falha ao verificar a sessão.');setPhase('desconectado');}
     });
     return () => { mounted = false;listener.subscription.unsubscribe(); };
   }, []);
 
+  useEffect(()=>{
+    if(!user)return;
+    const onDeleted=()=>{
+      try{clearDeletedAccountStorage(localStorage,user.id);}catch{}
+      setUser(null);setPhase('desconectado');
+      setMessage('Conta excluída. As cópias deste navegador foram removidas.');
+      void supabase?.auth.signOut({scope:'local'});
+    };
+    const onStorage=(event:StorageEvent)=>{if(event.key===deletedAccountKey(user.id)&&event.newValue==='1')onDeleted();};
+    const onLocal=(event:Event)=>{if((event as CustomEvent).detail===user.id)onDeleted();};
+    window.addEventListener('storage',onStorage);
+    window.addEventListener('treinoficha-account-deleted',onLocal);
+    return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener('treinoficha-account-deleted',onLocal);};
+  },[user]);
   const signInGoogle = useCallback(async () => {
     if (!supabase) { setMessage('Configure as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no Netlify.'); return; }
     setWorking(true);
