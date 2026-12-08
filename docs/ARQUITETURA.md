@@ -1,7 +1,7 @@
 # Arquitetura
 
 ## Stack e fronteiras
-React + TypeScript + Vite, CSS Tailwind, hospedagem estática no Netlify, autenticação Google via Supabase Auth, Postgres/Supabase Storage. Sem servidor de aplicação adicional. PDFs são interpretados no cliente; OCR em português com Tesseract.js e PDF.js, carregado sob demanda. Nenhum serviço externo de OCR.
+React + TypeScript + Vite, CSS Tailwind, hospedagem estática no Netlify, autenticação Google via Supabase Auth, Postgres/Supabase Storage. Sem servidor de aplicação adicional. PDFs são interpretados no cliente; OCR em português com Tesseract.js e distribuição de compatibilidade do PDF.js, carregado sob demanda. Nenhum serviço externo de OCR.
 
 ## Organização
 - src/App.tsx e src/components: interface, treino e modais.

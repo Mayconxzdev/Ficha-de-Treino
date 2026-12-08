@@ -1,5 +1,5 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 interface PositionedItem {str:string;x:number;y:number}
 const MAX_BYTES=20*1024*1024,MAX_PAGES=50,MAX_TEXT=100000;
