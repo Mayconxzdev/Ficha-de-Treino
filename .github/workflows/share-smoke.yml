@@ -1,0 +1,22 @@
+name: Smoke - Compartilhamento Supabase
+on:
+  push:
+    branches: [feat/personal-share-photos-v3]
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Token desconhecido deve retornar 404, sem revelar dados
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATUS=$(curl --retry 2 -sS -o /tmp/share-response.json -w '%{http_code}' \
+            'https://kdjfabewdldvcrharzzp.supabase.co/functions/v1/training-share' \
+            -H 'Origin: https://treinoficha.netlify.app' \
+            -H 'Content-Type: application/json' \
+            -H 'apikey: sb_publishable_GIxAtOdfUpDHxCShQ-nmkg_e7tXVmcb' \
+            --data '{"action":"read","token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
+          echo "HTTP $STATUS"
+          cat /tmp/share-response.json
+          test "$STATUS" = "404"
