@@ -7,6 +7,7 @@ import { loadExtendedCatalog } from '../data/extendedCatalog';
 import { mergeCatalogs } from '../data/catalogRegistry';
 import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
 import { replaceExercisePreservingId } from '../utils/diary';
+import { sanitizeEditedExercise } from '../utils/exerciseMediaSafety';
 
 const EQUIPMENT: EquipmentType[] = ['Barra', 'Halteres', 'Máquina', 'Polia', 'Peso corporal', 'Barra W', 'Barra H', 'Smith', 'Esteira', 'Bastão', 'Kettlebell', 'Cardio', 'Acessório'];
 
@@ -66,15 +67,10 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
     const name = draft.name.trim();
     if (!name || draft.sets < 1 || draft.sets > 30 || !draft.reps.trim()) return;
     const matchedTemplate = catalog.find(item=>item.id === draft.templateId);
-    const manualVariation = matchedTemplate && (matchedTemplate.equipment !== draft.equipment || (draft.name !== exercise.name && matchedTemplate.name !== name));
     const changedPrescription = draft.sets !== exercise.sets || draft.reps !== exercise.reps;
     const manuallyEditedLabel = draft.prescriptionLabel !== exercise.prescriptionLabel;
-    const finalExercise: WorkoutExercise = {
+    const finalExercise: WorkoutExercise = sanitizeEditedExercise(exercise, {
       ...draft,
-      templateId: manualVariation ? undefined : draft.templateId,
-      visualEquipment: manualVariation ? undefined : draft.visualEquipment,
-      imagePaths: manualVariation ? undefined : draft.imagePaths,
-      gifPath: manualVariation ? undefined : draft.gifPath,
       id: exercise.id,
       name,
       reps: draft.reps.trim(),
@@ -84,7 +80,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
       setLabels: draft.sets === exercise.sets && draft.reps === exercise.reps ? draft.setLabels : undefined,
       restLabel: draft.restSeconds !== exercise.restSeconds ? undefined : draft.restLabel,
       notes: draft.notes?.trim() ?? '',
-    };
+    }, matchedTemplate);
     onSave(finalExercise);
   };
 

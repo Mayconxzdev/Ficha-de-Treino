@@ -312,9 +312,11 @@ function parseLowestRep(reps: string): number | null {
  * ANY exercise and ANY prescription from ANY personal trainer's routine.
  */
 export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
-  const combined = `${exercise.name} ${exercise.reps} ${exercise.prescriptionLabel ?? ''} ${exercise.restLabel ?? ''} ${exercise.prescribedLoad ?? ''} ${exercise.notes ?? ''}`;
+  const combined = `${exercise.name} ${exercise.reps} ${exercise.prescriptionLabel ?? ''} ${exercise.restLabel ?? ''} ${exercise.prescribedLoad ?? ''} ${exercise.notes ?? ''} ${exercise.methodNotes ?? ''}`;
   const lower = combined.toLowerCase();
   const restText = exercise.restLabel ?? formatRestLabel(exercise.restSeconds);
+  const explicitlyIncreasing = exercise.trainingMethod === 'pyramid_up' || /pir[aâ]mide\s*(?:crescente|ascendente)/i.test(combined);
+  const explicitlyDecreasing = exercise.trainingMethod === 'pyramid_down' || /pir[aâ]mide\s*(?:decrescente|descendente)/i.test(combined);
   const pattern = inferMovementPattern(exercise);
   const isUnilateral =
     /unilateral|cada\s+lado|cada\s+perna|\/\s*lado|serrote|concentrada|afundo|passada|bulgaro|gluteo.*polia|gluteo.*apoio|step[\s-]*up|subida\s+(?:no\s+)?banco|manguito/i.test(
@@ -332,17 +334,17 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
   }
 
   // 2. EMOM protocol
-  if (/\bemom\b/i.test(lower)) {
+  if (exercise.trainingMethod === 'emom' || /\bemom\b/i.test(lower)) {
     return {
       whatToDo: `Protocolo EMOM (Every Minute on the Minute): a cada início de minuto faça a tarefa prescrita (${exercise.reps}) e use os segundos que sobrarem do minuto como descanso.`,
       intensityCue:
-        'Escolha um ritmo/carga que permita terminar as repetições em 30–40s para ter fôlego antes de virar o próximo minuto.',
+        'Distribua o esforço para concluir a tarefa dentro do minuto, respeitando a carga e as repetições indicadas na ficha.',
       rhythmCue: 'Mantenha cadência firme e respiração controlada para não perder técnica nos minutos finais.',
     };
   }
 
   // 3. AMRAP protocol
-  if (/\bamrap\b/i.test(lower)) {
+  if (exercise.trainingMethod === 'amrap' || /\bamrap\b/i.test(lower)) {
     return {
       whatToDo: `Protocolo AMRAP: realize o máximo de repetições ou voltas limpas possíveis dentro do tempo marcado (${exercise.reps}) mantendo boa postura.`,
       intensityCue:
@@ -356,7 +358,15 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
     return {
       whatToDo: `Faça ${exercise.sets} blocos alternando ${exercise.reps} em ritmo forte com ${restText} em ritmo bem leve para recuperar o fôlego.`,
       intensityCue: `Durante os ${exercise.reps} de tiro, o esforço deve ser alto o suficiente para dificultar a fala no final, mas sustentável até o último bloco.`,
-      rhythmCue: 'Aqueça 2–3 minutos em ritmo leve antes do 1º tiro e desacelere suavemente ao terminar.',
+      rhythmCue: 'Respeite o aquecimento indicado na ficha e desacelere gradualmente ao terminar.',
+    };
+  }
+
+  if (exercise.trainingMethod === 'interval' && !/\bhiit\b|tabata|tiros?\s+de/i.test(lower)) {
+    return {
+      whatToDo: `Treino intervalado: realize ${exercise.sets} ciclos de ${exercise.reps}, respeitando os períodos de recuperação indicados (${restText}).`,
+      intensityCue: 'A intensidade de cada bloco deve seguir a ficha; não é necessário tratar todos os intervalos como sprints.',
+      rhythmCue: 'Mantenha respiração e ritmo compatíveis com a atividade prescrita.',
     };
   }
 
@@ -376,7 +386,7 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
 
   // 6. Cluster sets — dynamically reads ANY cluster structure e.g. (5+5+5), (3+3+3), (4+4+4+4)
   const clusterBlocksMatch = combined.match(/\((\d+(?:\+\d+)+)\)/);
-  if (/cluster/i.test(lower) || clusterBlocksMatch) {
+  if (exercise.trainingMethod === 'cluster' || /cluster/i.test(lower) || clusterBlocksMatch) {
     const parts = clusterBlocksMatch ? clusterBlocksMatch[1].split('+') : ['5', '5', '5'];
     const totalPerSet = parts.reduce((acc, n) => acc + parseInt(n, 10), 0);
     const microRestMatch = combined.match(/(\d{1,2}\s*(?:"|s|seg))\s*entre\s*(?:reps|blocos|mini)/i);
@@ -387,6 +397,22 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
       intensityCue:
         'As micropausas permitem usar carga mais alta e manter a qualidade técnica em todas as repetições do bloco.',
       rhythmCue: 'Expire na fase de força e mantenha a descida controlada mesmo nos últimos mini-blocos.',
+    };
+  }
+
+  // Methods can be selected in the editor without appearing in the exercise name.
+  if (exercise.trainingMethod === 'myoreps') {
+    return {
+      whatToDo: `Myo-reps: execute a série inicial de ${exercise.reps} e registre os miniblocos seguintes conforme as micropausas prescritas, completando ${exercise.sets} séries planejadas.`,
+      intensityCue: 'Registre cada etapa, suas repetições e carga. Quantidades de miniblocos e pausas dependem da orientação individual.',
+      rhythmCue: 'Mantenha a técnica de cada repetição e pare quando perder controle do movimento.',
+    };
+  }
+  if (exercise.trainingMethod === 'mechanical_dropset') {
+    return {
+      whatToDo: `Drop set mecânico: faça ${exercise.sets} séries, alterando alavanca, ângulo ou variação conforme a ficha, sem pressupor redução de peso.`,
+      intensityCue: 'Registre as variações e repetições em etapas separadas; confirme a sequência correta com o profissional.',
+      rhythmCue: 'Cada variação deve respeitar sua própria técnica e amplitude.',
     };
   }
 
@@ -401,7 +427,7 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
   }
 
   // 8. FST-7
-  if (/fst[\s-]*7/i.test(lower)) {
+  if (exercise.trainingMethod === 'fst7' || /fst[\s-]*7/i.test(lower)) {
     return {
       whatToDo: `Método FST-7: execute 7 séries seguidas de ${exercise.reps} com descanso curto (${restText}) para maximizar o fluxo sanguíneo no músculo alvo.`,
       intensityCue:
@@ -411,20 +437,20 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
   }
 
   // 9. GVT (10x10)
-  if (/\bgvt\b/i.test(lower) || (exercise.sets === 10 && /^10$/.test(exercise.reps.trim()))) {
+  if (exercise.trainingMethod === 'gvt' || /\bgvt\b/i.test(lower) || (exercise.sets === 10 && /^10$/.test(exercise.reps.trim()))) {
     return {
       whatToDo: `Protocolo GVT (10×10): faça 10 séries de 10 repetições usando sempre a mesma carga e respeitando exatamente ${restText} de descanso.`,
       intensityCue:
-        'Comece com cerca de 60% da sua carga máxima — as primeiras séries parecerão leves, mas a fadiga acumula rápido a partir da 6ª série.',
+        'Ajuste a carga a partir da orientação da ficha, sem assumir percentuais de força máxima não informados pelo profissional.',
       rhythmCue: 'Mantenha cadência firme e consistente em todas as 10 séries.',
     };
   }
 
   // 10. Compound warmup or warmup phase (dynamically reads ANY warmup sets/reps)
   const compoundWarmupMatches = Array.from(
-    (exercise.prescriptionLabel ?? combined).matchAll(/(\d)\s*[x×]\s*(\d{1,2})/gi)
+    (exercise.prescriptionLabel ?? exercise.reps).matchAll(/(\d+)\s*[x×]\s*(\d{1,3})/gi)
   );
-  if (exercise.phase === 'warmup' || compoundWarmupMatches.length >= 2) {
+  if (exercise.phase === 'warmup') {
     if (pattern === 'mobility') {
       return {
         whatToDo:
@@ -438,7 +464,7 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
       return {
         whatToDo: `Fique na posição pelo tempo indicado (${exercise.reps}) em cada uma das ${exercise.sets} séries, descansando ${restText} entre elas.`,
         intensityCue:
-          'Foco em ativar pegada, ombros e core sem chegar à exaustão — serve para preparar o corpo para o treino principal.',
+          'Faça a sustentação com esforço leve a moderado, sem chegar à exaustão antes das séries principais.',
         rhythmCue: 'Respire devagar pelo nariz e solte pela boca mantendo o corpo estável.',
       };
     }
@@ -447,10 +473,10 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
         .map((m, idx) => `${idx + 1}ª etapa: ${m[1]}×${m[2]} reps`)
         .join(' → ');
       return {
-        whatToDo: `Aquecimento específico com séries progressivas (${stepsDesc}): comece bem leve e suba gradualmente a carga apenas para preparar músculo e articulação.`,
+        whatToDo: `Aquecimento específico em etapas (${stepsDesc}), descansando ${restText}: registre a carga de cada série; só aumente o peso se a ficha ou seu profissional indicar.`,
         intensityCue:
-          'Termine o aquecimento sentindo o corpo pronto, nunca cansado — guarde a energia para as séries principais.',
-        rhythmCue: 'Controle a descida e faça a amplitude completa para "lubrificar" o movimento.',
+          'A função é preparar a musculatura e o movimento para o treino principal, evitando fadiga excessiva.',
+        rhythmCue: 'Respeite a amplitude confortável indicada para este movimento e mantenha a respiração contínua.',
       };
     }
     return {
@@ -462,23 +488,23 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
   }
 
   // 11. Drop-set
-  if (/drop[\s-]*set/i.test(lower)) {
+  if (exercise.trainingMethod === 'dropset' || /drop[\s-]*set/i.test(lower)) {
     return {
-      whatToDo: `Execute ${exercise.sets}×${exercise.reps} até perto da falha e, sem descansar, reduza a carga em ~20–30% para fazer mais repetições imediatamente. Descanse ${restText} após fechar o drop.`,
+      whatToDo: `Drop-set em ${exercise.sets} séries de ${exercise.reps}: complete a primeira etapa e reduza a carga nas etapas seguintes conforme a prescrição; registre o peso e as repetições de cada etapa. Descanse ${restText} ao terminar.`,
       intensityCue: 'Deixe os pesos ou o pino da máquina fáceis de ajustar antes de começar a série.',
       rhythmCue: 'Mantenha o controle mesmo sob fadiga — evite roubar com o tronco.',
     };
   }
 
   // 12. Bi-set / Super-set / Tri-set
-  if (/tri[\s-]*set/i.test(lower)) {
+  if (exercise.trainingMethod === 'giant_set' || /tri[\s-]*set/i.test(lower)) {
     return {
       whatToDo: `Tri-set: execute este exercício e siga direto para os próximos exercícios da sequência sem intervalo; descanse ${restText} apenas após fechar os três.`,
       intensityCue: 'Deixe os equipamentos organizados antes de iniciar para não quebrar o ritmo.',
       rhythmCue: 'Cadência controlada (~2s na descida) mantendo a respiração ativa.',
     };
   }
-  if (/bi[\s-]*set|super[\s-]*set|conjugad/i.test(lower)) {
+  if (exercise.trainingMethod === 'superset' || /bi[\s-]*set|super[\s-]*set|conjugad/i.test(lower)) {
     return {
       whatToDo: `Faça este exercício (${exercise.sets}×${exercise.reps}) e passe direto para o exercício par sem intervalo; só depois de completar os dois faça o descanso de ${restText}.`,
       intensityCue: 'Separe os dois equipamentos antes de iniciar para não perder o ritmo entre eles.',
@@ -487,16 +513,16 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
   }
 
   // 13. Rest-pause
-  if (/rest[\s-]*pause/i.test(lower)) {
+  if (exercise.trainingMethod === 'rest_pause' || /rest[\s-]*pause/i.test(lower)) {
     return {
-      whatToDo: `Faça as repetições (${exercise.reps}) até perto da falha, apoie o peso por apenas 10–15 segundos e faça mais algumas repetições extras com a mesma carga. Depois descanse ${restText}.`,
+      whatToDo: `Rest-pause em ${exercise.sets} séries (${exercise.reps}): faça micropausas dentro da série conforme o intervalo indicado na ficha; registre os miniblocos e descanse ${restText} após a série completa.`,
       intensityCue: 'Use carga desafiadora e garanta segurança para apoiar e retomar o peso rápido.',
       rhythmCue: 'Expire na força e controle bem o retorno da carga.',
     };
   }
 
   // 14. Dynamic Pyramid sequences (ANY 3 to 6 step sequence, ascending OR descending!)
-  const pyramidSource = combined.replace(/(?:cad[eê]ncia|tempo)\s*[:=]?\s*\d+(?:-\d+){2,3}/gi, '');
+  const pyramidSource = `${exercise.reps} ${exercise.prescriptionLabel ?? ''} ${exercise.methodNotes ?? ''}`.replace(/(?:cad[eê]ncia|tempo)\s*[:=]?\s*\d+(?:-\d+){2,3}/gi, '');
   const pyramidMatch = pyramidSource.match(/\b(\d{1,2}(?:-\d{1,2}){2,5})\b/);
   if (pyramidMatch) {
     const seq = pyramidMatch[1].split('-').map((n) => parseInt(n, 10));
@@ -505,24 +531,33 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
     const isIncreasingReps = isValidRepPyramid && seq[0] < seq[seq.length - 1];
     if (isDecreasingReps) {
       return {
-        whatToDo: `Pirâmide crescente em ${exercise.sets} séries (${seq.join(' → ')} reps): comece fazendo ${seq[0]} reps e aumente o peso a cada série seguinte para fazer ${seq.slice(1).join(', ')} reps. Descanse ${restText}.`,
+        whatToDo: `${explicitlyIncreasing ? 'Pirâmide crescente' : 'Sequência de repetições'} em ${exercise.sets} séries (${seq.join(' → ')} reps), com ${restText} de descanso. ${explicitlyIncreasing ? 'Aumente a carga conforme prescrição e registre o peso de cada série.' : 'Registre a carga por série; repetições menores não significam necessariamente peso maior.'}`,
         intensityCue:
-          'A última série (menor número de reps) deve ser a mais pesada do exercício, sempre mantendo a postura limpa.',
+          'A variação de repetições, por si só, não confirma aumento de carga. Siga a orientação do profissional.',
         rhythmCue: 'Desça controlando em ~2 segundos (inspire) e faça força firme na fase principal (expire).',
       };
     }
     if (isIncreasingReps) {
       return {
-        whatToDo: `Pirâmide decrescente em ${exercise.sets} séries (${seq.join(' → ')} reps): comece mais pesado fazendo ${seq[0]} reps e reduza a carga a cada série seguinte para completar ${seq.slice(1).join(', ')} reps. Descanse ${restText}.`,
+        whatToDo: `${explicitlyDecreasing ? 'Pirâmide decrescente' : 'Sequência de repetições'} em ${exercise.sets} séries (${seq.join(' → ')} reps), com ${restText} de descanso. ${explicitlyDecreasing ? 'Reduza a carga conforme a ficha e registre cada série.' : 'Registre a carga por série; repetições maiores não significam necessariamente peso menor.'}`,
         intensityCue:
-          'A 1ª série é a mais pesada quando você está descansado; depois reduza o peso para sustentar a técnica nas séries mais longas.',
+          'As repetições aumentam ao longo das séries; confirme na ficha se a carga também deve diminuir.',
         rhythmCue: 'Controle bem a volta do peso e respire ritmadamente conforme sobem as repetições.',
       };
     }
   }
 
+  if (exercise.trainingMethod === 'pyramid_up' || exercise.trainingMethod === 'pyramid_down') {
+    const upward = exercise.trainingMethod === 'pyramid_up';
+    return {
+      whatToDo: `${upward ? 'Pirâmide crescente' : 'Pirâmide decrescente'} em ${exercise.sets} séries de ${exercise.reps}, com ${restText} de descanso. ${upward ? 'Ajuste a carga para cima' : 'Ajuste a carga para baixo'} apenas conforme a prescrição e anote cada série.`,
+      intensityCue: 'Use os campos de cada série para registrar carga e repetições reais, sem assumir um percentual fixo.',
+      rhythmCue: 'Controle cada fase do movimento conforme as instruções específicas do exercício.',
+    };
+  }
+
   // 15. Isometric hold in main workout
-  if (pattern === 'isometric_hold' || /\d+\s*(?:"|s|seg)\b/i.test(exercise.reps)) {
+  if (pattern === 'isometric_hold' || exercise.trainingMethod === 'isometric') {
     const bothSides = /2\s*lados|cada\s+lado|\/\s*lado/i.test(lower);
     const cleanDuration = exercise.reps.replace(/\/\s*lado|cada\s+lado/i, '').trim();
     return {
@@ -530,13 +565,23 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
         ? `Segure imóvel por ${cleanDuration} de um lado, troque imediatamente para o outro lado e só então descanse ${restText}. Repita ${exercise.sets} vezes.`
         : `Sustente a posição estática por ${cleanDuration} em cada uma das ${exercise.sets} séries, com ${restText} de intervalo.`,
       intensityCue:
-        'Mantenha abdômen e glúteos contraídos o tempo todo — pare ou corrija se a lombar começar a ceder.',
+        'Mantenha a postura indicada para este exercício e corrija a posição se surgir dor ou desconforto.',
       rhythmCue: 'Respire de forma curta e contínua sem travar o fôlego.',
+    };
+  }
+
+  // A time prescription for movement/cardio is not automatically a static hold.
+  if (/\d+\s*(?:segundos?|segs?|s|minutos?|mins?|min)\b/i.test(exercise.reps) && pattern !== 'isometric_hold') {
+    return {
+      whatToDo: `Realize ${exercise.sets} séries ou intervalos de ${exercise.reps} conforme indicado na ficha, com ${restText} de descanso.`,
+      intensityCue: exercise.prescribedLoad ? `Referência do profissional: ${exercise.prescribedLoad}.` : 'Registre tempo e repetições quando fizerem sentido, sem inventar intensidade não prescrita.',
+      rhythmCue: 'Mantenha um ritmo compatível com o movimento e com a técnica indicada para este exercício.',
     };
   }
 
   // 16. Max reps (3x máx. / até a falha)
   if (
+    exercise.trainingMethod === 'failure' ||
     /m[aá]x\.?|falha/i.test(exercise.reps) ||
     /m[aá]x\.?|falha/i.test(exercise.prescriptionLabel ?? '')
   ) {
@@ -574,36 +619,36 @@ export function buildPracticalGuide(exercise: WorkoutExercise): PracticalGuide {
 
   if (lowestRep !== null && lowestRep <= 6) {
     return {
-      whatToDo: `Série principal de força (${exercise.sets}×${exercise.reps}): foque em carga alta com execução impecável e respeite os ${restText} inteiros de descanso.${unilateralNote}`,
+      whatToDo: `Faça ${exercise.sets} séries de ${exercise.reps} repetições, descansando ${restText} entre elas.${unilateralNote}`,
       intensityCue:
         customIntensityCue ??
-        'Escolha um peso pesado onde a última repetição seja bem difícil, sobrando no máximo 1–2 reps na reserva.',
+        'Escolha a carga conforme a prescrição e suas condições; o número de repetições não determina sozinho o peso ou a proximidade da falha.',
       rhythmCue:
         customRhythmCue ??
-        'Trave o abdômen antes de descer (~2s controlado, inspirando) e suba com firmeza (expirando).',
+        'Mantenha a postura e a cadência indicadas para este exercício, respirando sem prender o ar.',
     };
   }
 
   if (lowestRep !== null && lowestRep >= 18) {
     return {
-      whatToDo: `Série de alta repetição (${exercise.sets}×${exercise.reps}) com descanso de ${restText} para resistência muscular e estímulo metabólico.${unilateralNote}`,
+      whatToDo: `Faça ${exercise.sets} séries de ${exercise.reps} repetições, com ${restText} de descanso.${unilateralNote}`,
       intensityCue:
         customIntensityCue ??
         'Use ritmo constante e movimento limpo sem pausar no meio da série.',
       rhythmCue:
         customRhythmCue ??
-        'Solte o ar a cada contração mantendo o músculo alvo sob tensão contínua.',
+        'Controle o movimento de acordo com a orientação do exercício, respirando continuamente.',
     };
   }
 
   // Classic hypertrophy range (7–17 reps)
   return {
-    whatToDo: `Série de hipertrofia (${exercise.sets}×${exercise.reps}) com ${restText} de descanso entre séries.${unilateralNote}`,
+    whatToDo: `Faça ${exercise.sets} séries de ${exercise.reps} repetições, com ${restText} de descanso entre séries.${unilateralNote}`,
     intensityCue:
       customIntensityCue ??
-      'Use uma carga em que as últimas 2 ou 3 repetições fiquem realmente desafiadoras sem precisar balançar o corpo.',
+      'Use a carga indicada na ficha ou a combinada com o profissional; registre o peso e as repetições de cada série para comparar depois.',
     rhythmCue:
       customRhythmCue ??
-      'Controle a volta do peso em ~2 segundos (inspire) e contraia firme na puxada/empurrada (expire).',
+      'Controle a execução e respire normalmente, seguindo eventuais instruções de cadência da ficha.',
   };
 }

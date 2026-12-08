@@ -8,6 +8,7 @@ import { inferTrainingMethod, TRAINING_METHODS } from '../utils/setTracking';
 import { formatRestLabel } from '../utils/workoutLogic';
 import { ExerciseVisualStage } from './ExerciseVisualStage';
 import { MuscleMap } from './MuscleMap';
+import { resolveCatalogVisual } from '../data/exerciseCatalog';
 
 interface ExerciseDetailPanelProps {
   exercise: WorkoutExercise;
@@ -38,7 +39,12 @@ export function ExerciseDetailPanel({
 }: ExerciseDetailPanelProps) {
   const [viewMode, setViewMode] = useState<'execution' | 'anatomy'>('execution');
 
-  const primaryLabel = exercise.primaryMuscles
+  const verifiedTemplate = resolveCatalogVisual(exercise);
+  // A stored template ID with mismatched equipment cannot authorize old guidance.
+  const allowsInstructions = !!verifiedTemplate || !exercise.templateId;
+  const steps = !allowsInstructions ? undefined : (exercise.steps?.filter(Boolean).length ? exercise.steps : verifiedTemplate?.steps);
+  const attentionTip = allowsInstructions ? (exercise.tip || verifiedTemplate?.tip) : undefined;
+  const primaryLabel = (exercise.primaryMuscles?.length ? exercise.primaryMuscles : verifiedTemplate?.primaryMuscles)
     ?.map((m) => MUSCLE_LABELS_PT[m])
     .join(', ');
 
@@ -214,45 +220,12 @@ export function ExerciseDetailPanel({
           )}
         </div>
 
-        {/* Quick Load & Target Muscle strip */}
-        <div className="grid grid-cols-2 gap-3 pt-1">
-          <div className="rounded-xl bg-stone-50 dark:bg-zinc-900/70 border border-stone-200/70 dark:border-zinc-800 px-3.5 py-2.5">
-            {!exercise.hideWeightInput ? (
-              <>
-                <label
-                  htmlFor={`detail-weight-${exercise.id}`}
-                  className="block text-xs text-stone-500 dark:text-zinc-400"
-                >
-                  {exercise.prescribedLoad ? `Referência (${exercise.prescribedLoad})` : 'Carga de referência'}
-                </label>
-                <div className="mt-1 flex items-baseline gap-1">
-                  {readOnly ? (
-                    <span className="font-mono tabular-nums text-base font-semibold text-stone-900 dark:text-zinc-100">{progress.weightKg || '—'}</span>
-                  ) : (
-                    <input
-                      id={`detail-weight-${exercise.id}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={progress.weightKg}
-                      onChange={(e) => onWeightChange(e.target.value)}
-                      placeholder="—"
-                      className="w-10 bg-transparent font-mono tabular-nums text-base font-semibold text-stone-900 dark:text-zinc-100 focus:outline-none border-b border-transparent focus:border-teal-600 dark:focus:border-teal-400"
-                    />
-                  )}
-                  <span className="text-xs text-stone-500 dark:text-zinc-400">kg</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <span className="block text-xs text-stone-500 dark:text-zinc-400">
-                  {exercise.prescribedLoad ? 'Ritmo / Carga' : 'Descanso'}
-                </span>
-                <p className="mt-1 text-sm font-medium font-mono text-stone-900 dark:text-zinc-100 truncate">
-                  {exercise.prescribedLoad ?? restDisplay}
-                </p>
-              </>
-            )}
-          </div>
+        {/* Show only what is not already editable per-series on the left. */}
+        <div className={`grid gap-3 pt-1 ${exercise.prescribedLoad ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {exercise.prescribedLoad && <div className="rounded-xl bg-stone-50 dark:bg-zinc-900/70 border border-stone-200/70 dark:border-zinc-800 px-3.5 py-2.5">
+            <span className="block text-xs text-stone-500 dark:text-zinc-400">Orientação de carga/ritmo</span>
+            <p className="mt-1 text-sm font-medium text-stone-900 dark:text-zinc-100">{exercise.prescribedLoad}</p>
+          </div>}
 
           <div className="rounded-xl bg-stone-50 dark:bg-zinc-900/70 border border-stone-200/70 dark:border-zinc-800 px-3.5 py-2.5">
             <span className="block text-xs text-stone-500 dark:text-zinc-400">
@@ -264,28 +237,34 @@ export function ExerciseDetailPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-stone-200 dark:border-zinc-700 px-3.5 py-3 space-y-1">
-          <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">{TRAINING_METHODS[inferTrainingMethod(exercise)].label}</span>
-          <p className="text-xs text-stone-600 dark:text-zinc-400">{exercise.methodNotes || TRAINING_METHODS[inferTrainingMethod(exercise)].help}</p>
-          <p className="text-xs text-stone-500">As cargas e repetições de cada série são preenchidas na lista à esquerda (ou acima no celular) e guardadas no histórico.</p>
-        </div>
+        {/* Advanced methods only: the standard set logger already explains regular sets. */}
+        {(inferTrainingMethod(exercise) !== 'straight' || !!exercise.methodNotes) && (
+          <div className="rounded-xl border border-stone-200 dark:border-zinc-700 px-3.5 py-3 space-y-1">
+            <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">{TRAINING_METHODS[inferTrainingMethod(exercise)].label}</span>
+            <p className="text-xs text-stone-600 dark:text-zinc-400">{exercise.methodNotes || TRAINING_METHODS[inferTrainingMethod(exercise)].help}</p>
+          </div>
+        )}
         {/* Execution Steps */}
-        {exercise.steps && exercise.steps.length > 0 && (
+        {steps && steps.length > 0 ? (
           <div className="space-y-2.5 pt-2 border-t border-stone-200/80 dark:border-zinc-800">
             <h3 className="text-sm font-semibold text-stone-900 dark:text-zinc-100">
               Como executar
             </h3>
             <ol className="space-y-2.5 text-sm leading-relaxed text-stone-600 dark:text-zinc-300">
-              {exercise.steps.map((step, index) => (
+              {steps.map((step, index) => (
                 <li key={index} className="flex gap-2.5">
                   <span className="font-mono text-xs font-medium text-teal-700 dark:text-teal-400 tabular-nums pt-0.5 shrink-0">
-                    0{index + 1}
+                      {String(index + 1).padStart(2, '0')}
                   </span>
                   <span>{step}</span>
                 </li>
               ))}
             </ol>
           </div>
+        ) : (
+          <p className="text-xs text-stone-500 dark:text-zinc-400 border-t border-stone-200 dark:border-zinc-800 pt-3">
+            Esta variação ainda não possui instruções de execução verificadas. Confirme o movimento com quem prescreveu sua ficha.
+          </p>
         )}
 
         {/* Rhythm, Personal Trainer Note & Execution Tip */}
@@ -304,12 +283,12 @@ export function ExerciseDetailPanel({
               {exercise.notes}
             </p>
           )}
-          {exercise.tip && (
+          {attentionTip && (
             <p className="text-stone-600 dark:text-zinc-400">
               <span className="font-medium text-stone-800 dark:text-zinc-200">
                 Ponto de atenção:{' '}
               </span>
-              {exercise.tip}
+              {attentionTip}
             </p>
           )}
         </div>
@@ -317,7 +296,7 @@ export function ExerciseDetailPanel({
         {/* Footer Attribution & Subtle Remove Action */}
         <div className="flex items-center justify-between gap-3 pt-3 border-t border-stone-200/80 dark:border-zinc-800">
           <span className="text-xs text-stone-400 dark:text-zinc-500">
-            Acervo visual: ExerciseGymGifsDB · Free Exercise DB
+            Fotos: free-exercise-db · GIFs: fontes externas
           </span>
           <div className="flex gap-1.5 flex-wrap items-center justify-end">
           {onMoveUp && <button type="button" title="Mover acima" aria-label="Mover exercício acima" onClick={onMoveUp} className="min-h-10 min-w-10 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 flex items-center justify-center"><ArrowUp className="w-4 h-4"/></button>}

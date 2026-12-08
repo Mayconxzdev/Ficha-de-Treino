@@ -5,12 +5,11 @@ import { getGifPathForTemplate } from './exerciseGifs';
 import { cachedExtendedCatalog, savedExtendedExercise } from './extendedCatalog';
 
 
-export function getExerciseImageUrls(imagePaths?: [string, string]): [string, string] | null {
-  if (!imagePaths || imagePaths.length < 2) return null;
-  return [
-    `${FREE_EXERCISE_DB_BASE}${imagePaths[0]}`,
-    `${FREE_EXERCISE_DB_BASE}${imagePaths[1]}`,
-  ];
+export function getExerciseImageUrls(imagePaths?: readonly string[]): string[] | null {
+  if (!imagePaths?.length) return null;
+  // Never construct URLs from untrusted user input; only catalog-validated paths.
+  if (imagePaths.some(path => typeof path !== 'string' || !/^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i.test(path) || path.includes('..'))) return null;
+  return [...new Set(imagePaths)].slice(0, 12).map(path => `${FREE_EXERCISE_DB_BASE}${path}`);
 }
 
 const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [

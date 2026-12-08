@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Moon,
   Pencil,
+  MoreHorizontal,
   Cloud,
   Plus,
   RotateCcw,
@@ -576,14 +577,25 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     <div className="min-h-dvh flex flex-col bg-[#FAFAF9] dark:bg-[#0D0D0E] text-[#141413] dark:text-[#F4F4F3]">
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 h-14 bg-[#FAFAF9]/90 dark:bg-[#0D0D0E]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-zinc-800/90">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
-          <a
-            href="#treino"
-            className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap shrink-0"
-          >
-            Ficha
-          </a>
+        <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+          {/* Brand and theme live together in the header, never among workout actions. */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href="#treino"
+              className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-zinc-100 whitespace-nowrap"
+            >
+              Ficha
+            </a>
+            <button
+              type="button"
+              onClick={() => setDarkMode((previous) => !previous)}
+              aria-label={darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
+              title={darkMode ? 'Modo claro' : 'Modo escuro'}
+              className="h-10 w-10 flex items-center justify-center rounded-xl text-stone-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-teal-500"
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
 
           {/* Zone 2: Clean Single-Line Workout Split Links (Desktop) */}
           <nav
@@ -779,8 +791,6 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
                     {!isSharedView && (
                       <>
-                        <button type="button" onClick={addSplit} className="min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-700 text-xs inline-flex items-center gap-1"><FolderPlus size={14}/> Criar {nextSplitCode(ownPlan.splits)}</button>
-                        {ownPlan.splits.length>1 && <button type="button" onClick={removeSplit} className="min-h-10 px-2 rounded-xl text-xs text-red-600 dark:text-red-400">Excluir divisão</button>}
                         <button
                           type="button"
                           onClick={() => setShareOpen(true)}
@@ -804,32 +814,19 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
 
                     {!isSharedView && <>
                       <button type="button" onClick={handleFinishSplit} className="min-h-[40px] px-3 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5"/> Finalizar</button>
-                      <button type="button" onClick={handleEditSplit} title="Editar nome e foco do treino" className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5"/> <span className="hidden sm:inline">Editar divisão</span></button>
                     </>}
-                    <button
-                      type="button"
-                      onClick={handleResetSplit}
-                      aria-label={`Reiniciar marcações do ${activeSplit.code}`}
-                      className="min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reiniciar</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setDarkMode((prev) => !prev)}
-                      aria-label={
-                        darkMode ? 'Mudar para tema claro' : 'Mudar para tema escuro'
-                      }
-                      className="min-h-[40px] min-w-[40px] rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors flex items-center justify-center shrink-0"
-                    >
-                      {darkMode ? (
-                        <Sun className="w-4 h-4" />
-                      ) : (
-                        <Moon className="w-4 h-4" />
-                      )}
-                    </button>
+                    {!isSharedView && (
+                      <details className="relative group">
+                        <summary className="list-none cursor-pointer min-h-[40px] px-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-stone-100 dark:hover:bg-zinc-800" aria-label="Mais opções da divisão">
+                          <MoreHorizontal className="w-4 h-4" /> <span>Mais</span>
+                        </summary>
+                        <div className="absolute right-0 top-full mt-1 min-w-[200px] z-40 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 p-1.5 shadow-xl space-y-1">
+                          <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-stone-100 dark:hover:bg-zinc-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
+                          <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleResetSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-stone-100 dark:hover:bg-zinc-800 inline-flex gap-2 items-center"><RotateCcw size={14}/> Reiniciar marcações</button>
+                          {ownPlan.splits.length > 1 && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); removeSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">Excluir esta divisão</button>}
+                        </div>
+                      </details>
+                    )}
                   </div>
                 </div>
 
@@ -1157,6 +1154,7 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
       <GlossaryModal
         isOpen={glossaryOpen}
         onClose={() => setGlossaryOpen(false)}
+        exercises={activeSplit?.exercises}
       />
     </div>
   );

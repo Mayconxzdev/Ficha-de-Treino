@@ -84,14 +84,14 @@ test('inferMovementPattern recognizes arbitrary custom Brazilian gym exercise na
 
 test('buildPracticalGuide adapts explanations to strength, hypertrophy, pyramid, cluster, warmup, Tabata, HIIT, Drop-set, Bi-set, Rest-pause, and max reps', () => {
   const strength = buildPracticalGuide(makeEx({ name: 'Supino reto', sets: 4, reps: '5', restSeconds: 180 }));
-  assert.match(strength.whatToDo, /força/i);
-  assert.match(strength.whatToDo, /4×5/);
+  assert.match(strength.whatToDo, /4 séries/);
+  assert.match(strength.whatToDo, /5 repetições/);
 
   const hypertrophy = buildPracticalGuide(makeEx({ name: 'Crucifixo', sets: 3, reps: '12', restSeconds: 60 }));
-  assert.match(hypertrophy.whatToDo, /hipertrofia/i);
+  assert.match(hypertrophy.whatToDo, /3 séries/);
 
   const pyramid = buildPracticalGuide(makeEx({ name: 'Tríceps testa HBW', sets: 3, reps: '10-8-6', restSeconds: 60 }));
-  assert.match(pyramid.whatToDo, /Pirâmide/i);
+  assert.match(pyramid.whatToDo, /Sequência de repetições/i);
   assert.match(pyramid.whatToDo, /10 → 8 → 6/);
 
   const warmup = buildPracticalGuide(makeEx({ name: 'Supino reto', sets: 2, reps: '15 + 12', prescriptionLabel: '1x15 + 1x12', phase: 'warmup' }));
@@ -108,17 +108,42 @@ test('buildPracticalGuide adapts explanations to strength, hypertrophy, pyramid,
   assert.match(hiit.whatToDo, /4 blocos/i);
 
   const dropSet = buildPracticalGuide(makeEx({ name: 'Cadeira extensora (Drop-set)', sets: 3, reps: '12', restSeconds: 60 }));
-  assert.match(dropSet.whatToDo, /20–30%/i);
+  assert.match(dropSet.whatToDo, /etapas/i);
+  assert.doesNotMatch(dropSet.whatToDo, /20–30%/i);
 
   const biSet = buildPracticalGuide(makeEx({ name: 'Rosca direta (Bi-set)', sets: 3, reps: '12', restSeconds: 60 }));
   assert.match(biSet.whatToDo, /exercício par/i);
 
   const restPause = buildPracticalGuide(makeEx({ name: 'Puxada frente (Rest-pause)', sets: 3, reps: '10', restSeconds: 90 }));
-  assert.match(restPause.whatToDo, /10–15 segundos/i);
+  assert.match(restPause.whatToDo, /micropausas/i);
 
   const maxReps = buildPracticalGuide(makeEx({ name: 'Flexão de braços', sets: 3, reps: 'máx.', restSeconds: 60 }));
   assert.match(maxReps.whatToDo, /máximo de repetições/i);
 
   const unilateral = buildPracticalGuide(makeEx({ name: 'Remada serrote unilateral', sets: 3, reps: '12', restSeconds: 60 }));
   assert.match(unilateral.whatToDo, /unilateral/i);
+});
+
+
+test('guides do not invent load progression, percentages or isometric holds', () => {
+  const bench = makeEx({ name:'Supino reto', sets:3, reps:'12-10-8', restSeconds:90 });
+  assert.match(buildPracticalGuide(bench).whatToDo, /Sequência de repetições/i);
+  assert.doesNotMatch(buildPracticalGuide(bench).whatToDo, /Aumente a carga/i);
+  const explicit = makeEx({ ...bench, trainingMethod:'pyramid_up' });
+  assert.match(buildPracticalGuide(explicit).whatToDo, /Pirâmide crescente/i);
+  const timed = makeEx({ name:'Alongamento dinâmico', sets:3, reps:'30s', restSeconds:10 });
+  assert.doesNotMatch(buildPracticalGuide(timed).whatToDo, /Sustente a posição estática/i);
+  const warm = makeEx({ name:'Supino aquecimento', sets:2, reps:'15+12', prescriptionLabel:'1x15 + 1x12', phase:'warmup' });
+  assert.match(buildPracticalGuide(warm).whatToDo, /1×15/);
+  assert.doesNotMatch(buildPracticalGuide(warm).whatToDo, /suba gradualmente a carga/i);
+});
+
+
+test('editor-selected methods generate the appropriate dynamic guide even without keywords', () => {
+  const exercise = makeEx({ name:'Exercício próprio',sets:3,reps:'10',restSeconds:60,trainingMethod:'dropset' });
+  assert.match(buildPracticalGuide(exercise).whatToDo, /Drop-set/i);
+  assert.match(buildPracticalGuide({...exercise, trainingMethod:'myoreps'}).whatToDo, /Myo-reps/i);
+  assert.match(buildPracticalGuide({...exercise, trainingMethod:'mechanical_dropset'}).whatToDo, /mecânico/i);
+  assert.match(buildPracticalGuide({...exercise, trainingMethod:'interval'}).whatToDo, /intervalado/i);
+  assert.match(buildPracticalGuide({...exercise, trainingMethod:'pyramid_down'}).whatToDo, /Pirâmide decrescente/i);
 });

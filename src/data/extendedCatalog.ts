@@ -28,12 +28,12 @@ export function convertOpenExercise(source:OpenExercise):ExerciseTemplate|null {
   if (!equipmentKey || !Object.prototype.hasOwnProperty.call(equipmentMap, equipmentKey)) return null;
   const paths=source.images.filter(p=>new RegExp('^[A-Za-z0-9_./-]+\\.(?:jpg|jpeg|png)$','i').test(p) && !p.includes('..'));
   if(!paths.length) return null;
-  const steps=Array.isArray(source.instructions)?source.instructions.filter(x=>typeof x==='string').slice(0,3):[];
+  const steps=Array.isArray(source.instructions)?source.instructions.filter(x=>typeof x==='string').slice(0,12):[];
   return {
     id:`${EXTENDED_PREFIX}${source.id}`, name:source.name, englishName:source.name, aliases:[],
     equipment:equipmentMap[equipmentKey],primaryMuscles:asMuscles(source.primaryMuscles),
-    secondaryMuscles:asMuscles(source.secondaryMuscles),imagePaths:[paths[0],paths[1]??paths[0]],
-    steps:[steps[0]??'Confira a postura inicial na primeira foto.',steps[1]??'Compare a posição final com a segunda foto.',steps[2]??'Siga a prescrição do seu profissional.'],
+    secondaryMuscles:asMuscles(source.secondaryMuscles),imagePaths:[paths[0],paths[1]??paths[0],...paths.slice(2,12)],
+    steps:steps.length>0?steps:['Confira as imagens por etapa e siga as instruções do seu profissional.'],
     tip:'Fonte: free-exercise-db (Unlicense). Instruções originais em inglês; confirme execução e equipamento com seu treinador.',
   };
 }
@@ -57,8 +57,8 @@ export function savedExtendedExercise(ex:Pick<WorkoutExercise,'templateId'|'visu
   if(!ex.templateId?.startsWith(EXTENDED_PREFIX) || !ex.imagePaths?.length || !ex.visualEquipment || ex.visualEquipment!==ex.equipment) return null;
   const id=ex.templateId.slice(EXTENDED_PREFIX.length);
   if(!/^[A-Za-z0-9_-]{2,110}$/.test(id))return null;
-  if(ex.imagePaths.some(p=>!/^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i.test(p) || p.includes('..'))) return null;
+  if(ex.imagePaths.length>12 || ex.imagePaths.some(p=>!/^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i.test(p) || p.includes('..'))) return null;
   return {id:ex.templateId,name:ex.name,englishName:ex.name,aliases:[],equipment:ex.equipment??'Acessório',
     imagePaths:ex.imagePaths,primaryMuscles:ex.primaryMuscles??[],secondaryMuscles:ex.secondaryMuscles??[],
-    steps:[ex.steps?.[0]??'Consulte as fotos.',ex.steps?.[1]??'Confira a execução.',ex.steps?.[2]??'Siga seu profissional.'],tip:ex.tip??''};
+    steps:ex.steps?.length?ex.steps.slice(0,12):['Confira as fotos e confirme a execução com o profissional.'],tip:ex.tip??''};
 }

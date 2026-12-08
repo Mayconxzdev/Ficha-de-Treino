@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Plus, RotateCcw, X } from 'lucide-react'
 import type { LoggedExercise } from '../types/diary';
 import type { ExerciseProgress, SetEntry, WorkoutExercise } from '../types/workout';
 import { formatLastSets, getSetEntries, inferTrainingMethod, normalizeCount, normalizeLoad, setTarget, TRAINING_METHODS } from '../utils/setTracking';
+import { setInputMode } from '../utils/setInputMode';
 
 interface Props {
   exercise: WorkoutExercise;
@@ -15,13 +16,15 @@ const inputClass = 'w-full min-w-0 h-10 px-2 rounded-lg border border-stone-200 
 export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}: Props) {
   const [expanded, setExpanded] = useState(false);
   const method = inferTrainingMethod(exercise);
-  const isTime = exercise.hideWeightInput || method==='interval' || method==='isometric';
+  const inputMode = setInputMode(exercise);
+  const isTime = inputMode === 'time';
+  const noWeight = inputMode === 'reps-only';
   const entries=useMemo(()=>getSetEntries(progress,exercise),[progress,exercise]);
   const segmentsVisible = method==='cluster' || method==='dropset' || method==='rest_pause' || method==='myoreps' || method==='mechanical_dropset';
   const previousEntries = previous?.setEntries;
   return <div className="space-y-2.5">
     <div className="flex flex-wrap gap-2 justify-between items-center">
-      <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">{TRAINING_METHODS[method].label}</span>
+      <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">{exercise.phase === 'warmup' && method === 'straight' ? 'Aquecimento' : TRAINING_METHODS[method].label}</span>
       {previous && <button type="button" onClick={()=>{
         entries.forEach((row,i)=>{
           const prev=previousEntries?.[i];
@@ -34,12 +37,14 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
     {exercise.methodNotes && <p className="text-xs text-stone-600 dark:text-zinc-300 leading-relaxed">Orientação do método: {exercise.methodNotes}</p>}
     <div className={`grid gap-1.5 items-center ${isTime?'grid-cols-[minmax(54px,1fr)_minmax(80px,1fr)_minmax(64px,1fr)_44px]':'grid-cols-[minmax(50px,1fr)_minmax(70px,1fr)_minmax(64px,1fr)_44px]'}`}>
       <span className="text-[10px] text-stone-500">Série / alvo</span>
-      <span className="text-[10px] text-stone-500 text-center">{isTime?'Tempo (s)':'Carga (kg)'}</span>
+      <span className="text-[10px] text-stone-500 text-center">{isTime?'Tempo (s)':noWeight?'Carga':'Carga (kg)'}</span>
       <span className="text-[10px] text-stone-500 text-center">{isTime?'Reps/ciclos':'Reps feitas'}</span>
       <span className="text-[10px] text-stone-500 text-center">Feito</span>
       {entries.map((entry,i)=><div key={i} className="contents">
         <span className="text-xs font-mono text-stone-700 dark:text-zinc-300 leading-tight"><strong>{i+1}ª</strong> <span className="text-stone-500 dark:text-zinc-500">{setTarget(exercise,i)}</span></span>
-        <input aria-label={`${exercise.name}, ${i+1}ª série, ${isTime?'tempo em segundos':'carga em kg'}`} inputMode="decimal" type="text" value={isTime ? entry.durationSeconds??'':entry.loadKg} onChange={e=>onSetChange(i,isTime?{durationSeconds:normalizeCount(e.target.value)}:{loadKg:normalizeLoad(e.target.value)})} placeholder={isTime?'seg':'kg'} className={inputClass}/>
+        {noWeight ? <span aria-label="Sem carga adicional" className="text-center text-[11px] text-stone-400 dark:text-zinc-500">—</span> :
+          <input aria-label={`${exercise.name}, ${i+1}ª série, ${isTime?'tempo em segundos':'carga em kg'}`} inputMode="decimal" type="text" value={isTime ? entry.durationSeconds??'':entry.loadKg} onChange={e=>onSetChange(i,isTime?{durationSeconds:normalizeCount(e.target.value)}:{loadKg:normalizeLoad(e.target.value)})} placeholder={isTime?'seg':'kg'} className={inputClass}/>}
+
         <input aria-label={`${exercise.name}, ${i+1}ª série, repetições realizadas`} inputMode="numeric" type="text" value={entry.actualReps} onChange={e=>onSetChange(i,{actualReps:normalizeCount(e.target.value)})} placeholder="reps" className={inputClass}/>
         <button type="button" onClick={()=>onToggleSet(i)} aria-label={`${exercise.name}, ${i+1}ª série ${entry.completed?'concluída':'pendente'}`} aria-pressed={entry.completed} className={`h-11 w-11 rounded-xl flex justify-center items-center border ${entry.completed?'bg-teal-700 text-white border-teal-700':'border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-900 text-stone-600'}`}>{entry.completed?<Check size={18}/>:<span className="text-xs">{i+1}</span>}</button>
       </div>)}

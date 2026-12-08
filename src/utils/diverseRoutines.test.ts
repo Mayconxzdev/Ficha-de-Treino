@@ -167,8 +167,8 @@ Bom dia com barra 3x10 90s
   // Descending pyramid (8-10-12-15 -> start heavy, reduce weight)
   const decBench = byName('Supino declinado', 'workout');
   const decGuide = buildPracticalGuide(decBench);
-  assert.match(decGuide.whatToDo, /Pirâmide decrescente/i);
-  assert.match(decGuide.whatToDo, /reduza a carga/i);
+  assert.match(decGuide.whatToDo, /Sequência de repetições/i);
+  assert.match(decGuide.whatToDo, /Registre a carga por série/i);
 
   // Dynamic Cluster 4x(3+3+3) with 15s and 2 min (ZERO mention of 5+5+5 or barra fixa)
   const clusterChin = byName('Barra fixa supinada');

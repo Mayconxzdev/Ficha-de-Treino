@@ -1,9 +1,12 @@
 import { X } from 'lucide-react';
-import { GYM_GLOSSARY, type GlossaryItem } from '../utils/gymGlossary';
+import { useMemo, useState } from 'react';
+import type { WorkoutExercise } from '../types/workout';
+import { GYM_GLOSSARY, detectExerciseExplanations, type GlossaryItem } from '../utils/gymGlossary';
 
 interface GlossaryModalProps {
   isOpen: boolean;
   onClose: () => void;
+  exercises?: WorkoutExercise[];
 }
 
 const SECTIONS: { key: GlossaryItem['category']; title: string }[] = [
@@ -12,7 +15,19 @@ const SECTIONS: { key: GlossaryItem['category']; title: string }[] = [
   { key: 'anatomia', title: 'Termos técnicos e postura' },
 ];
 
-export function GlossaryModal({ isOpen, onClose }: GlossaryModalProps) {
+export function GlossaryModal({ isOpen, onClose, exercises = [] }: GlossaryModalProps) {
+  const [showFullGuide, setShowFullGuide] = useState(false);
+  const contextualTerms = useMemo(() => {
+    const map = new Map<string, {term: string; meaning: string}>();
+    exercises.forEach(exercise => {
+      const terms = exercise.explanations?.length ? exercise.explanations : detectExerciseExplanations({
+        name: exercise.name, reps: exercise.reps, prescriptionLabel: exercise.prescriptionLabel,
+        restLabel: exercise.restLabel, prescribedLoad: exercise.prescribedLoad, notes: exercise.notes,
+      });
+      terms.forEach(item => map.set(item.term.toLowerCase(), item));
+    });
+    return [...map.values()];
+  }, [exercises]);
   if (!isOpen) return null;
 
   return (
@@ -51,7 +66,19 @@ export function GlossaryModal({ isOpen, onClose }: GlossaryModalProps) {
 
         {/* Body */}
         <div className="overflow-y-auto px-5 py-5 space-y-6">
-          {SECTIONS.map((section) => {
+          {contextualTerms.length > 0 && <section className="space-y-3" aria-label="Termos desta ficha">
+            <h3 className="text-xs font-semibold text-teal-700 dark:text-teal-400">Termos encontrados neste treino</h3>
+            <dl className="divide-y divide-stone-100 dark:divide-zinc-800/80">
+              {contextualTerms.map(item => <div key={item.term} className="py-2 space-y-0.5">
+                <dt className="font-semibold text-xs text-stone-900 dark:text-zinc-100">{item.term}</dt>
+                <dd className="text-xs sm:text-sm text-stone-600 dark:text-zinc-400">{item.meaning}</dd>
+              </div>)}
+            </dl>
+          </section>}
+          {contextualTerms.length > 0 && <button type="button" aria-expanded={showFullGuide} onClick={() => setShowFullGuide(v => !v)} className="min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs font-semibold text-teal-700 dark:text-teal-300">
+            {showFullGuide || contextualTerms.length === 0 ? 'Ocultar glossário completo' : 'Ver glossário completo'}
+          </button>}
+          {(showFullGuide || contextualTerms.length === 0) && SECTIONS.map((section) => {
             const items = GYM_GLOSSARY.filter((i) => i.category === section.key);
             return (
               <section key={section.key} className="space-y-3">

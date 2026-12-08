@@ -72,7 +72,7 @@ export const GYM_GLOSSARY: GlossaryItem[] = [
     category: 'metodo',
     short: 'Ajuste progressivo de peso e reps',
     detail:
-      'Na crescente (ex: 12-10-8), você sobe o peso e reduz as repetições a cada série. Na decrescente (ex: 8-10-12), começa pesado e reduz a carga para fazer mais reps.',
+      'Pirâmides podem alterar carga e repetições entre séries; somente a sequência de repetições não confirma como variar o peso. Siga a orientação explícita da ficha.',
   },
   {
     term: 'Cluster sets',
@@ -86,7 +86,7 @@ export const GYM_GLOSSARY: GlossaryItem[] = [
     category: 'metodo',
     short: 'Reduzir a carga sem descansar',
     detail:
-      'Quando chegar perto da falha, abaixe rapidamente o peso em ~20–30% e continue fazendo repetições sem intervalo para levar o músculo além do limite.',
+      'Após a etapa inicial, reduza a carga conforme a prescrição e continue a série; anote carga e repetições das etapas sem assumir uma porcentagem universal.',
   },
   {
     term: 'Bi-set / Super-set / Tri-set',
@@ -309,7 +309,7 @@ export function detectExerciseExplanations(params: {
   if (/\bgvt\b/i.test(lower)) {
     add(
       'GVT (10×10)',
-      '10 séries de 10 repetições com a mesma carga moderada (~60% 1RM) e descanso controlado.'
+      'Dez séries de dez repetições. Carga e intervalo devem seguir a ficha, sem percentuais fixos presumidos pelo aplicativo.'
     );
   }
   if (/\bemom\b/i.test(lower)) {
@@ -366,7 +366,7 @@ export function detectExerciseExplanations(params: {
   if (compoundWarmup) {
     add(
       `${compoundWarmup[1].replace(/\s+/g, ' ')} (Aquecimento)`,
-      'Séries progressivas leves de aproximação só para aquecer músculo e articulações antes do treino pesado, sem fadigar.'
+      'Séries de preparação. Ajuste a carga somente quando a ficha indicar; anote as repetições de cada etapa.'
     );
   }
   const pyrSource = combined.replace(/(?:cad[eê]ncia|tempo)\s*[:=]?\s*\d+(?:-\d+){2,3}/gi, '');
@@ -377,12 +377,12 @@ export function detectExerciseExplanations(params: {
     if (isValidPyramid && seqNums[0] > seqNums[seqNums.length - 1]) {
       add(
         `Pirâmide crescente (${pyrMatch[1]})`,
-        'A cada série seguinte, aumente um pouco a carga e diminua as repetições conforme a sequência.'
+        'As repetições diminuem a cada série; aumente a carga somente se a ficha indicar pirâmide crescente.'
       );
     } else if (isValidPyramid && seqNums[0] < seqNums[seqNums.length - 1]) {
       add(
         `Pirâmide decrescente (${pyrMatch[1]})`,
-        'Comece mais pesado na 1ª série e reduza a carga a cada série seguinte para aumentar as repetições.'
+        'As repetições aumentam ao longo das séries; reduza a carga somente se a ficha indicar pirâmide decrescente.'
       );
     }
   }

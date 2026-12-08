@@ -68,10 +68,10 @@ export interface ExerciseTemplate {
   primaryMuscles: MuscleGroup[];
   secondaryMuscles: MuscleGroup[];
   /** Verified paths inside yuhonas/free-exercise-db/main/exercises/ (optional if verified GIF-only) */
-  imagePaths?: [string, string];
+  imagePaths?: [string, string, ...string[]];
   /** Verified animated GIF path inside JahelCuadrado/ExerciseGymGifsDB@v1.1.0/ (omitted if real photos are more accurate) */
   gifPath?: string;
-  steps: [string, string, string];
+  steps: string[];
   tip: string;
 }
 
@@ -105,7 +105,7 @@ export interface WorkoutExercise {
   equipment?: EquipmentType;
   primaryMuscles?: MuscleGroup[];
   secondaryMuscles?: MuscleGroup[];
-  imagePaths?: [string, string];
+  imagePaths?: [string, string, ...string[]];
   gifPath?: string;
   steps?: string[];
   tip?: string;
