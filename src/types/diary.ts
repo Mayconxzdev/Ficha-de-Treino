@@ -43,6 +43,9 @@ export interface PlanArchive {
   id: string;
   archivedAt: string;
   plan: WorkoutPlan;
+  /** Unfinished weights/sets may be retained when adopting a new trainer plan. */
+  progress?: ProgressMap;
+  sessionDates?: Record<string, string>;
 }
 export interface DiaryDocument {
   schemaVersion: 3;

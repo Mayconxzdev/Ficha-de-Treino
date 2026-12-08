@@ -435,14 +435,6 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
     setOnboardingOpen(false); window.localStorage.setItem(onboardingKey,'1'); return true;
   }, [archiveBeforePlanChange,onboardingKey]);
 
-  const handleResetDefaultPlan = useCallback(() => {
-    if (!window.confirm('Voltar à ficha original? A atual ficará arquivada.')) return;
-    archiveBeforePlanChange(); setOwnPlan(DEFAULT_WORKOUT_PLAN); setProgressMap({}); setSessionDates({});
-    setActiveSplitId(DEFAULT_WORKOUT_PLAN.splits[0].id);
-    setSelectedExerciseId(DEFAULT_WORKOUT_PLAN.splits[0].exercises[0].id);
-    setRestTimer(null); window.scrollTo({top:0});
-  }, [archiveBeforePlanChange]);
-
   const closeOnboarding = useCallback(() => {
     setOnboardingOpen(false);
     window.localStorage.setItem(onboardingKey,'1');
@@ -1124,7 +1116,6 @@ export default function App({ userId, userEmail }: { userId: string; userEmail: 
           isOpen={importOpen}
           onClose={() => setImportOpen(false)}
           onApplyPlan={handleApplyImportedPlan}
-          onResetDefault={handleResetDefaultPlan}
         />
       )}
 

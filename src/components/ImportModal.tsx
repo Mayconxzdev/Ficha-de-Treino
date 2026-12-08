@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { FileText, RotateCcw, Upload, X } from 'lucide-react';
+import { FileText, Upload, X } from 'lucide-react';
 import type { WorkoutPlan } from '../types/workout';
 import { parseWorkoutText } from '../utils/workoutParser';
 
@@ -7,8 +7,6 @@ interface ImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApplyPlan: (plan: WorkoutPlan) => boolean;
-  onResetDefault: () => void;
-  showDefaultReset?: boolean;
 }
 
 const EXAMPLE_TEXT = `TREINO A - Peito, Ombros e Tríceps
@@ -28,8 +26,6 @@ export function ImportModal({
   isOpen,
   onClose,
   onApplyPlan,
-  onResetDefault,
-  showDefaultReset = true,
 }: ImportModalProps) {
   const [rawText, setRawText] = useState('');
   const [fileName, setFileName] = useState<string | undefined>(undefined);
@@ -222,19 +218,7 @@ export function ImportModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 bg-stone-50/50 dark:bg-zinc-950/30">
-          {showDefaultReset && <button
-            type="button"
-            onClick={() => {
-              onResetDefault();
-              onClose();
-            }}
-            className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Ficha original</span>
-          </button>}
-
+        <div className="px-5 py-3.5 border-t border-stone-200/80 dark:border-zinc-800 flex items-center justify-end gap-3 bg-stone-50/50 dark:bg-zinc-950/30">
           <div className="flex items-center gap-2">
             <button
               type="button"

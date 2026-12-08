@@ -35,7 +35,7 @@ function downloadJson(doc: DiaryDocument) {
   const data = new Blob([JSON.stringify(doc, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(data);
   const link = document.createElement('a');
-  link.href = url; link.download = `treino-maycon-backup-${now}.json`;
+  link.href = url; link.download = `treinoficha-backup-${now}.json`;
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }

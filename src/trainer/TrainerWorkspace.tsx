@@ -66,6 +66,20 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
   finally{inFlight.current=false;setSaving(false);}
  },[]);
  useEffect(()=>{if(!dirty||!selected||!draft||saving)return;const timer=window.setTimeout(()=>void save(),950);return()=>clearTimeout(timer);},[dirty,selected,draft,studentEmail,saving,save]);
+ const closeWorkspace=async()=>{
+  if(saving||inFlight.current){setError('O salvamento está em andamento. Confira a confirmação antes de sair.');return;}
+  if(!dirty){onClose();return;}
+  const version=sequence.current;
+  const saved=await save();
+  if(saved&&version===sequence.current)onClose();
+  else setError('Existem alterações ainda não salvas. Continue no editor e salve novamente.');
+ };
+ useEffect(()=>{
+  if(!dirty)return;
+  const protect=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};
+  window.addEventListener('beforeunload',protect);
+  return()=>window.removeEventListener('beforeunload',protect);
+ },[dirty]);
  const newRecord=async()=>{
   if(dirty||saving){setError('Conclua a gravação atual antes de criar outra ficha.');return;}
   const name=window.prompt('Nome do aluno (ou identificação para seu controle):','Novo aluno');
@@ -106,7 +120,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
  const usePersonal=()=>{if(!draft)return;if(onUseInMyAccount(draft))onClose();};
  return <div role="dialog" aria-modal="true" aria-label="Espaço do personal" className="fixed inset-0 z-[65] bg-[#FAFAF9] dark:bg-[#0D0D0E] text-stone-900 dark:text-zinc-100 overflow-y-auto">
   <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-20 space-y-5">
-   <header className="flex items-center justify-between gap-3 flex-wrap"><div><p className="text-xs text-teal-700 dark:text-teal-400">Espaço do personal</p><h1 className="text-xl sm:text-2xl font-bold">Meus alunos e fichas</h1><p className="text-xs text-stone-500">Cada ficha é independente e salva no seu espaço. O aluno decide quando adotá-la.</p></div><div className="flex gap-2"><button className={smallButton} onClick={()=>void refresh()}><RefreshCw size={14}/> Atualizar</button><button className={smallButton} onClick={onClose}><ArrowLeft size={14}/> Minha ficha</button></div></header>
+   <header className="flex items-center justify-between gap-3 flex-wrap"><div><p className="text-xs text-teal-700 dark:text-teal-400">Espaço do personal</p><h1 className="text-xl sm:text-2xl font-bold">Meus alunos e fichas</h1><p className="text-xs text-stone-500">Cada ficha é independente e salva no seu espaço. O aluno decide quando adotá-la.</p></div><div className="flex gap-2"><button className={smallButton} onClick={()=>void refresh()}><RefreshCw size={14}/> Atualizar</button><button className={smallButton} onClick={()=>void closeWorkspace()}><ArrowLeft size={14}/> Minha ficha</button></div></header>
    {error&&<p role="alert" className="border border-red-300 text-red-700 dark:text-red-300 rounded-xl p-3 text-xs">{error}</p>}
    {message&&<p role="status" className="text-xs text-teal-700 dark:text-teal-300">{message}</p>}
    <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-4">
@@ -136,6 +150,6 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
   </div>
   {adding&&split&&<AddExerciseModal isOpen splitCode={split.code} onClose={()=>setAdding(false)} onAdd={ex=>{updateSplit(s=>s?{...s,exercises:[...s.exercises,ex]}:s);setActiveExerciseId(ex.id);setAdding(false);}}/>}
   {editing&&<EditExerciseModal exercise={editing} onSave={updateExercise} onClose={()=>setEditing(null)}/>}
-  {importing&&<ImportModal isOpen={true} onClose={()=>setImporting(false)} onApplyPlan={handleImported} onResetDefault={()=>{}} showDefaultReset={false}/>}
+  {importing&&<ImportModal isOpen={true} onClose={()=>setImporting(false)} onApplyPlan={handleImported}/>}
  </div>;
 }

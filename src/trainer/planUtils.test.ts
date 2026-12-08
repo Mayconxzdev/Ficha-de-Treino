@@ -21,6 +21,8 @@ test('student accepts coach plan preserving history but not old progress',()=>{
  assert.equal(accepted.measurements.length,1);assert.deepEqual(accepted.progress,{});
  assert.deepEqual(accepted.sessionDates,{});assert.equal(accepted.plan.studentName,'Clara');
  assert.ok(accepted.archivedPlans.length>0);
+ assert.equal(accepted.archivedPlans[0].progress?.['a-w1']?.weightKg,'12');
+ assert.equal(accepted.archivedPlans[0].sessionDates?.['treino-a'],'2026-12-07');
 });
 test('reject malformed trainer plans/duplicate IDs',()=>{
  const p=createTrainerDraft('Teste');p.splits[0].exercises.push({id:'dup',name:'Supino',sets:3,reps:'10',restSeconds:60});
