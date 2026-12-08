@@ -377,6 +377,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Wide-Grip Lat Pulldown',
     aliases: ['puxada frente', 'puxada aberta', 'pulley frente', 'puxada alta', 'pulley costas', 'lat pulldown'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['lats'],
     secondaryMuscles: ['biceps', 'middle_back', 'forearms'],
     imagePaths: ['Wide-Grip_Lat_Pulldown/0.jpg', 'Wide-Grip_Lat_Pulldown/1.jpg'],
@@ -391,8 +392,9 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'puxada-triangulo',
     name: 'Puxada fechada com triângulo',
     englishName: 'Close-Grip Lat Pulldown',
-    aliases: ['puxada triangulo', 'puxada fechada', 'puxada neutra', 'puxada supinada', 'pulley triangulo'],
+    aliases: ['puxada triangulo', 'puxada fechada', 'puxada fechada na maq', 'puxada fechada maquina', 'puxada fechada na maquina', 'puxada neutra', 'puxada supinada', 'pulley triangulo'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['lats'],
     secondaryMuscles: ['biceps', 'middle_back', 'forearms'],
     imagePaths: ['Close-Grip_Front_Lat_Pulldown/0.jpg', 'Close-Grip_Front_Lat_Pulldown/1.jpg'],
@@ -425,6 +427,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Seated Cable Rows',
     aliases: ['remada baixa', 'remada sentada', 'remada polia', 'remada triangulo', 'remada maquina', 'remada articulada'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['middle_back'],
     secondaryMuscles: ['lats', 'biceps', 'forearms'],
     imagePaths: ['Seated_Cable_Rows/0.jpg', 'Seated_Cable_Rows/1.jpg'],
@@ -473,6 +476,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Straight-Arm Pulldown',
     aliases: ['pulldown', 'pull down', 'pullover polia', 'pullover corda'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['lats'],
     secondaryMuscles: ['triceps', 'abdominals'],
     imagePaths: ['Straight-Arm_Pulldown/0.jpg', 'Straight-Arm_Pulldown/1.jpg'],
@@ -1792,6 +1796,7 @@ export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefin
 /** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
 export function resolveCatalogVisual(exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>) : ExerciseTemplate | null {
   const selected=findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
-  if(!selected || (exercise.equipment && selected.equipment!==exercise.equipment)) return null;
+  if(!selected) return null;
+  if(exercise.equipment && selected.equipment!==exercise.equipment && !selected.compatibleEquipment?.includes(exercise.equipment)) return null;
   return selected;
 }

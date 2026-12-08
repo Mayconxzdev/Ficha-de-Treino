@@ -16,6 +16,8 @@ import { resolveCatalogVisual } from '../data/exerciseCatalog';
 interface ExerciseDetailPanelProps {
   exercise: WorkoutExercise;
   progress: ExerciseProgress;
+  selectedIndex?: number;
+  totalExercises?: number;
   onStartRest: (seconds: number, exerciseName: string) => void;
   onWeightChange: (weight: string) => void;
   onEdit?: () => void;
@@ -29,6 +31,8 @@ interface ExerciseDetailPanelProps {
 
 export function ExerciseDetailPanel({
   exercise,
+  selectedIndex,
+  totalExercises,
   onStartRest,
   onEdit,
   onMoveUp,
@@ -82,7 +86,7 @@ export function ExerciseDetailPanel({
       className={
         isSheet
           ? 'flex flex-col max-h-[88dvh]'
-          : 'rounded-2xl bg-white dark:bg-[#141416] border border-stone-200/80 dark:border-zinc-800/90 p-5 space-y-5'
+          : 'rounded-2xl bg-white dark:bg-[#141416] border border-stone-200/80 dark:border-zinc-800/90 shadow-xs p-5 space-y-5'
       }
     >
       {/* Mobile sheet grab handle & header */}
@@ -119,7 +123,15 @@ export function ExerciseDetailPanel({
       <div className={isSheet ? 'overflow-y-auto px-5 py-4 space-y-5' : 'space-y-5'}>
         {/* Desktop Header */}
         {!isSheet && (
-          <div className="flex items-start justify-between gap-3">
+          <div className="space-y-2.5">
+            {selectedIndex !== undefined && totalExercises !== undefined && totalExercises > 0 && (
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-100 dark:border-zinc-800/80">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 px-2.5 py-0.5 rounded-full">
+                  Exercício selecionado · {String(selectedIndex + 1).padStart(2, '0')} de {String(totalExercises).padStart(2, '0')}
+                </span>
+              </div>
+            )}
+            <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold text-stone-900 dark:text-zinc-100 leading-snug">
                 {exercise.name}
@@ -149,6 +161,7 @@ export function ExerciseDetailPanel({
                 <Timer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 <span>{formatRestLabel(exercise.restSeconds)}</span>
               </button>}
+            </div>
             </div>
           </div>
         )}

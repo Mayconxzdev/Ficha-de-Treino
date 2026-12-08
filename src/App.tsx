@@ -999,12 +999,14 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
             <aside
               key={selectedExercise?.id}
               aria-label="Demonstração visual do exercício selecionado"
-              className="hidden lg:block lg:col-span-5 lg:sticky lg:self-start lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto no-scrollbar"
+              className="hidden lg:block lg:col-span-5 lg:sticky lg:self-start lg:top-[4.25rem] lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto no-scrollbar"
             >
               {selectedExercise ? (
                 <ExerciseDetailPanel
                   exercise={selectedExercise}
                   progress={getExerciseProgress(progressMap, selectedExercise)}
+                  selectedIndex={activeSplit.exercises.findIndex((e) => e.id === selectedExercise.id)}
+                  totalExercises={activeSplit.exercises.length}
                   onStartRest={startRest}
                   onWeightChange={(val) =>
                     handleWeightChange(selectedExercise, val)

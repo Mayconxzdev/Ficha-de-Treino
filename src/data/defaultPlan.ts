@@ -243,7 +243,6 @@ export const DEFAULT_WORKOUT_PLAN: WorkoutPlan = {
           prescriptionLabel: '1x15 + 1x12',
           restSeconds: 60,
           restLabel: '1 min',
-          equipmentOverride: 'Máquina',
         }),
         // Treino
         buildExercise({
@@ -256,7 +255,6 @@ export const DEFAULT_WORKOUT_PLAN: WorkoutPlan = {
           reps: '5',
           restSeconds: 180,
           restLabel: '3 min',
-          equipmentOverride: 'Máquina',
         }),
         buildExercise({
           id: 'b-2',

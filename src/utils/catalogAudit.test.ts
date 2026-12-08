@@ -36,6 +36,23 @@ test('changing a default plan note or equipment never serializes it as pristine 
  assert.equal(decoded?.splits[0].exercises[0].templateId,'mobilidade-ombro-bastao');
  assert.equal(resolveCatalogVisual(decoded!.splits[0].exercises[0]),null);
 });
+test('default plan Treino B close-grip pulldown resolves demonstration and legacy Máquina compatibility holds',()=>{
+ const treinoB=DEFAULT_WORKOUT_PLAN.splits.find(s=>s.id==='treino-b')!;
+ const warmup=treinoB.exercises.find(e=>e.id==='b-w2')!;
+ const main=treinoB.exercises.find(e=>e.id==='b-1')!;
+ assert.equal(resolveCatalogVisual(warmup)?.id,'puxada-triangulo');
+ assert.equal(resolveCatalogVisual(warmup)?.imagePaths?.length,2);
+ assert.equal(resolveCatalogVisual(main)?.id,'puxada-triangulo');
+ assert.equal(resolveCatalogVisual(main)?.imagePaths?.length,2);
+ // Legacy saved plans with equipment:'Máquina' on cable-stack pulldown still resolve
+ assert.equal(resolveCatalogVisual({name:'Puxada fechada na máq.',templateId:'puxada-triangulo',equipment:'Máquina'})?.id,'puxada-triangulo');
+ // Strictly incompatible equipment must remain rejected
+ for(const bad of ['Halteres','Barra','Peso corporal'] as const){
+  assert.equal(resolveCatalogVisual({name:'Puxada fechada',templateId:'puxada-triangulo',equipment:bad}),null);
+ }
+ // Abbreviations resolve accurately
+ assert.equal(matchCatalogExercise('Puxada fechada na máq.')?.id,'puxada-triangulo');
+});
 test('wide training techniques produce explicit instructions and correct selection',()=>{
  for(const method of ['straight','pyramid_up','pyramid_down','dropset','rest_pause','cluster','superset','giant_set','isometric','interval','failure','tempo','emom','amrap','myoreps','mechanical_dropset','gvt','fst7'] as const){
   assert.ok(TRAINING_METHODS[method].help.length>30);

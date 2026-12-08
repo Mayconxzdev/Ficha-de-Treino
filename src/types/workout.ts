@@ -77,6 +77,8 @@ export interface ExerciseTemplate {
   englishName: string;
   aliases: string[];
   equipment: EquipmentType;
+  /** Identical physical apparatus with two common PT-BR labels (e.g. Polia / Máquina on cable stacks). */
+  compatibleEquipment?: EquipmentType[];
   primaryMuscles: MuscleGroup[];
   secondaryMuscles: MuscleGroup[];
   /** Verified paths inside yuhonas/free-exercise-db/main/exercises/ (optional if verified GIF-only) */

@@ -2,7 +2,7 @@ import {MetricRows} from './MetricRows';
 import {metricInputClass} from './metricStyles';
 import {resolveFields,resolveStages,readField,fieldPatch,segmentPatch,fieldCaption,previousFieldValue} from '../utils/exerciseMetrics';
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, RotateCcw, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Plus, RotateCcw, X } from 'lucide-react';
 import type { LoggedExercise } from '../types/diary';
 import type { ExerciseProgress, SetEntry, WorkoutExercise } from '../types/workout';
 import { getSetEntries, inferTrainingMethod, normalizeCount, TRAINING_METHODS } from '../utils/setTracking';
@@ -19,10 +19,13 @@ interface Props {
 const inputClass = metricInputClass;
 export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [showOptionalMetrics, setShowOptionalMetrics] = useState(false);
   const method = inferTrainingMethod(exercise);
   const prescription=getPrescription(exercise);
   const entries=useMemo(()=>getSetEntries(progress,exercise),[progress,exercise]);
   const segmentsVisible = method==='cluster' || method==='dropset' || method==='rest_pause' || method==='myoreps' || method==='mechanical_dropset' || method==='method21' || method==='custom';
+  const isIntervalFirst = prescription.canTimer && !exercise.prescription?.fields && !exercise.prescription?.stages?.length;
+  const hasEnteredOptionalMetrics = useMemo(()=>entries.some(e=>Boolean(e.durationSeconds||e.speedKmh||e.distanceKm||e.actualReps||e.actualRounds||e.loadKg||(e.metrics&&Object.values(e.metrics).some(Boolean)))),[entries]);
   const previousPatches = entries.map((entry,i)=>{
     if(entry.completed)return null;
     let patch:Partial<SetEntry>={};
@@ -33,24 +36,77 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
     return Object.keys(patch).length?patch:null;
   });
   const canReuse = previousPatches.some(Boolean);
+  const headerBadge = exercise.phase === 'warmup' && method === 'straight'
+    ? 'Aquecimento'
+    : prescription.protocol==='hiit'
+      ? 'HIIT'
+      : prescription.protocol==='tabata'
+        ? 'Tabata'
+        : exercise.prescription?.methodName || TRAINING_METHODS[method].label;
+
   return <div className="space-y-2.5">
-    <div className="flex flex-wrap gap-2 justify-between items-center">
-      <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">{exercise.phase === 'warmup' && method === 'straight' ? 'Aquecimento' : prescription.protocol==='hiit'?'HIIT':prescription.protocol==='tabata'?'Tabata':exercise.prescription?.methodName||TRAINING_METHODS[method].label}</span>
-      {canReuse && <button type="button" onClick={()=>{
-        previousPatches.forEach((patch,i)=>{if(patch)onSetChange(i,patch);});
-      }} className="inline-flex gap-1 items-center rounded-lg px-2 py-1 text-[11px] border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800"><RotateCcw size={12}/> {prescription.metric==='load-reps'&&!exercise.prescription?.fields?'Usar cargas anteriores':'Usar referências anteriores'}</button>}
-    </div>
-    {method!=='straight' && !exercise.prescription?.fields && <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">{prescription.protocol==='hiit'?(prescription.metric==='cardio'?'Registre o tempo de cada tiro. Velocidade e distância são opcionais.':'Registre o tempo de execução de cada tiro.'):prescription.protocol==='tabata'?'Registre a duração e, se desejar, as repetições de cada rodada.':TRAINING_METHODS[method].help}</p>}
+    {!isIntervalFirst && (
+      <div className="flex flex-wrap gap-2 justify-between items-center">
+        <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">{headerBadge}</span>
+        {canReuse && <button type="button" onClick={()=>{
+          previousPatches.forEach((patch,i)=>{if(patch)onSetChange(i,patch);});
+        }} className="inline-flex gap-1 items-center rounded-lg px-2.5 py-1.5 text-[11px] border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800"><RotateCcw size={12}/> {prescription.metric==='load-reps'&&!exercise.prescription?.fields?'Usar cargas anteriores':'Usar referências anteriores'}</button>}
+      </div>
+    )}
+    {!isIntervalFirst && method!=='straight' && !exercise.prescription?.fields && <p className="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed">{TRAINING_METHODS[method].help}</p>}
     {prescription.tempo&&<p className="text-xs text-stone-500">Cadência prescrita: {prescription.tempo}</p>}
     {prescription.group&&<p className="text-xs font-medium text-teal-700 dark:text-teal-300">Grupo: {prescription.group} · siga a ordem indicada pelo personal.</p>}
     {prescription.microRestSeconds!==undefined&&segmentsVisible&&<p className="text-xs text-stone-500">Micropausa prescrita: {durationLabel(prescription.microRestSeconds)}</p>}
     {prescription.needsReview&&<p role="alert" className="text-xs text-amber-700 dark:text-amber-300">Confirme os intervalos no editor antes de iniciar o cronômetro.</p>}
     {prescription.sideMode==='per-side'&&<p className="text-xs text-stone-500">Registre cada lado nos detalhes da série.</p>}
     {prescription.stageTargets.length>0&&<p className="text-xs text-stone-500">Etapas: {prescription.stageTargets.join(' → ')}</p>}
-    {prescription.canTimer&&<ProtocolTimer exercise={exercise}/>}
+    {prescription.canTimer&&<ProtocolTimer exercise={exercise} completedRounds={entries.map(e=>e.completed)} onCompleteRound={i=>{if(!entries[i]?.completed)onToggleSet(i);}}/>}
     {exercise.methodNotes && <p className="text-xs text-stone-600 dark:text-zinc-300 leading-relaxed">Orientação do método: {exercise.methodNotes}</p>}
-    <MetricRows exercise={exercise} entries={entries} previous={previous} onSetChange={onSetChange} onToggleSet={onToggleSet}/>
-    {!previous && <p className="text-[11px] text-stone-500 dark:text-zinc-400">Sem treino anterior deste exercício. Registre suas séries para comparar na próxima vez.</p>}
+
+    {isIntervalFirst ? (
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap gap-2 items-center" role="group" aria-label={`Conclusão de ${prescription.rowName.toLowerCase()}s de ${exercise.name}`}>
+          {entries.map((entry,i)=>{
+            const label = prescription.rows[i]?.label || `${prescription.rowName.charAt(0)}${i+1}`;
+            const target = prescription.rows[i]?.target;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={()=>onToggleSet(i)}
+                aria-label={`${exercise.name}, ${i+1}ª série ${entry.completed?'concluída':'pendente'}`}
+                aria-pressed={entry.completed}
+                className={`min-h-11 px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  entry.completed
+                    ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-zinc-950 border-teal-700 dark:border-teal-500'
+                    : 'bg-white dark:bg-zinc-900 border-stone-200 dark:border-zinc-700 text-stone-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {entry.completed && <Check size={14}/>}
+                <span className="font-semibold">{label}</span>
+                {target && <span className={entry.completed?'opacity-85':'text-stone-500 dark:text-zinc-400'}>· {target}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={()=>setShowOptionalMetrics(v=>!v)}
+          aria-expanded={showOptionalMetrics || hasEnteredOptionalMetrics}
+          className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400 min-h-9"
+        >
+          {(showOptionalMetrics || hasEnteredOptionalMetrics)?<ChevronUp size={14}/>:<ChevronDown size={14}/>}
+          {(showOptionalMetrics || hasEnteredOptionalMetrics)?'Ocultar métricas opcionais':'Registrar métricas opcionais (tempo, velocidade, distância)'}
+        </button>
+        {(showOptionalMetrics || hasEnteredOptionalMetrics) && (
+          <MetricRows exercise={exercise} entries={entries} previous={previous} onSetChange={onSetChange} onToggleSet={onToggleSet}/>
+        )}
+      </div>
+    ) : (
+      <MetricRows exercise={exercise} entries={entries} previous={previous} onSetChange={onSetChange} onToggleSet={onToggleSet}/>
+    )}
+
+    {!previous && !isIntervalFirst && <p className="text-[11px] text-stone-500 dark:text-zinc-400">Sem treino anterior deste exercício. Registre suas séries para comparar na próxima vez.</p>}
     {<>
       <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} className="text-[11px] text-teal-700 dark:text-teal-400 font-semibold inline-flex items-center gap-1">{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>} {expanded?'Ocultar':'Detalhar'} {prescription.rowName.toLowerCase()}s (observações{segmentsVisible?', etapas':''})</button>
       {expanded && <div className="space-y-2 border-t border-stone-200 dark:border-zinc-800 pt-3">

@@ -53,7 +53,7 @@ export function ExerciseRow({
     <article
       className={`rounded-2xl border transition-colors ${
         isSelected
-          ? 'bg-white dark:bg-[#161619] border-teal-600/60 dark:border-teal-400/60'
+          ? 'bg-teal-50/35 dark:bg-teal-950/20 border-teal-600/75 dark:border-teal-400/75 shadow-xs'
           : isAllDone
           ? 'bg-stone-50/80 dark:bg-[#121214] border-stone-200/70 dark:border-zinc-800/70'
           : 'bg-white dark:bg-[#141416] border-stone-200/80 dark:border-zinc-800/90 hover:border-stone-300 dark:hover:border-zinc-700'
@@ -150,7 +150,7 @@ export function ExerciseRow({
             }`}
           >
             <Eye className="w-4 h-4" />
-            <span className="hidden sm:inline">Ver</span>
+            <span className="hidden sm:inline">{isSelected ? 'Em foco' : 'Ver'}</span>
           </button>
         </div>
 
