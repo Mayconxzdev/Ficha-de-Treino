@@ -58,7 +58,7 @@ try {
   await snapshot(app,'05-exercicio-criado');
 
   // Evolution is an overlay with tabs and a truthful, JSON-only backup label.
-  await app.getByRole('button',{name:/Evolução/}).first().click();
+  await app.getByRole('button',{name:'Abrir evolução e sincronização'}).click();
   await app.getByRole('dialog',{name:'Evolução e dados do treino'}).waitFor({timeout:10000});
   await app.getByRole('button',{name:/Nuvem e backup/}).click();
   await app.getByRole('button',{name:/Exportar ficha e histórico/}).waitFor({timeout:10000});
