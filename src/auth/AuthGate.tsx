@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Dumbbell, ShieldCheck, Cloud, LoaderCircle, AlertCircle } from 'lucide-react';
-import App from '../App';
 import { supabase } from '../cloud/supabase';
 import { readShareHash } from '../cloud/sharing';
 import { parseShareHash } from '../utils/shareLink';
-import { SharedAccessPage } from '../components/SharedAccessPage';
-import { LegacySharePage } from '../components/LegacySharePage';
 import {InstallApp} from '../pwa/InstallApp';
 import {readTrainerOfferHash} from '../trainer/trainerApi';
-import {TrainerOfferPage} from '../trainer/TrainerOfferPage';
+
+const App = lazy(() => import('../App'));
+const TrainerOfferPage = lazy(() => import('../trainer/TrainerOfferPage').then(m=>({default:m.TrainerOfferPage})));
+const SharedAccessPage = lazy(() => import('../components/SharedAccessPage').then(m=>({default:m.SharedAccessPage})));
+const LegacySharePage = lazy(() => import('../components/LegacySharePage').then(m=>({default:m.LegacySharePage})));
+const LazyScreen = ({children}:{children:React.ReactNode}) => <Suspense fallback={<div role="status" className="min-h-dvh bg-[#FAFAF9] dark:bg-[#0D0D0E] dark:text-zinc-100 grid place-items-center text-sm">Carregando sua ficha…</div>}>{children}</Suspense>;
 
 type AuthPhase = 'carregando' | 'desconectado' | 'conectado';
 
@@ -91,10 +93,10 @@ export default function AuthGate() {
     }
   }, [shareLink,trainerOffer]);
 
-  if(trainerOffer)return <TrainerOfferPage key={trainerOffer+'-'+(user?.id||'guest')} token={trainerOffer} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
-  if(shareLink)return <SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/>;
-  if(legacyShare)return <LegacySharePage plan={legacyShare.plan} onExit={exitShared}/>;
-  if (phase === 'conectado' && user) return <App key={user.id} userId={user.id} userEmail={user.email ?? ''} />;
+  if(trainerOffer)return <LazyScreen><TrainerOfferPage key={trainerOffer+'-'+(user?.id||'guest')} token={trainerOffer} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/></LazyScreen>;
+  if(shareLink)return <LazyScreen><SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/></LazyScreen>;
+  if(legacyShare)return <LazyScreen><LegacySharePage plan={legacyShare.plan} onExit={exitShared}/></LazyScreen>;
+  if (phase === 'conectado' && user) return <LazyScreen><App key={user.id} userId={user.id} userEmail={user.email ?? ''} /></LazyScreen>;
 
   return <main className="min-h-dvh bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-5 py-12 text-[#141413] dark:text-[#F4F4F3]">
     <div className="w-full max-w-md">
