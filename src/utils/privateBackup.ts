@@ -128,7 +128,7 @@ export async function restorePrivateBackup(archive:PhotoArchive, current:DiaryDo
     const old=currentById.get(m.id);
     if(!old)return m;
     const combined=[...new Set([...(old.photoPaths??[]),...(m.photoPaths??[])])];
-    if(combined.length>4)throw new Error('Uma avaliação tem mais de quatro fotos após a mesclagem. Nenhum arquivo foi importado.');
+    if(combined.length>500)throw new Error('Uma avaliação excede o limite de segurança de referências de fotos. Nenhum arquivo foi importado.');
     return {...m,...old,photoPaths:combined};
   });
   const merged=mergeDiaries(snapshot,current);
