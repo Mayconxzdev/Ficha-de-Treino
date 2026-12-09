@@ -38,7 +38,7 @@ export async function mediaUrlsForExercises(exercises:readonly WorkoutExercise[]
   if(m.gif&&(!m.local||m.photos.length<2))urls.add(m.gif);
   if(m.poster)urls.add(m.poster);
   if(m.video){urls.add(m.video);for(const frame of m.videoFrames)urls.add(frame);}
-  for(const p of m.photos)urls.add(p);
+  if(!m.video)for(const p of m.photos)urls.add(p);
   if(!m.gif&&!m.video&&m.match&&!['pendurada-passiva','rosca-scott-barra-h','mobilidade-ombro-bastao'].includes(m.match.id)){
    let illustration=resolveExerciseAnimation(ex);
    if(!illustration&&(m.match.id.startsWith('open:')||m.match.id.startsWith('gymgif:'))){

@@ -58,7 +58,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const videoAsset = syncAnimation ?? dynamicAnimation;
   const isSvgSequence = videoAsset?.format === 'svg-sequence';
   const original=resolveOriginalDemonstration(exercise);
-  const fromVideo=demo.photos.length===0&&demo.videoFrames.length>0;
+  const fromVideo=demo.videoFrames.length>0;
   const photoUrls=fromVideo?demo.videoFrames:demo.photos;
   const photosKey = photoUrls?.join('|') ?? '';
 
@@ -377,7 +377,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
             src={url}
             crossOrigin="anonymous"
             referrerPolicy="no-referrer"
-            alt={`${exercise.name} — ${photoStageLabel(step, total)}`}
+            alt={`${exercise.name} — ${(fromVideo ? 'Quadro '+(step+1) : photoStageLabel(step, total))}`}
             onLoad={() => setLoadedPhotos((prev) => ({ ...prev, [url]: true }))}
             onError={() => setFailedPhotos((prev) => ({ ...prev, [url]: true }))}
             className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${
@@ -388,7 +388,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 pb-2.5 pt-7 space-y-2">
           <div className="flex justify-between items-center gap-2">
             <span className="text-xs font-medium text-white tracking-tight">
-              {isStill ? (photoUrls.length>1?'Única posição disponível':'Posição estática') : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}
+              {isStill ? (photoUrls.length>1?'Única posição disponível':'Posição estática') : `${index + 1} / ${total} · ${(fromVideo ? 'Quadro '+(index+1) : photoStageLabel(index, total))}`}
             </span>
             <div className="flex gap-1.5 shrink-0">
               {!isStill && (
@@ -533,7 +533,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                   : 'border-neutral-200 dark:border-[#303030] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
-              {photoStageLabel(step, total)}
+              {(fromVideo ? 'Quadro '+(step+1) : photoStageLabel(step, total))}
             </button>
           ))}
         </div>
@@ -547,7 +547,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           <div className="mt-1.5 space-y-1 pl-2 border-l border-neutral-200 dark:border-[#303030]">
             <p>Confira se máquina, pegada e ângulo correspondem à sua prescrição.</p>
             <label className="flex gap-2 items-center"><input type="checkbox" checked={auto} onChange={e=>{setDemoAutoplay(e.target.checked);setAuto(e.target.checked)}}/> Reprodução automática ao abrir exercícios</label>
-            {gif && <p>Animação principal: <a href={GYM_GIF_SOURCE} target="_blank" rel="noopener noreferrer">ExerciseGymGifsDB v1.1.0</a>. Direitos das imagens pertencem aos respectivos autores. Uso autorizado segundo o responsável pelo projeto.</p>}
+            {gif && <p>Animação principal: <a href={GYM_GIF_SOURCE} target="_blank" rel="noopener noreferrer">ExerciseGymGifsDB v1.1.0</a>. Direitos das imagens pertencem aos respectivos autores. O repositório não concede direitos sobre os GIFs de terceiros.</p>}
             {hasSecondary && <p>Vídeo: <a href={SECONDARY_SOURCE} target="_blank" rel="noopener noreferrer">Workout Free Videos v2.0.0</a> (CC0).</p>}
             {hasMotion && !hasVideo && !hasGif && !hasSecondary && <p>Modelo 3D: <a href="https://github.com/hamedafzali/PixelWizardsGymMotion" target="_blank" rel="noopener noreferrer">PixelWizardsGymMotion</a> (MIT). Correspondência por movimento e equipamento.</p>}
             {hasVideo && videoAsset && !hasGif && !hasSecondary && (
