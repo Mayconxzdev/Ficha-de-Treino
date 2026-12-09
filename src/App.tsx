@@ -51,7 +51,6 @@ import {
   calculateSplitProgress,
   getExerciseProgress,
   toggleSetCompletion,
-  updateExerciseWeight,
   updateSetProgress,
 } from './utils/workoutLogic';
 
@@ -457,18 +456,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       }
     },
     [startRest, activeSplit, isSharedView, ownPlan, progressMap]
-  );
-
-  const handleWeightChange = useCallback(
-    (exercise: WorkoutExercise, weight: string) => {
-      if (!activeSplit) return;
-      if (isSharedView) {
-        dispatchTracking({ type: 'SET_PROGRESS_MAP', progressMap: updateExerciseWeight(progressMap, exercise, weight) });
-      } else {
-        dispatchTracking({ type: 'UPDATE_WEIGHT', plan: ownPlan, split: activeSplit, exercise, weight });
-      }
-    },
-    [activeSplit, isSharedView, ownPlan, progressMap]
   );
 
   const handleSetChange = useCallback(
@@ -1074,9 +1061,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                               onToggleSet={(setIdx) =>
                                 handleToggleSet(exercise, setIdx)
                               }
-                              onWeightChange={(val) =>
-                                handleWeightChange(exercise, val)
-                              }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
                               previous={lastExerciseSet(exercise)}
                             />
@@ -1110,9 +1094,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                               onToggleSet={(setIdx) =>
                                 handleToggleSet(exercise, setIdx)
                               }
-                              onWeightChange={(val) =>
-                                handleWeightChange(exercise, val)
-                              }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
                               previous={lastExerciseSet(exercise)}
                             />
@@ -1142,9 +1123,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                               onToggleSet={(setIdx) =>
                                 handleToggleSet(exercise, setIdx)
                               }
-                              onWeightChange={(val) =>
-                                handleWeightChange(exercise, val)
-                              }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
                               previous={lastExerciseSet(exercise)}
                             />
@@ -1170,9 +1148,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                   selectedIndex={activeSplit.exercises.findIndex((e) => e.id === selectedExercise.id)}
                   totalExercises={activeSplit.exercises.length}
                   onStartRest={startRest}
-                  onWeightChange={(val) =>
-                    handleWeightChange(selectedExercise, val)
-                  }
                   onEdit={isSharedView ? undefined : () => setEditingExerciseId(selectedExercise.id)}
                   onMoveUp={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, -1)}
                   onMoveDown={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, 1)}
@@ -1208,9 +1183,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
               exercise={selectedExercise}
               progress={getExerciseProgress(progressMap, selectedExercise)}
               onStartRest={startRest}
-              onWeightChange={(val) =>
-                handleWeightChange(selectedExercise, val)
-              }
               onEdit={isSharedView ? undefined : () => setEditingExerciseId(selectedExercise.id)}
               onMoveUp={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, -1)}
               onMoveDown={isSharedView ? undefined : () => handleMoveExercise(selectedExercise.id, 1)}

@@ -103,6 +103,10 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 - **Objetivo:** Push da branch, abertura de PR, CI verde e confirmação do deploy no Netlify (`https://treinoficha.netlify.app/`).
 - **Próximo passo exato:** Abrir/atualizar o Pull Request da branch `feat/missao-definitiva-treinoficha` para `main` no GitHub, conferir o CI/Deploy Preview e realizar o merge após revisão (`gh`/`netlify` CLIs não estão instalados neste ambiente).
 
-## Missão M — Documentação e continuidade
-- **Estado:** `Validada`
-- **Objetivo:** Atualizar `README.md`, `THIRD_PARTY_NOTICES.md`, `docs/CATALOGO_E_SUSTENTABILIDADE.md` e `docs/ESTADO_DO_PROJETO.md` fiéis ao estado real do código e das verificações.
+## Consolidação de animações anatômicas e catálogo completo (`feat/animations-and-full-catalog`)
+- **Estado:** `Validada` (branch `feat/animations-and-full-catalog` após merge do PR #10 em `main`)
+- **Entregas realizadas:**
+  - **Animações anatômicas licenciadas (`src/data/exerciseMedia.ts`, `src/components/ExerciseVisualStage.tsx`, `src/components/ExerciseRow.tsx`, `src/data/catalogSources.ts`):** `97` sequências anatômicas em 3 quadros SVG (`bryllim/workout-guide@aac599224` / Everkinetic CC BY-SA 4.0) ativadas com alternância `Animação` / `Passo a passo`, reprodução ping-pong (`1×` / `0,5×`), pausa automática fora da aba/movimento reduzido, adaptação claro/escuro e atribuição CC BY-SA 4.0 na interface, além de resolução sob demanda para exercícios `open:*`.
+  - **Catálogo ampliado em PT-BR (`src/data/extendedCatalog.ts`):** pareamento de `free-exercise-db` (`Unlicense`) com `gugeldev/exercicios-bd-ptbr@6bb9118e4` (`CC0-1.0`, `873` traduções) mantendo aliases em inglês para busca bilíngue.
+  - **Limpeza de código morto:** remoção de `onWeightChange` / `handleWeightChange` não utilizados em `App.tsx`, `ExerciseDetailPanel.tsx`, `ExerciseRow.tsx`, `SharedAccessPage.tsx`, `TrainerWorkspace.tsx` e `TrainerOfferPage.tsx`, e remoção de `getExerciseGifUrl` de `ExerciseRow.tsx`.
+- **Evidências recentes:** `npm run lint`, `npm test` (`188/188`), `npm run build`, `npm run verify:pwa` (`29` assets, `20` arquivos em assets), `npm run verify:bundle` (`Entrada JS 583.5 KiB / 167.4 KiB gzip`, `CSS 58.8 KiB`), `catalog-health.mjs`, `check-curated-media.ts` (`203` fotos, `97` animações, `873` traduções PT-BR, `0` ausentes), `npm audit --omit=dev` (`0` vulnerabilidades) e `scripts/e2e-smoke.mjs` (`QA OK`) + inspeção visual em Edge (`Supino reto com barra` animado e busca `"Abdominal 3/4"` no acervo de `834` exercícios).

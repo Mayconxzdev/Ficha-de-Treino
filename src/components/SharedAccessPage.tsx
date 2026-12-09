@@ -193,7 +193,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
               })}
           </section>
           <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto no-scrollbar" aria-label="Demonstração visual do exercício selecionado">
-            {selectedExercise?<ExerciseDetailPanel key={selectedExercise.id} exercise={selectedExercise} progress={visibleProgress(selectedExercise)} readOnly onStartRest={()=>{}} onWeightChange={()=>{}}
+            {selectedExercise?<ExerciseDetailPanel key={selectedExercise.id} exercise={selectedExercise} progress={visibleProgress(selectedExercise)} readOnly onStartRest={()=>{}}
               onEdit={canEdit?()=>setEditing(selectedExercise):undefined}
               onMoveUp={canEdit?()=>void moveExercise(selectedExercise.id,-1):undefined}
               onMoveDown={canEdit?()=>void moveExercise(selectedExercise.id,1):undefined}
@@ -225,7 +225,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
     </main>
     {mobileDetailOpen&&selectedExercise&&tab==='ficha'&&<div className="fixed inset-0 z-50 lg:hidden flex items-end bg-black/55" role="dialog" aria-modal="true" aria-label={`Execução de ${selectedExercise.name}`} onClick={e=>{if(e.target===e.currentTarget)setMobileDetailOpen(false);}}>
       <div className="w-full rounded-t-3xl overflow-hidden bg-white dark:bg-[#141416] border-t border-stone-200 dark:border-zinc-800">
-        <ExerciseDetailPanel key={selectedExercise.id} exercise={selectedExercise} progress={visibleProgress(selectedExercise)} readOnly isSheet onStartRest={()=>{}} onWeightChange={()=>{}} onCloseMobile={()=>setMobileDetailOpen(false)} onEdit={canEdit?()=>{setMobileDetailOpen(false);setEditing(selectedExercise);}:undefined}/>
+        <ExerciseDetailPanel key={selectedExercise.id} exercise={selectedExercise} progress={visibleProgress(selectedExercise)} readOnly isSheet onStartRest={()=>{}} onCloseMobile={()=>setMobileDetailOpen(false)} onEdit={canEdit?()=>{setMobileDetailOpen(false);setEditing(selectedExercise);}:undefined}/>
       </div>
     </div>}
     {canEdit&&editing&&<EditExerciseModal key={editing.id} exercise={editing} onSave={ex=>void handleEdit(ex)} onClose={()=>setEditing(null)}/>}

@@ -38,3 +38,26 @@ test('source with unknown equipment cannot be presented as a verified visual', (
 test('curated catalog has stable IDs and safe image paths', () => {
   assert.deepEqual(catalogIssues(EXERCISE_CATALOG), []);
 });
+
+test('extended catalog pairs PT-BR translation with free-exercise-db images and English alias', () => {
+  const converted = convertOpenExercise(
+    {
+      id: '3_4_Sit-Up',
+      name: '3/4 Sit-Up',
+      equipment: 'body only',
+      primaryMuscles: ['abdominals'],
+      images: ['3_4_Sit-Up/0.jpg', '3_4_Sit-Up/1.jpg'],
+      instructions: ['Lie down on the floor.'],
+    },
+    {
+      id: '3_4_Sit-Up',
+      name: 'Abdominal 3/4',
+      instructions: ['Deite-se no chão com os joelhos flexionados.'],
+    }
+  );
+  assert.ok(converted);
+  assert.equal(converted.name, 'Abdominal 3/4');
+  assert.equal(converted.englishName, '3/4 Sit-Up');
+  assert.deepEqual(converted.aliases, ['3/4 Sit-Up']);
+  assert.deepEqual(converted.steps, ['Deite-se no chão com os joelhos flexionados.']);
+});

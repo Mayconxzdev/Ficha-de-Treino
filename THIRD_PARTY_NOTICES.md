@@ -6,15 +6,20 @@ conteúdo de terceiros hospedados fora deste repositório.
 
 | Fonte | Como é usada | Estado da licença |
 |---|---|---|
-| yuhonas/free-exercise-db | Fotos e dados por consulta no navegador | Unlicense, base principal |
+| yuhonas/free-exercise-db | Fotos e catálogo ampliado sob demanda (`1932bd844`) | Unlicense (domínio público) |
+| gugeldev/exercicios-bd-ptbr | Nomes e instruções em PT-BR pareados 1:1 com `free-exercise-db` (`6bb9118`) | CC0-1.0 (domínio público) |
+| bryllim/workout-guide (Everkinetic) | Sequências anatômicas monocromáticas em 3 quadros SVG (`aac5992`, atribuição na interface) | MIT (código) · CC BY-SA 4.0 (SVGs anatômicos Everkinetic / Bryl Lim) |
 | JahelCuadrado/ExerciseGymGifsDB | Fonte histórica investigada (`v1.1.0`); não renderizada | Autor declara não possuir direitos (ativos originados em bibliotecas comerciais como Gym Visual); redistribuição vetada |
-| wger (`wger.de`) | Não renderizada; vídeos com pessoas reais excluídos por política anatômica (`VERIFIED_ANATOMICAL_ANIMATIONS = {}`) | CC-BY-SA 4.0 nos vídeos humanos; sem animações anatômicas equivalentes abertas |
+| wger (`wger.de`) | Não renderizada; vídeos com pessoas reais excluídos por política anatômica | CC-BY-SA 4.0 nos vídeos humanos; substituída por SVGs anatômicos licenciados |
 | kinetic-place/exercises-db | Fonte candidata de instruções, NÃO importada automaticamente | Texto e guias MIT; vídeos possuem direitos/licenças separados |
 | RepDB/exercise-dataset / hasaneyldrm/exercises-dataset | Pesquisa; NÃO importada automaticamente | JSON aberto / mídias comerciais ou com restrições específicas de republicação |
 | AssiamahS/opengym3d / shlomorsh/desk-break | Pesquisa de pipeline 3D futuro; NÃO integrado no cliente | MIT / CC0 (requer renderização 2D anatômica dedicada com destaque muscular para manter leveza no PWA) |
 
 URLs:
 - https://github.com/yuhonas/free-exercise-db
+- https://github.com/gugeldev/exercicios-bd-ptbr
+- https://github.com/bryllim/workout-guide
+- https://github.com/everkinetic/data
 - https://github.com/JahelCuadrado/ExerciseGymGifsDB
 - https://github.com/wger-project/wger
 - https://github.com/kinetic-place/exercises-db

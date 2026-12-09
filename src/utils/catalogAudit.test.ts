@@ -55,15 +55,25 @@ test('default plan Treino B close-grip pulldown resolves demonstration and legac
  assert.equal(matchCatalogExercise('Puxada fechada na máq.')?.id,'puxada-triangulo');
  assert.equal(matchCatalogExercise('Puxada fechada na máquina')?.id,'puxada-triangulo');
 });
-test('anatomical animation registry excludes unverified or live-action videos until rights-cleared anatomical assets exist',()=>{
- for(const [id,asset] of Object.entries(VERIFIED_EXERCISE_VIDEOS)){
+test('anatomical animation registry uses verified rights-cleared SVG sequences with equipment safety',()=>{
+ const entries=Object.entries(VERIFIED_EXERCISE_VIDEOS);
+ assert.ok(entries.length>=80,`Expected broad anatomical animation coverage, got ${entries.length}`);
+ for(const [id,asset] of entries){
   const tpl=findCatalogExerciseById(id);
   assert.ok(tpl,`Animation maps to missing template: ${id}`);
   assert.equal(asset.kind,'anatomical');
-  assert.equal(asset.equipment,tpl.equipment);
-  assert.ok(asset.author && asset.license && asset.licenseUrl);
+  assert.equal(asset.format,'svg-sequence');
+  assert.equal(asset.frameUrls.length,3);
+  assert.ok(asset.author && asset.license==='CC-BY-SA 4.0' && asset.licenseUrl);
  }
- assert.equal(resolveExerciseVideo({name:'Supino reto com barra',templateId:'supino-reto-barra',equipment:'Barra'}),null);
+ assert.equal(resolveExerciseVideo({name:'Supino reto com barra',templateId:'supino-reto-barra',equipment:'Barra'})?.slug,'bench-press');
+ assert.equal(resolveExerciseVideo({name:'Abdominal canoa',templateId:'abdominal-canoa',equipment:'Peso corporal'})?.slug,'hollow-body-hold');
+ assert.equal(resolveExerciseVideo({name:'Kettlebell Swing',templateId:'kettlebell-swing',equipment:'Kettlebell'})?.slug,'kettlebell-swing');
+ assert.equal(resolveExerciseVideo({name:'Burpee',templateId:'burpee',equipment:'Peso corporal'})?.slug,'burpee');
+ assert.equal(resolveExerciseVideo({name:'Polichinelo',templateId:'polichinelo',equipment:'Peso corporal'})?.slug,'jumping-jack');
+ assert.equal(resolveExerciseVideo({name:'Agachamento sumô',templateId:'agachamento-sumo',equipment:'Halteres'})?.slug,'dumbbell-sumo-squat');
+ // Intentional omissions and mismatched equipment remain null
+ assert.equal(resolveExerciseVideo({name:'Rosca Scott HBH',templateId:'rosca-scott-barra-h',equipment:'Barra H'}),null);
  assert.equal(resolveExerciseVideo({name:'Agachamento livre',templateId:'agachamento-livre',equipment:'Kettlebell'}),null);
 });
 test('semantic catalog audit: no cross-movement reused photos and corrected T-Bar/Arnold/EZ/Machine mappings hold',()=>{

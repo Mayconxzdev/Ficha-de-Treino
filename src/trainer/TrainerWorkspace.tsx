@@ -410,7 +410,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
               </div>
 
               <aside>
-                {activeExercise?<ExerciseDetailPanel key={activeExercise.id} exercise={activeExercise} progress={getExerciseProgress({},activeExercise)} selectedIndex={activeExerciseIndex>=0?activeExerciseIndex:undefined} totalExercises={split.exercises.length} readOnly onStartRest={()=>{}} onWeightChange={()=>{}}/>:<div className="rounded-xl p-5 border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 dark:text-neutral-400">Selecione um exercício para conferir a execução.</div>}
+                {activeExercise?<ExerciseDetailPanel key={activeExercise.id} exercise={activeExercise} progress={getExerciseProgress({},activeExercise)} selectedIndex={activeExerciseIndex>=0?activeExerciseIndex:undefined} totalExercises={split.exercises.length} readOnly onStartRest={()=>{}}/>:<div className="rounded-xl p-5 border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 dark:text-neutral-400">Selecione um exercício para conferir a execução.</div>}
               </aside>
             </div>}
           </>}

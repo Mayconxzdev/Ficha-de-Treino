@@ -11,7 +11,7 @@ Organize treinos de musculação, registre séries e acompanhe seu progresso sem
 ## Para quem treina
 
 - Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo TreinoFicha ou reconheça um PDF escaneado no próprio aparelho.
-- Consulte demonstrações verificadas por fotografias passo a passo em domínio público, com instruções em português e política estrita que bloqueia demonstrações incorretas ou vídeos sem origem anatômica licenciada.
+- Consulte demonstrações em dois modos (**Animação** anatômica contínua em SVG via `workout-guide` / Everkinetic CC BY-SA 4.0 e **Passo a passo** por fotografias em domínio público via `free-exercise-db`), com busca ampliada de mais de 800 exercícios traduzidos para português brasileiro (`exercicios-bd-ptbr`, CC0-1.0) e política estrita que bloqueia demonstrações incorretas.
 - Registre rapidamente séries, carga, repetições, tempo, descanso e observações direto na ficha: cada série marcada salva automaticamente a sessão no histórico (sem botão Finalizar), preservando cargas anteriores para a próxima execução e suportando HIIT, Tabata e protocolos intervalados.
 - Acesse a área pessoal **Eu** (`Minha evolução`, `Medidas e fotos`, `Minha ficha`, `Backup e sincronização`, `Instalar aplicativo`, `Preferências` e `Sair da conta`) para acompanhar seu progresso ou baixar sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco, uma divisão por página).
 - Entre com Google, sincronize entre aparelhos e continue registrando localmente quando estiver sem internet.

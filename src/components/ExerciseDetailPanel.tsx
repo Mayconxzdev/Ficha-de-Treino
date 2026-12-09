@@ -17,7 +17,6 @@ interface ExerciseDetailPanelProps {
   selectedIndex?: number;
   totalExercises?: number;
   onStartRest: (seconds: number, exerciseName: string) => void;
-  onWeightChange: (weight: string) => void;
   onEdit?: () => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;

@@ -4,7 +4,7 @@ import {
   resolveCatalogVisual,
   getExerciseImageUrls,
 } from '../data/exerciseCatalog';
-import { getExerciseGifUrl } from '../data/exerciseGifs';
+import { resolveExerciseAnimation } from '../data/exerciseMedia';
 import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
 import {getPrescription,prescriptionHeadline,recoveryHeadline,durationLabel} from '../utils/trainingPrescription';
 import { SetTracker } from './SetTracker';
@@ -20,7 +20,6 @@ interface ExerciseRowProps {
   onSelect: () => void;
   onEdit?: () => void;
   onToggleSet?: (setIndex: number) => void;
-  onWeightChange?: (weight: string) => void;
   onSetChange?: (index: number, patch: Partial<SetEntry>) => void;
   readOnly?: boolean;
   showSharedLoads?: boolean;
@@ -47,7 +46,7 @@ export function ExerciseRow({
   const matched = resolveCatalogVisual(exercise);
   const liveImagePaths = matched?.imagePaths;
   const thumbUrls = getExerciseImageUrls(liveImagePaths);
-  const gifUrl = matched && !thumbUrls ? getExerciseGifUrl(exercise) : null;
+  const svgThumbUrl = matched && !thumbUrls ? resolveExerciseAnimation(exercise)?.url : null;
 
   return (
     <article
@@ -69,11 +68,7 @@ export function ExerciseRow({
             className="flex items-start gap-3 text-left min-w-0 flex-1 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 dark:focus-visible:outline-neutral-100 rounded-lg"
           >
             {/* Compact visual thumbnail */}
-            <div
-              className={`w-12 h-12 rounded-xl overflow-hidden border border-stone-200/80 dark:border-zinc-800 shrink-0 flex items-center justify-center ${
-                gifUrl ? 'bg-white' : 'bg-stone-100 dark:bg-zinc-900'
-              }`}
-            >
+            <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200/80 dark:border-zinc-800 shrink-0 flex items-center justify-center bg-stone-100 dark:bg-zinc-900">
               {thumbUrls ? (
                 <img
                   src={thumbUrls[0]}
@@ -82,13 +77,13 @@ export function ExerciseRow({
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
-              ) : gifUrl ? (
+              ) : svgThumbUrl ? (
                 <img
-                  src={gifUrl}
+                  src={svgThumbUrl}
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-0.5"
+                  className="w-full h-full object-contain p-1.5 invert dark:invert-0"
                 />
               ) : (
                 <span className="font-mono text-xs font-medium text-stone-500 dark:text-zinc-400 tabular-nums">

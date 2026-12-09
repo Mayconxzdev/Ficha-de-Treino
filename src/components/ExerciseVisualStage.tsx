@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Gauge, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCatalog';
-import { resolveExerciseVideo } from '../data/exerciseMedia';
+import {
+  loadWorkoutGuideIndex,
+  resolveExerciseAnimation,
+  type AnatomicalAnimationAsset,
+} from '../data/exerciseMedia';
 import type { WorkoutExercise } from '../types/workout';
 import { photoStageLabel, nextPhotoFrame } from '../utils/photoSequence';
 
@@ -9,17 +13,22 @@ interface ExerciseVisualStageProps {
   exercise: WorkoutExercise;
 }
 
+const SVG_PING_PONG = [0, 1, 2, 1] as const;
+
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Unified visual stage supporting rights-cleared continuous video ("Animação")
+/** Unified visual stage supporting rights-cleared anatomical animations ("Animação")
  * and verified step-by-step photographs ("Passo a passo").
  */
 export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
   const matched = resolveCatalogVisual(exercise);
-  const videoAsset = resolveExerciseVideo(exercise);
+  const syncAnimation = resolveExerciseAnimation(exercise);
+  const [dynamicAnimation, setDynamicAnimation] = useState<AnatomicalAnimationAsset | null>(null);
+  const videoAsset = syncAnimation ?? dynamicAnimation;
+  const isSvgSequence = videoAsset?.format === 'svg-sequence';
   const photoUrls = getExerciseImageUrls(matched?.imagePaths);
   const photosKey = photoUrls?.join('|') ?? '';
 
@@ -28,6 +37,7 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(() => !prefersReducedMotion());
   const [videoSlow, setVideoSlow] = useState(false);
+  const [svgStep, setSvgStep] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
   const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
@@ -53,12 +63,27 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
   const effectiveMode: 'animation' | 'photos' = mode === 'animation' && hasVideo ? 'animation' : 'photos';
 
   useEffect(() => {
+    setDynamicAnimation(null);
+    if (syncAnimation) return;
+    let cancelled = false;
+    void loadWorkoutGuideIndex().then((index) => {
+      if (cancelled) return;
+      const found = resolveExerciseAnimation(exercise, index);
+      if (found) setDynamicAnimation(found);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [exercise.id, exercise.name, exercise.equipment, exercise.templateId, syncAnimation]);
+
+  useEffect(() => {
     const reduced = prefersReducedMotion();
     setMode(videoAsset ? 'animation' : 'photos');
     setVideoReady(false);
     setVideoFailed(false);
     setVideoPlaying(!reduced);
     setVideoSlow(false);
+    setSvgStep(0);
     setPhotoSlow(false);
     setExpanded(false);
     setFailedPhotos({});
@@ -68,6 +93,31 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
     setPhotoPlaying(!reduced);
     startedAt.current = Date.now();
   }, [exercise.id, videoAsset?.url, photosKey]);
+
+  // Preload 3-frame anatomical SVG sequence only for the active exercise
+  useEffect(() => {
+    if (!videoAsset || !isSvgSequence || !videoAsset.frameUrls.length) return;
+    let cancelled = false;
+    let failedCount = 0;
+    for (const [idx, frameUrl] of videoAsset.frameUrls.entries()) {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        if (!cancelled && idx === 0) setVideoReady(true);
+      };
+      img.onerror = () => {
+        failedCount += 1;
+        if (!cancelled && failedCount >= videoAsset.frameUrls.length) {
+          setVideoFailed(true);
+          setMode('photos');
+        }
+      };
+      img.src = frameUrl;
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [videoAsset, isSvgSequence]);
 
   // Preload verified photos only for the currently selected exercise
   useEffect(() => {
@@ -90,8 +140,20 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photosKey]);
 
+  // Sync SVG sequence ping-pong playback
+  useEffect(() => {
+    if (!isSvgSequence || effectiveMode !== 'animation' || !videoPlaying) return;
+    const intervalMs = videoSlow ? 1040 : 520;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      setSvgStep((prev) => (prev + 1) % SVG_PING_PONG.length);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [isSvgSequence, effectiveMode, videoPlaying, videoSlow]);
+
   // Sync video playback speed, pause/play, and visibility throttling
   useEffect(() => {
+    if (isSvgSequence) return;
     const el = expanded ? expandedVideoRef.current : videoRef.current;
     const other = expanded ? videoRef.current : expandedVideoRef.current;
     if (other) other.pause();
@@ -102,7 +164,7 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
     } else {
       el.pause();
     }
-  }, [effectiveMode, videoPlaying, videoSlow, expanded, videoReady]);
+  }, [isSvgSequence, effectiveMode, videoPlaying, videoSlow, expanded, videoReady]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -154,6 +216,11 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
   };
 
   const replayVideo = () => {
+    if (isSvgSequence) {
+      setSvgStep(0);
+      setVideoPlaying(true);
+      return;
+    }
     const el = expanded ? expandedVideoRef.current : videoRef.current;
     if (el) {
       el.currentTime = 0;
@@ -162,10 +229,15 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
     setVideoPlaying(true);
   };
 
+  const activeSvgIndex = videoAsset?.frameUrls.length
+    ? SVG_PING_PONG[svgStep % SVG_PING_PONG.length] % videoAsset.frameUrls.length
+    : 0;
+  const activeSvgUrl = videoAsset?.frameUrls[activeSvgIndex] ?? videoAsset?.url ?? '';
+
   const renderVideoStage = (isLightbox = false) =>
     videoAsset ? (
       <div
-        className={`relative w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-[#303030] ${
+        className={`relative w-full overflow-hidden rounded-2xl bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-[#303030] ${
           isLightbox ? 'max-h-[75dvh] aspect-video' : 'aspect-[4/3]'
         }`}
         data-testid={isLightbox ? 'video-lightbox' : 'video-stage'}
@@ -173,23 +245,38 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
         {!videoReady && !videoFailed && !photoUrls?.[0] && (
           <div className="absolute inset-0 animate-pulse bg-neutral-100 dark:bg-neutral-900" aria-hidden="true" />
         )}
-        <video
-          ref={isLightbox ? expandedVideoRef : videoRef}
-          src={videoAsset.url}
-          poster={photoUrls?.[0]}
-          muted
-          loop
-          playsInline
-          autoPlay={!prefersReducedMotion()}
-          preload="metadata"
-          aria-label={`Animação de execução de ${exercise.name}`}
-          onLoadedData={() => setVideoReady(true)}
-          onError={() => {
-            setVideoFailed(true);
-            setMode('photos');
-          }}
-          className="h-full w-full object-contain"
-        />
+        {isSvgSequence ? (
+          <img
+            src={activeSvgUrl}
+            alt={`Animação anatômica de ${exercise.name}`}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onLoad={() => setVideoReady(true)}
+            onError={() => {
+              setVideoFailed(true);
+              setMode('photos');
+            }}
+            className="h-full w-full object-contain p-4 pb-12 invert dark:invert-0 select-none"
+          />
+        ) : (
+          <video
+            ref={isLightbox ? expandedVideoRef : videoRef}
+            src={videoAsset.url}
+            poster={photoUrls?.[0]}
+            muted
+            loop
+            playsInline
+            autoPlay={!prefersReducedMotion()}
+            preload="metadata"
+            aria-label={`Animação de execução de ${exercise.name}`}
+            onLoadedData={() => setVideoReady(true)}
+            onError={() => {
+              setVideoFailed(true);
+              setMode('photos');
+            }}
+            className="h-full w-full object-contain"
+          />
+        )}
         {!videoReady && !videoFailed && (
           <span className="absolute top-2.5 left-2.5 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white">
             Carregando animação…
@@ -401,16 +488,17 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
         </div>
       )}
 
-      {matched && (
+      {(matched || videoAsset) && (
         <details className="text-[11px] text-neutral-500 dark:text-neutral-400">
           <summary className="cursor-pointer hover:text-neutral-800 dark:hover:text-neutral-200">
-            Créditos e conferência da variação ({matched.name} · {matched.equipment})
+            Créditos e conferência da variação ({matched?.name ?? exercise.name} ·{' '}
+            {matched?.equipment ?? exercise.equipment ?? 'Livre'})
           </summary>
           <div className="mt-1.5 space-y-1 pl-2 border-l border-neutral-200 dark:border-[#303030]">
             <p>Confira se máquina, pegada e ângulo correspondem à sua prescrição.</p>
             {videoAsset && (
               <p>
-                Animação: {videoAsset.author} ·{' '}
+                Animação anatômica: {videoAsset.author} ·{' '}
                 <a
                   href={videoAsset.licenseUrl}
                   target="_blank"
