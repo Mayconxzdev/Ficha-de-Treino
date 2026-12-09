@@ -10,23 +10,58 @@ const MEDIA_LIMIT = 400;
 const mediaHosts = [
  ['https://cdn.jsdelivr.net','/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/', /^[a-z0-9-]+\/[a-z0-9-]+\.gif$/],
  ['https://raw.githubusercontent.com','/yuhonas/free-exercise-db/1932bd844ae839ec2d9bcdc95be43f49636ee0d4/exercises/', /^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i],
+ ['https://cdn.jsdelivr.net','/gh/bryllim/workout-guide@aac599224bb9780305239607ef98540b7e0ce389/packages/workout-guide/', /^(manifest\.json|assets\/[a-z0-9-]+\/frame-[123]\.svg)$/],
 ];
 function publicMedia(url) {
  if(url.search||url.hash||url.pathname.includes('..'))return false;
- if(url.origin===self.location.origin)return /^\/demonstracoes\/(?:animation-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-still)?\.webp|secondary-v2\/[a-z0-9-]+\.(?:mp4|jpg))$/.test(url.pathname);
+ if(url.origin===self.location.origin)return /^\/demonstracoes\/(?:animation-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-still)?\.webp|gif-v1\/[a-z0-9-]+\/[a-z0-9-]+\.webp|secondary-v2\/[a-z0-9-]+\.(?:mp4|jpg))$/.test(url.pathname);
  return mediaHosts.some(([origin,prefix,pattern])=>url.origin===origin&&url.pathname.startsWith(prefix)&&pattern.test(url.pathname.slice(prefix.length)));
 }
-async function serveMedia(url) {
+const MAX_MEDIA_BYTES=12*1024*1024;
+function mediaContentType(url,response) {
+ const type=(response.headers.get('content-type')||'').toLowerCase();
+ if(url.pathname.endsWith('/manifest.json'))return type.startsWith('application/json');
+ if(url.pathname.endsWith('.mp4'))return type.startsWith('video/mp4');
+ return type.startsWith('image/');
+}
+// Native HTML video requests byte ranges. Reuse a full cached response offline,
+// never store a partial response as if it were a complete file.
+async function mediaRange(response,range) {
+ const bytes=await response.arrayBuffer();
+ const size=bytes.byteLength;
+ const match=/^bytes=(\d*)-(\d*)$/.exec(range);
+ const invalid=()=>new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size,'Accept-Ranges':'bytes'}});
+ if(!match||(!match[1]&&!match[2])||!size)return invalid();
+ const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+ const end=match[1]?(match[2]?Math.min(size-1,Number(match[2])):size-1):size-1;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=size||end<start)return invalid();
+ const headers=new Headers(response.headers);
+ headers.delete('content-encoding');headers.delete('transfer-encoding');
+ headers.set('Content-Range','bytes '+start+'-'+end+'/'+size);
+ headers.set('Content-Length',String(end-start+1));headers.set('Accept-Ranges','bytes');
+ return new Response(bytes.slice(start,end+1),{status:206,headers});
+}
+async function serveMedia(url,request) {
  const cache=await caches.open(MEDIA_CACHE);
  const canonical=new Request(url.href,{mode:url.origin===self.location.origin?'same-origin':'cors',credentials:'omit',referrerPolicy:'no-referrer'});
  const cached=await cache.match(canonical);
- if(cached)return cached;
+ const range=request.headers.get('range');
+ if(cached&&cached.status===200)return range?mediaRange(cached,range):cached;
+ // Stream an uncached video; offline preparation fetches the full response separately.
+ if(range)return fetch(new Request(canonical,{headers:{Range:range}}));
  const response=await fetch(canonical);
- const type=response.headers.get('content-type')||'';
- if(response.ok&&(type.startsWith('image/')||type.startsWith('video/'))){
+ if(response.status===200&&mediaContentType(url,response)){
   const size=Number(response.headers.get('content-length')||0);
-  if(size<=12*1024*1024){
-   try{await cache.put(canonical,response.clone());const keys=await cache.keys();for(const old of keys.slice(0,Math.max(0,keys.length-MEDIA_LIMIT)))await cache.delete(old)}catch{/* quota: online response remains usable */}
+  if(Number.isFinite(size)&&size<=MAX_MEDIA_BYTES){
+   try{
+    // Unknown Content-Length must not bypass the actual size limit.
+    if(!size){
+     const blob=await response.clone().blob();
+     if(blob.size>MAX_MEDIA_BYTES)return response;
+    }
+    await cache.put(canonical,response.clone());
+    const keys=await cache.keys();for(const old of keys.slice(0,Math.max(0,keys.length-MEDIA_LIMIT)))await cache.delete(old)
+   }catch{/* quota: online response remains usable */}
   }
  }
  return response;
@@ -50,7 +85,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   // Public media never accesses Supabase, credentials, or arbitrary external URLs.
-  if(publicMedia(url)&&!request.headers.has('range')&&(request.mode==='cors'||url.origin===self.location.origin)){event.respondWith(serveMedia(url));return;}
+  if(publicMedia(url)&&(request.mode==='cors'||url.origin===self.location.origin)){event.respondWith(serveMedia(url,request));return;}
   if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => response.ok ? response : caches.match('/').then(cached => cached || response)).catch(() => caches.match('/')));

@@ -56,7 +56,9 @@ export function usePlanMediaOffline(plan:WorkoutPlan){
   const timer=window.setTimeout(run,1500);
   navigator.serviceWorker.addEventListener('controllerchange',run);
   window.addEventListener('online',run);
-  return()=>{window.clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',run);window.removeEventListener('online',run);abortRef.current?.abort()};
+  const markOffline=()=>void prepare(false);
+  window.addEventListener('offline',markOffline);
+  return()=>{window.clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',run);window.removeEventListener('online',run);window.removeEventListener('offline',markOffline);abortRef.current?.abort()};
  },[signature,prepare]);
  return {status,prepare:()=>void prepare(true)};
 }
