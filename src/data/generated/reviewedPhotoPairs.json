@@ -1,0 +1,326 @@
+{
+  "abs/barbell-press-sit-up": [
+    "Press_Sit-Up/0.jpg",
+    "Press_Sit-Up/1.jpg"
+  ],
+  "abs/barbell-seated-twist": [
+    "Seated_Barbell_Twist/0.jpg",
+    "Seated_Barbell_Twist/1.jpg"
+  ],
+  "abs/cable-standing-lift": [
+    "Standing_Cable_Lift/0.jpg",
+    "Standing_Cable_Lift/1.jpg"
+  ],
+  "abs/hip-raise-bent-knee": [
+    "Bent-Knee_Hip_Raise/0.jpg",
+    "Bent-Knee_Hip_Raise/1.jpg"
+  ],
+  "abs/kettlebell-advanced-windmill": [
+    "Advanced_Kettlebell_Windmill/0.jpg",
+    "Advanced_Kettlebell_Windmill/1.jpg"
+  ],
+  "abs/kettlebell-double-windmill": [
+    "Double_Kettlebell_Windmill/0.jpg",
+    "Double_Kettlebell_Windmill/1.jpg"
+  ],
+  "abs/leg-pull-in-flat-bench": [
+    "Flat_Bench_Leg_Pull-In/0.jpg",
+    "Flat_Bench_Leg_Pull-In/1.jpg"
+  ],
+  "abs/lying-leg-raise-flat-bench": [
+    "Flat_Bench_Lying_Leg_Raise/0.jpg",
+    "Flat_Bench_Lying_Leg_Raise/1.jpg"
+  ],
+  "abs/oblique-crunches-floor": [
+    "Oblique_Crunches_-_On_The_Floor/0.jpg",
+    "Oblique_Crunches_-_On_The_Floor/1.jpg"
+  ],
+  "biceps/barbell-drag-curl": [
+    "Drag_Curl/0.jpg",
+    "Drag_Curl/1.jpg"
+  ],
+  "biceps/barbell-seated-close-grip-concentration-curl": [
+    "Seated_Close-Grip_Concentration_Barbell_Curl/0.jpg",
+    "Seated_Close-Grip_Concentration_Barbell_Curl/1.jpg"
+  ],
+  "biceps/barbell-standing-close-grip-curl": [
+    "Close-Grip_Standing_Barbell_Curl/0.jpg",
+    "Close-Grip_Standing_Barbell_Curl/1.jpg"
+  ],
+  "biceps/barbell-standing-wide-grip-curl": [
+    "Wide-Grip_Standing_Barbell_Curl/0.jpg",
+    "Wide-Grip_Standing_Barbell_Curl/1.jpg"
+  ],
+  "biceps/cable-overhead-curl": [
+    "Overhead_Cable_Curl/0.jpg",
+    "Overhead_Cable_Curl/1.jpg"
+  ],
+  "biceps/cable-reverse-curl": [
+    "Reverse_Cable_Curl/0.jpg",
+    "Reverse_Cable_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-cross-body-hammer-curl": [
+    "Cross_Body_Hammer_Curl/0.jpg",
+    "Cross_Body_Hammer_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-incline-hammer-curl": [
+    "Incline_Hammer_Curls/0.jpg",
+    "Incline_Hammer_Curls/1.jpg"
+  ],
+  "biceps/dumbbell-incline-inner-biceps-curl": [
+    "Incline_Inner_Biceps_Curl/0.jpg",
+    "Incline_Inner_Biceps_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-lying-supine-curl": [
+    "Lying_Supine_Dumbbell_Curl/0.jpg",
+    "Lying_Supine_Dumbbell_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-seated-curl": [
+    "Seated_Dumbbell_Curl/0.jpg",
+    "Seated_Dumbbell_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-seated-inner-biceps-curl": [
+    "Seated_Dumbbell_Inner_Biceps_Curl/0.jpg",
+    "Seated_Dumbbell_Inner_Biceps_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-standing-concentration-curl": [
+    "Standing_Concentration_Curl/0.jpg",
+    "Standing_Concentration_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-standing-one-arm-curl-over-incline-bench": [
+    "Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench/0.jpg",
+    "Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench/1.jpg"
+  ],
+  "biceps/dumbbell-standing-reverse-curl": [
+    "Standing_Dumbbell_Reverse_Curl/0.jpg",
+    "Standing_Dumbbell_Reverse_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-zottman-curl": [
+    "Zottman_Curl/0.jpg",
+    "Zottman_Curl/1.jpg"
+  ],
+  "biceps/dumbbell-zottman-preacher-curl": [
+    "Zottman_Preacher_Curl/0.jpg",
+    "Zottman_Preacher_Curl/1.jpg"
+  ],
+  "biceps/kettlebell-double-alternating-hang-clean": [
+    "Double_Kettlebell_Alternating_Hang_Clean/0.jpg",
+    "Double_Kettlebell_Alternating_Hang_Clean/1.jpg"
+  ],
+  "calves/barbell-standing-calf-raise": [
+    "Standing_Barbell_Calf_Raise/0.jpg",
+    "Standing_Barbell_Calf_Raise/1.jpg"
+  ],
+  "calves/dumbbell-standing-calf-raise": [
+    "Standing_Dumbbell_Calf_Raise/0.jpg",
+    "Standing_Dumbbell_Calf_Raise/1.jpg"
+  ],
+  "delts/barbell-standing-bradford-press": [
+    "Standing_Bradford_Press/0.jpg",
+    "Standing_Bradford_Press/1.jpg"
+  ],
+  "delts/barbell-standing-front-raise-over-head": [
+    "Standing_Front_Barbell_Raise_Over_Head/0.jpg",
+    "Standing_Front_Barbell_Raise_Over_Head/1.jpg"
+  ],
+  "delts/cable-front-raise": [
+    "Front_Cable_Raise/0.jpg",
+    "Front_Cable_Raise/1.jpg"
+  ],
+  "delts/cable-rear-delt-row-with-rope": [
+    "Cable_Rope_Rear-Delt_Rows/0.jpg",
+    "Cable_Rope_Rear-Delt_Rows/1.jpg"
+  ],
+  "delts/cable-upright-row": [
+    "Upright_Cable_Row/0.jpg",
+    "Upright_Cable_Row/1.jpg"
+  ],
+  "delts/dumbbell-cuban-press": [
+    "Cuban_Press/0.jpg",
+    "Cuban_Press/1.jpg"
+  ],
+  "delts/dumbbell-incline-one-arm-lateral-raise": [
+    "One-Arm_Incline_Lateral_Raise/0.jpg",
+    "One-Arm_Incline_Lateral_Raise/1.jpg"
+  ],
+  "delts/dumbbell-iron-cross": [
+    "Iron_Cross/0.jpg",
+    "Iron_Cross/1.jpg"
+  ],
+  "delts/dumbbell-reverse-fly": [
+    "Reverse_Flyes/0.jpg",
+    "Reverse_Flyes/1.jpg"
+  ],
+  "delts/dumbbell-standing-palms-in-press": [
+    "Standing_Palms-In_Dumbbell_Press/0.jpg",
+    "Standing_Palms-In_Dumbbell_Press/1.jpg"
+  ],
+  "delts/kettlebell-alternating-press": [
+    "Alternating_Kettlebell_Press/0.jpg",
+    "Alternating_Kettlebell_Press/1.jpg"
+  ],
+  "delts/kettlebell-double-jerk": [
+    "Double_Kettlebell_Jerk/0.jpg",
+    "Double_Kettlebell_Jerk/1.jpg"
+  ],
+  "delts/kettlebell-double-push-press": [
+    "Double_Kettlebell_Push_Press/0.jpg",
+    "Double_Kettlebell_Push_Press/1.jpg"
+  ],
+  "delts/kettlebell-one-arm-military-press-to-the-side": [
+    "One-Arm_Kettlebell_Military_Press_To_The_Side/0.jpg",
+    "One-Arm_Kettlebell_Military_Press_To_The_Side/1.jpg"
+  ],
+  "delts/kettlebell-one-arm-push-press": [
+    "One-Arm_Kettlebell_Push_Press/0.jpg",
+    "One-Arm_Kettlebell_Push_Press/1.jpg"
+  ],
+  "delts/kettlebell-one-arm-snatch": [
+    "One-Arm_Kettlebell_Snatch/0.jpg",
+    "One-Arm_Kettlebell_Snatch/1.jpg"
+  ],
+  "delts/kettlebell-two-arm-clean": [
+    "Two-Arm_Kettlebell_Clean/0.jpg",
+    "Two-Arm_Kettlebell_Clean/1.jpg"
+  ],
+  "delts/kettlebell-two-arm-military-press": [
+    "Two-Arm_Kettlebell_Military_Press/0.jpg",
+    "Two-Arm_Kettlebell_Military_Press/1.jpg"
+  ],
+  "forearms/barbell-palms-down-wrist-curl-over-a-bench": [
+    "Palms-Down_Wrist_Curl_Over_A_Bench/0.jpg",
+    "Palms-Down_Wrist_Curl_Over_A_Bench/1.jpg"
+  ],
+  "forearms/barbell-palms-up-wrist-curl-over-a-bench": [
+    "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench/0.jpg",
+    "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench/1.jpg"
+  ],
+  "forearms/dumbbell-seated-palms-up-wrist-curl": [
+    "Seated_Dumbbell_Palms-Up_Wrist_Curl/0.jpg",
+    "Seated_Dumbbell_Palms-Up_Wrist_Curl/1.jpg"
+  ],
+  "glutes/barbell-clean-grip-front-squat": [
+    "Front_Squat_Clean_Grip/0.jpg",
+    "Front_Squat_Clean_Grip/1.jpg"
+  ],
+  "glutes/barbell-jefferson-squat": [
+    "Jefferson_Squats/0.jpg",
+    "Jefferson_Squats/1.jpg"
+  ],
+  "glutes/barbell-narrow-stance-squat": [
+    "Narrow_Stance_Squats/0.jpg",
+    "Narrow_Stance_Squats/1.jpg"
+  ],
+  "glutes/barbell-one-arm-side-deadlift": [
+    "One-Arm_Side_Deadlift/0.jpg",
+    "One-Arm_Side_Deadlift/1.jpg"
+  ],
+  "glutes/barbell-speed-squat": [
+    "Speed_Squats/0.jpg",
+    "Speed_Squats/1.jpg"
+  ],
+  "glutes/barbell-zercher-squat": [
+    "Zercher_Squats/0.jpg",
+    "Zercher_Squats/1.jpg"
+  ],
+  "lats/barbell-bent-arm-pullover": [
+    "Bent-Arm_Barbell_Pullover/0.jpg",
+    "Bent-Arm_Barbell_Pullover/1.jpg"
+  ],
+  "lats/barbell-decline-wide-grip-pullover": [
+    "Wide-Grip_Decline_Barbell_Pullover/0.jpg",
+    "Wide-Grip_Decline_Barbell_Pullover/1.jpg"
+  ],
+  "lats/cable-straight-arm-pulldown-with-rope": [
+    "Rope_Straight-Arm_Pulldown/0.jpg",
+    "Rope_Straight-Arm_Pulldown/1.jpg"
+  ],
+  "pectorals/dumbbell-decline-bench-press": [
+    "Decline_Dumbbell_Bench_Press/0.jpg",
+    "Decline_Dumbbell_Bench_Press/1.jpg"
+  ],
+  "pectorals/dumbbell-decline-fly": [
+    "Decline_Dumbbell_Flyes/0.jpg",
+    "Decline_Dumbbell_Flyes/1.jpg"
+  ],
+  "pectorals/dumbbell-incline-fly": [
+    "Incline_Dumbbell_Flyes/0.jpg",
+    "Incline_Dumbbell_Flyes/1.jpg"
+  ],
+  "pectorals/incline-reverse-grip-push-up": [
+    "Incline_Push-Up_Reverse_Grip/0.jpg",
+    "Incline_Push-Up_Reverse_Grip/1.jpg"
+  ],
+  "pectorals/kettlebell-extended-range-one-arm-press-on-floor": [
+    "Extended_Range_One-Arm_Kettlebell_Floor_Press/0.jpg",
+    "Extended_Range_One-Arm_Kettlebell_Floor_Press/1.jpg"
+  ],
+  "pectorals/kettlebell-one-arm-floor-press": [
+    "One-Arm_Kettlebell_Floor_Press/0.jpg",
+    "One-Arm_Kettlebell_Floor_Press/1.jpg"
+  ],
+  "quads/barbell-clean-and-press": [
+    "Clean_and_Press/0.jpg",
+    "Clean_and_Press/1.jpg"
+  ],
+  "quads/barbell-overhead-squat": [
+    "Overhead_Squat/0.jpg",
+    "Overhead_Squat/1.jpg"
+  ],
+  "triceps/barbell-close-grip-bench-press": [
+    "Close-Grip_Barbell_Bench_Press/0.jpg",
+    "Close-Grip_Barbell_Bench_Press/1.jpg"
+  ],
+  "triceps/barbell-one-arm-floor-press": [
+    "One_Arm_Floor_Press/0.jpg",
+    "One_Arm_Floor_Press/1.jpg"
+  ],
+  "triceps/barbell-standing-overhead-triceps-extension": [
+    "Standing_Overhead_Barbell_Triceps_Extension/0.jpg",
+    "Standing_Overhead_Barbell_Triceps_Extension/1.jpg"
+  ],
+  "triceps/cable-kneeling-triceps-extension": [
+    "Kneeling_Cable_Triceps_Extension/0.jpg",
+    "Kneeling_Cable_Triceps_Extension/1.jpg"
+  ],
+  "triceps/dumbbell-decline-triceps-extension": [
+    "Decline_Dumbbell_Triceps_Extension/0.jpg",
+    "Decline_Dumbbell_Triceps_Extension/1.jpg"
+  ],
+  "triceps/dumbbell-standing-bent-over-one-arm-triceps-extension": [
+    "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension/0.jpg",
+    "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension/1.jpg"
+  ],
+  "triceps/dumbbell-standing-bent-over-two-arm-triceps-extension": [
+    "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension/0.jpg",
+    "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension/1.jpg"
+  ],
+  "triceps/dumbbell-standing-triceps-extension": [
+    "Standing_Dumbbell_Triceps_Extension/0.jpg",
+    "Standing_Dumbbell_Triceps_Extension/1.jpg"
+  ],
+  "triceps/dumbbell-tate-press": [
+    "Tate_Press/0.jpg",
+    "Tate_Press/1.jpg"
+  ],
+  "triceps/incline-close-grip-push-up": [
+    "Incline_Push-Up_Close-Grip/0.jpg",
+    "Incline_Push-Up_Close-Grip/1.jpg"
+  ],
+  "upper-back/barbell-reverse-grip-bent-over-row": [
+    "Reverse_Grip_Bent-Over_Rows/0.jpg",
+    "Reverse_Grip_Bent-Over_Rows/1.jpg"
+  ],
+  "upper-back/kettlebell-alternating-row": [
+    "Alternating_Kettlebell_Row/0.jpg",
+    "Alternating_Kettlebell_Row/1.jpg"
+  ],
+  "upper-back/kettlebell-one-arm-row": [
+    "One-Arm_Kettlebell_Row/0.jpg",
+    "One-Arm_Kettlebell_Row/1.jpg"
+  ],
+  "upper-back/kettlebell-two-arm-row": [
+    "Two-Arm_Kettlebell_Row/0.jpg",
+    "Two-Arm_Kettlebell_Row/1.jpg"
+  ]
+}

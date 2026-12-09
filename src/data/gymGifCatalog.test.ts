@@ -54,3 +54,21 @@ test('machine shoulder press uses seated machine and dumbbell goblet never shows
  assert.equal(goblet?.imagePaths,undefined);
  assert.match(gymGifUrl(goblet,'Halteres')!,/dumbbell-goblet-squat\.gif$/);
 });
+
+test('localization and extra photograph crosswalk cover stable identities without changing equipment',async()=>{
+ const {default:names}=await import('./generated/gymNamesPt.json');
+ const {default:pairs}=await import('./generated/reviewedPhotoPairs.json');
+ const catalog=await loadGymGifCatalog();
+ assert.equal(Object.keys(names).length,catalog.length);
+ assert.equal(Object.keys(pairs).length,81);
+ for(const t of catalog){const id=t.id.slice('gymgif:'.length);assert.ok((names as Record<string,string>)[id]?.trim());assert.equal(t.name,(names as Record<string,string>)[id]);const p=(pairs as Record<string,string[]>)[id];if(p)assert.deepEqual(t.imagePaths,p);}
+ assert.equal(catalog.filter(t=>t.imagePaths?.length).length,221);
+});
+
+test('local poster paths are constrained to the known GIF host and source paths',async()=>{
+ const {gymGifPosterUrl}=await import('./gymGifCatalog');
+ const all=await loadGymGifCatalog();
+ for(const t of all)assert.equal(gymGifPosterUrl(gymGifUrl(t)), '/demonstracoes/gif-v1/'+t.id.slice('gymgif:'.length)+'.webp');
+ assert.equal(gymGifPosterUrl('https://example.org/a.gif'),null);
+ assert.equal(gymGifPosterUrl(GYM_GIF_BASE+'/abs/../bad.gif'),null);
+});

@@ -1,7 +1,8 @@
+import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
 import {useCatalogReady} from './useCatalogReady';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveContinuousMotion } from '../data/exerciseMotion';
-import { gymGifUrl,loadGymGifCatalog,GYM_GIF_SOURCE } from '../data/gymGifCatalog';
+import { gymGifUrl,loadGymGifCatalog,GYM_GIF_SOURCE , gymGifPosterUrl} from '../data/gymGifCatalog';
 import { GymGifStage } from './GymGifStage';
 const ContinuousMotionStage = lazy(() => import('./ContinuousMotionStage'));
 import { Gauge, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
@@ -38,6 +39,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const [gifFailed,setGifFailed] = useState(false);
   const matched = resolveCatalogVisual(exercise);
   const gif = gymGifUrl(matched,exercise.equipment);
+  const staticPoster=gymGifPosterUrl(gif);
   const hasGif = Boolean(gif&&!gifFailed);
   useEffect(()=>{let active=true;void loadGymGifCatalog().then(()=>{if(active)refreshGymCatalog(v=>v+1)}).catch(()=>{});return()=>{active=false}},[]);
   const motionId = resolveContinuousMotion(exercise);
@@ -47,7 +49,8 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const [dynamicAnimation, setDynamicAnimation] = useState<AnatomicalAnimationAsset | null>(null);
   const videoAsset = syncAnimation ?? dynamicAnimation;
   const isSvgSequence = videoAsset?.format === 'svg-sequence';
-  const photoUrls = getExerciseImageUrls(matched?.imagePaths);
+  const original=resolveOriginalDemonstration(exercise);
+  const photoUrls = original ? [...original.frames] : getExerciseImageUrls(matched?.imagePaths);
   const photosKey = photoUrls?.join('|') ?? '';
 
   const [mode, setMode] = useState<'animation' | 'photos' | 'motion' | 'gif' | 'frames'>(gif ? 'gif' : motionId ? 'motion' : 'animation');
@@ -372,7 +375,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 pb-2.5 pt-7 space-y-2">
           <div className="flex justify-between items-center gap-2">
             <span className="text-xs font-medium text-white tracking-tight">
-              {isStill ? 'Posição estática' : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}
+              {original? `Esquema · ${index+1}/${total}` : isStill ? 'Posição estática' : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}
             </span>
             <div className="flex gap-1.5 shrink-0">
               {!isStill && (
@@ -482,6 +485,8 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         renderVideoStage(false)
       ) : total > 0 ? (
         renderPhotoStage(false)
+      ) : staticPoster ? (
+        <div className="rounded-2xl bg-white border border-neutral-200 overflow-hidden"><img src={staticPoster} alt={`Posição ilustrada de ${exercise.name}`} className="aspect-[4/3] w-full object-contain"/><div className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-neutral-700"><span>Posição ilustrada · animação indisponível</span><button type="button" className="underline" onClick={()=>{setGifFailed(false);setMode('gif')}}>Tentar novamente</button></div></div>
       ) : (
         <div
           className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-neutral-50 dark:bg-[#202020] border border-dashed border-neutral-300 dark:border-[#303030] px-6 flex flex-col items-center justify-center text-center gap-2"
@@ -496,6 +501,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         </div>
       )}
 
+      {original && <a className="block text-xs font-medium underline underline-offset-2" href={original.external} target="_blank" rel="noopener noreferrer">Ver execução real com barra H</a>}
       {effectiveMode === 'photos' && total > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Etapas da demonstração">
           {photos.map((url, step) => (
@@ -523,7 +529,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           </summary>
           <div className="mt-1.5 space-y-1 pl-2 border-l border-neutral-200 dark:border-[#303030]">
             <p>Confira se máquina, pegada e ângulo correspondem à sua prescrição.</p>
-            {hasGif && <p>GIF: <a href={GYM_GIF_SOURCE} target="_blank" rel="noopener noreferrer">ExerciseGymGifsDB v1.1.0</a>. Direitos das imagens pertencem aos respectivos autores; o repositório não concede licença sobre os GIFs.</p>}
+            {hasGif && <p>GIF: <a href={GYM_GIF_SOURCE} target="_blank" rel="noopener noreferrer">ExerciseGymGifsDB v1.1.0</a>. Direitos das imagens pertencem aos respectivos autores. Uso autorizado segundo o responsável pelo projeto.</p>}
             {hasMotion && <p>Modelo 3D: <a href="https://github.com/hamedafzali/PixelWizardsGymMotion" target="_blank" rel="noopener noreferrer">PixelWizardsGymMotion</a> (MIT). Correspondência por movimento e equipamento.</p>}
             {videoAsset && (
               <p>
@@ -539,7 +545,8 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 ({videoAsset.sourceName})
               </p>
             )}
-            {total > 0 && <p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>}
+            {total > 0 && !original && <p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>}
+            {original && <p>Esquema original TreinoFicha. Não é fotografia. <a href={original.external} target="_blank" rel="noopener noreferrer" className="underline">Ver demonstração externa da barra H</a>.</p>}
           </div>
         </details>
       )}

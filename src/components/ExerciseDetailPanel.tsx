@@ -263,7 +263,7 @@ export function ExerciseDetailPanel({
           </div>
         ) : (
           <p className="text-xs text-neutral-500 dark:text-neutral-400 border-t border-neutral-200 dark:border-[#303030] pt-3">
-            Confira a demonstração e siga a orientação da sua ficha.
+            Siga as orientações da sua ficha e confirme a execução com seu personal.
           </p>
         )}
 

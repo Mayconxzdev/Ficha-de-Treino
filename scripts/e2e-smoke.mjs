@@ -373,7 +373,27 @@ try {
   await snapshot(app,'23-demonstracao-mobile');
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=392);
-  console.log('QA ampliado: menu Eu, campos opcionais, GIF exato, foto, posições e detalhes móveis.');
+  // Exact neutral-grip H-bar schematic and offline same-origin preview.
+  await addCatalog('Rosca Scott barra H','rosca-scott-barra-h');
+  await app.getByRole('button',{name:/Abrir execução de Rosca Scott.*barra H/i}).last().click();
+  const scott=app.getByTestId('visual-stage').last();
+  await scott.getByTestId('photo-stage').locator('img').first().waitFor();
+  assert.match(await scott.getByTestId('photo-stage').locator('img').first().getAttribute('src'),/scott-h-inicio\.svg$/);
+  await scott.getByRole('link',{name:'Ver execução real com barra H'}).waitFor();
+  await snapshot(app,'24-scott-h-exato');
+  await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
+  // New GIF/photo crosswalk and local poster, available independent of remote GIF requests.
+  await addCatalog('Barbell Drag Curl','gymgif:biceps/barbell-drag-curl');
+  await app.getByRole('button',{name:/Abrir execução de .*rosca/i}).last().click();
+  const newPair=app.getByTestId('visual-stage').last();
+  await newPair.getByRole('button',{name:'Passo a passo',exact:true}).click();
+  await newPair.getByTestId('photo-stage').locator('img').first().waitFor();
+  assert.match(await newPair.getByTestId('photo-stage').locator('img').first().getAttribute('src'),/Drag_Curl\/0\.jpg$/);
+  await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
+  const poster=await app.request.get(BASE+'/demonstracoes/gif-v1/cardio/burpee.webp');
+  assert.equal(poster.status(),200);
+  assert.match(poster.headers()['content-type']??'',/image\/webp/);
+  console.log('QA ampliado: menu Eu, campos opcionais, GIF exato, foto, posições, Scott H, fotos adicionais e poster local.');
   if(errors.length)throw new Error(`Erros de página: ${errors.slice(0,4).join(' | ')}`);
   console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local, convite preservando histórico, HIIT simplificado, Tabata, pirâmide, edição de técnica, PDF A4 e responsividade claro/escuro.');
 }finally{await browser.close();}

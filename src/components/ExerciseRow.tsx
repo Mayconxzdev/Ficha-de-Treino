@@ -1,3 +1,4 @@
+import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
 import {useCatalogReady} from './useCatalogReady';
 import {ExerciseThumbnail} from './ExerciseThumbnail';
 import {gymGifUrl} from '../data/gymGifCatalog';
@@ -73,7 +74,7 @@ export function ExerciseRow({
           >
             {/* Compact visual thumbnail */}
             <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200/80 dark:border-zinc-800 shrink-0 flex items-center justify-center bg-stone-100 dark:bg-zinc-900">
-              <ExerciseThumbnail photo={thumbUrls?.[0]} gif={gymGifUrl(matched,exercise.equipment)} illustration={svgThumbUrl}/>
+              <ExerciseThumbnail photo={thumbUrls?.[0]} gif={gymGifUrl(matched,exercise.equipment)} illustration={resolveOriginalDemonstration(exercise)?.frames[0]??svgThumbUrl}/>
             </div>
 
             <div className="min-w-0 flex-1 pt-0.5">

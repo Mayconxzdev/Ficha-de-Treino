@@ -1,3 +1,4 @@
+import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
 import { useMemo, useState } from 'react';
 import { Check, Plus, Search, Sparkles } from 'lucide-react';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
@@ -264,7 +265,7 @@ export function ExercisePicker({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-xl overflow-hidden border border-neutral-200 dark:border-[#303030] bg-neutral-100 dark:bg-neutral-900 shrink-0 flex items-center justify-center">
-                    <ExerciseThumbnail photo={thumbs?.[0]} gif={gymGifUrl(tpl)}/>
+                    <ExerciseThumbnail photo={thumbs?.[0]} gif={gymGifUrl(tpl)} illustration={resolveOriginalDemonstration({name:tpl.name,templateId:tpl.id,equipment:tpl.equipment})?.frames[0]}/>
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">

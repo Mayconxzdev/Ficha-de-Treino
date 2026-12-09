@@ -2,6 +2,8 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { WorkoutExercise, WorkoutPlan, WorkoutSplit } from '../types/workout';
 import {loadExtendedCatalog} from '../data/extendedCatalog';
+import {gymGifUrl,gymGifPosterUrl} from '../data/gymGifCatalog';
+import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
 import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCatalog';
 import { fieldCaption, goalText, resolveFields } from './exerciseMetrics';
 import { durationLabel, getPrescription, prescriptionHeadline, recoveryHeadline } from './trainingPrescription';
@@ -131,20 +133,26 @@ async function fetchImageDataUrl(url: string): Promise<LoadedThumb | null> {
   }
 }
 
+function thumbSource(ex:WorkoutExercise){const visual=resolveCatalogVisual(ex);return getExerciseImageUrls(visual?.imagePaths)?.[0]??gymGifPosterUrl(gymGifUrl(visual,ex.equipment))??resolveOriginalDemonstration(ex)?.frames[0];}
+async function loadThumb(url:string):Promise<LoadedThumb|null>{
+ if(typeof window==='undefined')return null;
+ if(url.endsWith('.gif')){try{const {gymGifPoster}=await import('./gymGifFrames');return {dataUrl:await gymGifPoster(url),format:'JPEG'};}catch{return null;}}
+ if(url.endsWith('.svg')||url.endsWith('.webp')){try{const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');canvas.width=240;canvas.height=168;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#fff';ctx.fillRect(0,0,240,168);const scale=Math.min(240/img.naturalWidth,168/img.naturalHeight);const w=img.naturalWidth*scale,h=img.naturalHeight*scale;ctx.drawImage(img,(240-w)/2,(168-h)/2,w,h);return {dataUrl:canvas.toDataURL('image/png'),format:'PNG'};}catch{return null;}}
+ return fetchImageDataUrl(url);
+}
 async function preloadThumbnails(plan: WorkoutPlan): Promise<Map<string, LoadedThumb>> {
   await loadExtendedCatalog().catch(()=>{});
   const entries = new Map<string, LoadedThumb>();
   const urls = new Map<string, string>();
   for (const split of plan.splits) {
     for (const ex of split.exercises) {
-      const visual = resolveCatalogVisual(ex);
-      const url = getExerciseImageUrls(visual?.imagePaths)?.[0];
+      const url = thumbSource(ex);
       if (url && !urls.has(url)) urls.set(url, url);
     }
   }
   const pending=[...urls.keys()];
   let cursor=0;
-  async function worker(){while(cursor<pending.length){const url=pending[cursor++];const thumb=await fetchImageDataUrl(url);if(thumb)entries.set(url,thumb);}}
+  async function worker(){while(cursor<pending.length){const url=pending[cursor++];const thumb=await loadThumb(url);if(thumb)entries.set(url,thumb);}}
   await Promise.all(Array.from({length:Math.min(6,pending.length)},worker));
   return entries;
 }
@@ -309,8 +317,7 @@ export async function generatePlanPdfResult(
       }
 
       const rowIndex = bodyRows.length;
-      const visual = resolveCatalogVisual(ex);
-      const imgUrl = getExerciseImageUrls(visual?.imagePaths)?.[0];
+      const imgUrl = thumbSource(ex);
       const thumb = imgUrl ? thumbs.get(imgUrl) : undefined;
       if (thumb) rowThumbs.set(rowIndex, thumb);
 

@@ -42,3 +42,6 @@ novas demonstrações depois de revisão da variação e da procedência.
 
 - gifuct-js 2.1.2: MIT, decodificador de GIF. https://github.com/matt-way/gifuct-js
 - Extrair um quadro para miniatura ou posições ilustradas não altera os direitos da mídia de origem.
+
+## Confirmação de uso (09/12/2026)
+O responsável pelo projeto declarou confirmada a autorização de uso dos GIFs; os créditos são mantidos. As miniaturas WebP são quadros derivados da fonte fixada e não fotografias. O esquema da Scott barra H é original do TreinoFicha; o vídeo externo permanece no site do titular.

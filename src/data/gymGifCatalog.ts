@@ -88,21 +88,21 @@ let byTemplate = new Map<string, ExerciseTemplate>();
 let pending: Promise<ExerciseTemplate[]> | null = null;
 const normalized = (value:string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const equipment = (r:Row) => r.e as EquipmentType;
-const toTemplate = (r:Row):ExerciseTemplate => {const localized=portugueseGymName(r.s,r.n);return ({
-  id: GYM_GIF_PREFIX+r.id, name:r.p || localized.display, englishName:r.n,
+const toTemplate = (r:Row,displayName?:string,reviewedPhotos?:string[]):ExerciseTemplate => {const localized=portugueseGymName(r.s,r.n);const photos=reviewedPhotos??r.f;return ({
+  id: GYM_GIF_PREFIX+r.id, name:displayName || r.p || localized.display, englishName:r.n,
   aliases:[...new Set([r.n,r.s??'',localized.alias,r.id.split('/')[1].replace(/-/g,' ')].filter(Boolean))],
   equipment:equipment(r),primaryMuscles:r.m?[r.m as MuscleGroup]:[],secondaryMuscles:[],
-  ...(r.f && r.f.length>=2?{imagePaths:r.f as [string,string,...string[]]}:{}),
+  ...(photos && photos.length>=2?{imagePaths:photos as [string,string,...string[]]}:{}),
   steps:[],
   tip:'',
 });};
 export async function loadGymGifCatalog():Promise<ExerciseTemplate[]> {
   if(templates.length)return templates;
   if(pending)return pending;
-  pending=import('./generated/gymGifCatalog.json').then(({default:data})=>{
+  pending=Promise.all([import('./generated/gymGifCatalog.json'),import('./generated/gymNamesPt.json'),import('./generated/reviewedPhotoPairs.json')]).then(([{default:data},{default:names},{default:photoPairs}])=>{
     rows=data as Row[];
     byId=new Map(rows.map(r=>[r.id,r]));
-    templates=rows.map(toTemplate);
+    templates=rows.map(r=>toTemplate(r,(names as Record<string,string>)[r.id],(photoPairs as Record<string,string[]>)[r.id]));
     byTemplate=new Map(templates.map(x=>[x.id,x]));
     return templates;
   }).finally(()=>{pending=null});
@@ -128,4 +128,11 @@ export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipme
   if(!template)return null;
   const id=gymGifSourceId(template,actualEquipment);
   return id&&pathPattern.test(id)?GYM_GIF_BASE+'/'+id+'.gif':null;
+}
+
+/** Same-origin lightweight static previews. No full GIF request in browse lists. */
+export function gymGifPosterUrl(gif:string|null|undefined):string|null {
+ if(!gif?.startsWith(GYM_GIF_BASE+'/')||!gif.endsWith('.gif'))return null;
+ const path=gif.slice(GYM_GIF_BASE.length+1,-4);
+ return pathPattern.test(path)?'/demonstracoes/gif-v1/'+path+'.webp':null;
 }

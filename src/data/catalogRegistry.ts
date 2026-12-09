@@ -19,11 +19,14 @@ export function mergeCatalogs(curated: readonly ExerciseTemplate[], external: re
   const result: ExerciseTemplate[] = [];
   const ids = new Set<string>();
   const identities = new Set<string>();
+  const photoIdentity=(t:ExerciseTemplate)=>t.imagePaths?.length?normalizeText(t.equipment)+"::"+t.imagePaths.join("|"):null;
+  const photoPairs=new Set<string>();
   for (const item of curated) {
     if (!item.id || ids.has(item.id)) continue;
     result.push(item);
     ids.add(item.id);
     identities.add(catalogIdentity(item));
+    const pair=photoIdentity(item);if(pair)photoPairs.add(pair);
   }
   const representedGymIds = new Set(curated.map(item => gymGifSourceId(item)).filter(Boolean));
   for (const item of external) {
@@ -31,10 +34,11 @@ export function mergeCatalogs(curated: readonly ExerciseTemplate[], external: re
     const identity = catalogIdentity(item);
     if (item.id.startsWith(GYM_GIF_PREFIX)) {
       if (representedGymIds.has(item.id.slice(GYM_GIF_PREFIX.length))) continue;
-    } else if (identities.has(identity)) continue;
+    } else if (identities.has(identity) || (photoIdentity(item) && photoPairs.has(photoIdentity(item)!))) continue;
     result.push(item);
     ids.add(item.id);
     identities.add(identity);
+    const pair=photoIdentity(item);if(pair)photoPairs.add(pair);
   }
   return result;
 }
