@@ -1,4 +1,4 @@
-# Contribuir com o TreinoFicha
+# Contribuir com o Meu Treino
 
 **Para usar o app gratuitamente:** abra https://treinoficha.netlify.app — não é
 necessário instalar Git, programar ou criar conta no GitHub.

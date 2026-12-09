@@ -1,16 +1,16 @@
-<p align="center"><img src="public/icon-192.png" width="80" alt="TreinoFicha"></p>
+<p align="center"><img src="public/icon-192.png" width="80" alt="Meu Treino"></p>
 
-# TreinoFicha
+# Meu Treino
 
 **Sua ficha, suas cargas, sua evolução.**
 
 Organize treinos de musculação, registre séries e acompanhe seu progresso sem planilhas, anúncios ou assinatura. O personal também pode criar fichas e enviá-las aos alunos.
 
-[**Abrir TreinoFicha**](https://treinoficha.netlify.app/) · [Como usar](docs/USO.md) · [Contribuir](CONTRIBUTING.md)
+[**Abrir Meu Treino**](https://meutreino.cv/) · [Como usar](docs/USO.md) · [Contribuir](CONTRIBUTING.md)
 
 ## Para quem treina
 
-- Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo TreinoFicha ou reconheça um PDF escaneado no próprio aparelho.
+- Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo Meu Treino ou reconheça um PDF escaneado no próprio aparelho.
 - Consulte animações contínuas no acervo ExerciseGymGifsDB v1.1.0 (1.323 IDs, GIFs remotos) e fotografias passo a passo quando há correspondência confirmada. O catálogo usa renderização 3D MIT e ilustrações SVG CC BY-SA como alternativas, com carregamento sob demanda. Consulte os avisos de direitos de mídia antes de publicar.
 - Registre rapidamente séries, carga, repetições, tempo, descanso e observações direto na ficha: cada série marcada salva automaticamente a sessão no histórico (sem botão Finalizar), preservando cargas anteriores para a próxima execução e suportando HIIT, Tabata e protocolos intervalados.
 - Acesse a área pessoal **Eu** (`Minha evolução`, `Medidas e fotos`, `Minha ficha`, `Backup e sincronização`, `Instalar aplicativo`, `Preferências` e `Sair da conta`) para acompanhar seu progresso ou baixar sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco, uma divisão por página).

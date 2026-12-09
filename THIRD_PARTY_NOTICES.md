@@ -1,6 +1,6 @@
 # Fontes de exercícios e direitos de terceiros
 
-A licença MIT deste repositório cobre o **código original do TreinoFicha**.
+A licença MIT deste repositório cobre o **código original do Meu Treino**.
 Ela não transfere direitos sobre fotografias, animações, vídeos, marcas ou
 conteúdo de terceiros hospedados fora deste repositório.
 
@@ -43,10 +43,10 @@ novas demonstrações depois de revisão da variação e da procedência.
 - gifuct-js 2.1.2: MIT, decodificador de GIF. https://github.com/matt-way/gifuct-js
 - Extrair um quadro para miniatura ou posições ilustradas não altera os direitos da mídia de origem.
 
-## Confirmação de uso (09/12/2026)
-O responsável pelo projeto declarou confirmada a autorização de uso dos GIFs; os créditos são mantidos. As miniaturas WebP são quadros derivados da fonte fixada e não fotografias. O esquema da Scott barra H é original do TreinoFicha; o vídeo externo permanece no site do titular.
+## Direitos do acervo remoto (09/12/2026)
+O titular deste repositorio autorizou o uso no proprio projeto, mas isso nao comprova a permissao de redistribuicao concedida pelos autores das midias de terceiros. Os arquivos de origem e seus derivados precisam de verificacao individual de direitos. Miniaturas WebP sao quadros extraidos de midia, nao fotografias independentes. Uma autorizacao do mantenedor do aplicativo nao substitui uma licenca do titular.
 
 ## Demonstrações adicionais (V11)
-- Workout Free Videos, versão v2.0.0 — https://github.com/namnq/workout-free-videos/tree/v2.0.0 — CC0 conforme README do projeto, incluindo vídeos/dados/código. Três clips locais adaptados para reprodução leve, sem atribuir aos autores endosso ao TreinoFicha.
+- Workout Free Videos, versão v2.0.0 — https://github.com/namnq/workout-free-videos/tree/v2.0.0 — CC0 conforme README do projeto, incluindo vídeos/dados/código. Três clips locais adaptados para reprodução leve, sem atribuir aos autores endosso ao Meu Treino.
 - ExerciseGymGifsDB v1.1.0 — WebP derivados dos GIFs do acervo principal, uso autorizado segundo o responsável do projeto. Preservar identificação da fonte.
 - Links externos são referências de consulta, não conteúdo copiado nem garantia de acesso offline.

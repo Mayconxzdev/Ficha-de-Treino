@@ -27,7 +27,7 @@ for (const item of data) {
 }
 if (validPhotos < 700) throw new Error(`Menos de 700 entradas com mídia válida: ${validPhotos}`);
 const latestRequest = await fetch('https://api.github.com/repos/yuhonas/free-exercise-db/commits/main', {
-  headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'TreinoFicha-integrity-check' },
+  headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'Meu Treino-integrity-check' },
   signal: AbortSignal.timeout(15000),
 });
 const latestInfo = latestRequest.ok ? await latestRequest.json() : null;
@@ -37,5 +37,5 @@ if (newer) console.warn('::warning::Uma nova revisão da fonte está disponível
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) {
   const fs = await import('node:fs/promises');
-  await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `### TreinoFicha · Integridade da fonte externa\n\n${summary}\n`);
+  await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `### Meu Treino · Integridade da fonte externa\n\n${summary}\n`);
 }

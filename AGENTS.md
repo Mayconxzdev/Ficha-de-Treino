@@ -1,4 +1,4 @@
-# TreinoFicha — instruções para agentes
+# Meu Treino — instruções para agentes
 
 ## Objetivo e limites
 O produto deve facilitar ficha, registro de séries, progressão e entrega de fichas pelo personal. Priorize celular, português brasileiro, acessibilidade, rapidez, privacidade e ausência de complexidade comercial. Não adicione IA de prescrição, rede social, pagamentos ou novos serviços sem solicitação.
