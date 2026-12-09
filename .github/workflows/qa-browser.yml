@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/qa-browser.yml'
       - 'scripts/e2e-smoke.mjs'
+      - 'scripts/e2e-cycle-v15.mjs'
       - 'scripts/e2e-media-offline.mjs'
       - 'scripts/sw.template.js'
       - 'src/**'
@@ -30,6 +31,7 @@ jobs:
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break || sleep 2; done
           node scripts/qa-assessment-rls.mjs
           node scripts/e2e-smoke.mjs
+          node scripts/e2e-cycle-v15.mjs
           node scripts/e2e-media-offline.mjs
       - uses: actions/upload-artifact@v4
         if: always()

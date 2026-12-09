@@ -50,6 +50,7 @@ export interface BodyMeasurement {
 export interface PlanArchive {
   id: string;
   archivedAt: string;
+  kind?: 'cycle' | 'revision' | 'recovery';
   plan: WorkoutPlan;
   /** Unfinished weights/sets may be retained when adopting a new trainer plan. */
   progress?: ProgressMap;
@@ -62,6 +63,8 @@ export interface DiaryDocument {
   sessions: WorkoutSession[];
   measurements: BodyMeasurement[];
   archivedPlans: PlanArchive[];
+  /** Persisted tombstones prevent a deleted archive from returning after offline/cloud merge. */
+  deletedArchiveIds?: string[];
   sessionDates: Record<string, string>;
   activeSessionIds?: Record<string, string>;
   activeSplitId: string;
