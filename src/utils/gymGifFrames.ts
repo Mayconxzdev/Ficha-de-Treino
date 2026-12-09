@@ -22,7 +22,7 @@ export async function decodeGymGif(url:string,limit=6,signal?:AbortSignal):Promi
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d',{willReadFrequently:true})!;
   const patchCanvas=document.createElement('canvas');const patchCtx=patchCanvas.getContext('2d')!;
-  const output=document.createElement('canvas');const scale=Math.min(1,(limit===1?160:640)/Math.max(width,height));output.width=Math.max(1,Math.round(width*scale));output.height=Math.max(1,Math.round(height*scale));
+  const output=document.createElement('canvas');const scale=Math.min(1,640/Math.max(width,height));output.width=Math.max(1,Math.round(width*scale));output.height=Math.max(1,Math.round(height*scale));
   const out=output.getContext('2d')!;
   const result:string[]=[];
   for(let i=0;i<frames.length;i++){

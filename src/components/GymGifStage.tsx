@@ -1,10 +1,14 @@
+import {demoAutoplayEnabled} from '../utils/mediaAutoplay';
 import {useEffect,useRef,useState} from 'react';
 import {Maximize2,Play,Pause,ChevronLeft,ChevronRight} from 'lucide-react';
+import {optimizedAnimation} from '../data/exerciseDemonstrations';
 
 interface Props {url:string;name:string;onUnavailable:()=>void;onExpand?:()=>void;framesMode?:boolean}
 export function GymGifStage({url,name,onUnavailable,onExpand,framesMode=false}:Props){
- const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [playing,setPlaying]=useState(()=>!framesMode&&demoAutoplayEnabled());
  const [ready,setReady]=useState(false);
+ const optimized=optimizedAnimation(url);
+ const [optimizedFailed,setOptimizedFailed]=useState(false);
  const [visible,setVisible]=useState(!document.hidden);
  const [frames,setFrames]=useState<string[]>([]);
  const [frame,setFrame]=useState(0);
@@ -12,19 +16,19 @@ export function GymGifStage({url,name,onUnavailable,onExpand,framesMode=false}:P
  const fail=useRef(onUnavailable);fail.current=onUnavailable;
  useEffect(()=>{const update=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',update);return()=>document.removeEventListener('visibilitychange',update)},[]);
  useEffect(()=>{
-   if((!framesMode&&playing)||frames.length)return;
+   if((!framesMode&&(playing||(optimized&&!optimizedFailed)))||frames.length)return;
    const controller=new AbortController();let live=true;
    setFramesError(false);
    void import('../utils/gymGifFrames').then(m=>m.decodeGymGif(url,framesMode?6:1,AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]))).then(result=>{if(live){setFrames(result);setFrame(0);setReady(true)}}).catch(()=>{if(live)setFramesError(true)});
    return()=>{live=false;controller.abort()};
- },[url,framesMode,playing,frames.length]);
+ },[url,framesMode,playing,frames.length,optimizedFailed,optimized?.still]);
  useEffect(()=>{if(!framesMode||!playing||!visible||frames.length<2)return;const t=setInterval(()=>setFrame(i=>(i+1)%frames.length),1000);return()=>clearInterval(t)},[framesMode,playing,visible,frames]);
  useEffect(()=>{if(ready||framesMode||!playing||!visible)return;const t=setTimeout(()=>fail.current(),20000);return()=>clearTimeout(t)},[ready,framesMode,playing,visible,url]);
  const native=!framesMode&&playing&&visible;
- const src=native?url:frames[frame%Math.max(1,frames.length)];
+ const src=native?(optimized&&!optimizedFailed?optimized.url:url):!framesMode&&optimized&&!optimizedFailed?optimized.still:frames[frame%Math.max(1,frames.length)];
  const move=(step:number)=>{setPlaying(false);setFrame(i=>(i+step+frames.length)%frames.length)};
- return <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white border border-neutral-200 dark:border-neutral-700" data-testid="gym-gif-stage" data-ready={ready} data-frames={framesMode?frames.length:undefined}>
- {src?<img src={src} alt={`Demonstração de ${name}`} referrerPolicy="no-referrer" draggable={false} onLoad={()=>setReady(true)} onError={()=>native?fail.current():setFramesError(true)} className="w-full h-full object-contain pb-12"/>:<div className="absolute inset-0 grid place-items-center text-center px-4 text-sm text-neutral-600">{framesError?'Não foi possível carregar as posições.':playing?'Carregando demonstração…':'Animação pausada'}</div>}
+ return <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white border border-neutral-200 dark:border-neutral-700" data-testid="gym-gif-stage" data-ready={ready} data-playing={native} data-source="exercisegymgifsdb" data-frames={framesMode?frames.length:undefined}>
+ {src?<img src={src} alt={`Demonstração de ${name}`} crossOrigin="anonymous" referrerPolicy="no-referrer" draggable={false} onLoad={()=>setReady(true)} onError={()=>{if(optimized&&!optimizedFailed&&!framesMode){setOptimizedFailed(true);setReady(false)}else if(native)fail.current();else setFramesError(true)}} className="w-full h-full object-contain pb-12"/>:<div className="absolute inset-0 grid place-items-center text-center px-4 text-sm text-neutral-600">{framesError?'Não foi possível carregar as posições.':playing?'Carregando demonstração…':'Animação pausada'}</div>}
  {!ready&&native&&<div role="status" className="absolute inset-0 bottom-12 grid place-items-center bg-white text-xs text-neutral-600">Carregando demonstração…</div>}
  {framesMode&&framesError&&<button type="button" onClick={()=>fail.current()} className="absolute top-2 right-2 rounded-lg border bg-white text-neutral-800 p-2 text-xs">Voltar à demonstração</button>}
  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/80 px-3 py-1 text-white text-xs">

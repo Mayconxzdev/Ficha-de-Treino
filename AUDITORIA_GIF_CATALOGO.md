@@ -48,3 +48,6 @@ Reprodução adicional: `node scripts/audit-gif-decode.mjs`; `python scripts/aud
 - Scott barra H: esquema original identificado como ilustração e link externo para demonstração da variação exata. Sem foto real correspondente incorporada.
 - Matriz automatizada: 1.922 opções × 20 métodos = 38.440 combinações; 198 testes aprovados.
 - Ainda não há revisão biomecânica humana de todos os movimentos nem pares de fotos reais para os 1.102 GIFs restantes. Testes de interface por fluxos representativos não provam todas as combinações possíveis; manter correções futuras com revisão profissional.
+
+## Revisão V11
+Veja [DEMONSTRACOES_V11](docs/DEMONSTRACOES_V11.md) para os resultados, regras de prioridade, limitações e cache offline.

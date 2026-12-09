@@ -9,6 +9,17 @@ const pathPattern = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 
 // Explicit movement crosswalk. Never infer a similar-looking movement from the muscle group.
 export const CURATED_GYM_LINKS: Readonly<Record<string,string>> = {
+  'corrida-hiit':'cardio/run-equipment',
+  'corrida-continua':'cardio/run-equipment',
+  'crucifixo-inverso':'delts/dumbbell-rear-lateral-raise',
+  'face-pull':'delts/cable-standing-rear-delt-row-with-rope',
+  'rosca-alternada':'biceps/dumbbell-alternate-biceps-curl',
+  'rosca-inclinada':'biceps/dumbbell-incline-curl',
+  'banco-romano-lombar':'spine/hyperextension',
+  'agachamento-bulgaro':'quads/dumbbell-single-leg-split-squat',
+  'roda-abdominal':'abs/wheel-rollerout',
+  'pular-corda':'cardio/jump-rope',
+  'escada-simulador':'cardio/walking-on-stepmill',
   'supino-reto-barra':'pectorals/barbell-bench-press',
   'supino-inclinado-barra':'pectorals/barbell-incline-bench-press',
   'supino-reto-halteres':'pectorals/dumbbell-bench-press',
@@ -117,11 +128,11 @@ export function gymGifSourceId(template:ExerciseTemplate, actualEquipment?:Equip
   if(template.id.startsWith(GYM_GIF_PREFIX)){
     const id=template.id.slice(GYM_GIF_PREFIX.length);
     const r=byId.get(id);
-    return r&&r.e===eq&&pathPattern.test(id)?id:null;
+    return r&&equipment(r)===eq&&pathPattern.test(id)?id:null;
   }
   const linked=CURATED_GYM_LINKS[template.id];
   if(linked)return linked;
-  const exact=rows.filter(r=>r.e===eq&&(r.k===template.id||normalized(r.n)===normalized(template.englishName)));
+  const exact=rows.filter(r=>equipment(r)===eq&&(r.k===template.id||normalized(r.n)===normalized(template.englishName)));
   return exact.length===1?exact[0].id:null;
 }
 export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipment?:EquipmentType):string|null{

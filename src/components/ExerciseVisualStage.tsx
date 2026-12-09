@@ -1,12 +1,14 @@
+import {demoAutoplayEnabled,setDemoAutoplay} from '../utils/mediaAutoplay';
 import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
+import {resolveDemonstration,SECONDARY_SOURCE} from '../data/exerciseDemonstrations';
+import {SecondaryVideoStage} from './SecondaryVideoStage';
 import {useCatalogReady} from './useCatalogReady';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveContinuousMotion } from '../data/exerciseMotion';
-import { gymGifUrl,loadGymGifCatalog,GYM_GIF_SOURCE , gymGifPosterUrl} from '../data/gymGifCatalog';
+import { loadGymGifCatalog,GYM_GIF_SOURCE , gymGifPosterUrl} from '../data/gymGifCatalog';
 import { GymGifStage } from './GymGifStage';
 const ContinuousMotionStage = lazy(() => import('./ContinuousMotionStage'));
 import { Gauge, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
-import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCatalog';
 import {
   loadWorkoutGuideIndex,
   resolveExerciseAnimation,
@@ -15,6 +17,8 @@ import {
 import type { WorkoutExercise } from '../types/workout';
 import { photoStageLabel, nextPhotoFrame } from '../utils/photoSequence';
 
+function originalBlocked(id?:string){return id==='rosca-scott-barra-h'||id==='mobilidade-ombro-bastao'}
+
 interface ExerciseVisualStageProps {
   exercise: WorkoutExercise;
 }
@@ -22,8 +26,7 @@ interface ExerciseVisualStageProps {
 const SVG_PING_PONG = [0, 1, 2, 1] as const;
 
 function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return !demoAutoplayEnabled();
 }
 
 /** Unified visual stage supporting source-attributed anatomical animations ("Animação")
@@ -37,34 +40,40 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   useCatalogReady(exercise.templateId);
   const [, refreshGymCatalog] = useState(0);
   const [gifFailed,setGifFailed] = useState(false);
-  const matched = resolveCatalogVisual(exercise);
-  const gif = gymGifUrl(matched,exercise.equipment);
+  const demo=resolveDemonstration(exercise);
+  const matched=demo.match;
+  const gif=demo.gif;
+  const [secondaryFailed,setSecondaryFailed]=useState(false);
+  const hasSecondary=Boolean(demo.video&&!secondaryFailed);
   const staticPoster=gymGifPosterUrl(gif);
   const hasGif = Boolean(gif&&!gifFailed);
   useEffect(()=>{let active=true;void loadGymGifCatalog().then(()=>{if(active)refreshGymCatalog(v=>v+1)}).catch(()=>{});return()=>{active=false}},[]);
-  const motionId = resolveContinuousMotion(exercise);
+  // Static holds need a still pose, never a moving pull-up surrogate.
+  const isStatic=matched?.id==='pendurada-passiva';
+  const motionId = gif||demo.video||isStatic||originalBlocked(matched?.id)?null:resolveContinuousMotion(exercise);
   const [motionFailed, setMotionFailed] = useState(false);
   const hasMotion = Boolean(motionId && !motionFailed);
-  const syncAnimation = resolveExerciseAnimation(exercise);
+  const syncAnimation = gif||demo.video||isStatic||originalBlocked(matched?.id)?null:resolveExerciseAnimation(exercise);
   const [dynamicAnimation, setDynamicAnimation] = useState<AnatomicalAnimationAsset | null>(null);
   const videoAsset = syncAnimation ?? dynamicAnimation;
   const isSvgSequence = videoAsset?.format === 'svg-sequence';
   const original=resolveOriginalDemonstration(exercise);
-  const photoUrls = original ? [...original.frames] : getExerciseImageUrls(matched?.imagePaths);
+  const photoUrls=demo.photos;
   const photosKey = photoUrls?.join('|') ?? '';
 
-  const [mode, setMode] = useState<'animation' | 'photos' | 'motion' | 'gif' | 'frames'>(gif ? 'gif' : motionId ? 'motion' : 'animation');
+  const [mode, setMode] = useState<'animation' | 'photos' | 'motion' | 'gif' | 'frames' | 'video'>(gif?'gif':hasSecondary?'video':motionId?'motion':'animation');
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(() => !prefersReducedMotion());
   const [videoSlow, setVideoSlow] = useState(false);
   const [svgStep, setSvgStep] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [auto,setAuto]=useState(demoAutoplayEnabled);
 
   const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
   const [loadedPhotos, setLoadedPhotos] = useState<Record<string, boolean>>({});
   const [frameIndex, setFrameIndex] = useState(0);
-  const [photoPlaying, setPhotoPlaying] = useState(() => !prefersReducedMotion());
+  const [photoPlaying, setPhotoPlaying] = useState(false);
   const [photoSlow, setPhotoSlow] = useState(false);
   const [progress, setProgress] = useState(0);
 
@@ -81,11 +90,11 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const isStill = total <= 1;
   const index = total ? frameIndex % total : 0;
   const hasVideo = Boolean(videoAsset && !videoFailed);
-  const effectiveMode = mode === 'frames' && hasGif ? 'frames' : mode === 'photos' && total ? 'photos' : hasGif ? 'gif' : hasMotion ? 'motion' : mode === 'animation' && hasVideo ? 'animation' : total ? 'photos' : hasVideo ? 'animation' : 'photos';
+  const effectiveMode=mode==='frames'&&hasGif?'frames':mode==='photos'?(total?'photos':hasGif?'frames':'photos'):hasGif?'gif':hasSecondary?'video':hasMotion?'motion':hasVideo?'animation':'photos';
 
   useEffect(() => {
     setDynamicAnimation(null);
-    if (syncAnimation) return;
+    if (syncAnimation || gif || hasSecondary || isStatic || originalBlocked(matched?.id)) return;
     let cancelled = false;
     void loadWorkoutGuideIndex().then((index) => {
       if (cancelled) return;
@@ -95,11 +104,11 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     return () => {
       cancelled = true;
     };
-  }, [exercise.id, exercise.name, exercise.equipment, exercise.templateId, syncAnimation]);
+  }, [exercise.id, exercise.name, exercise.equipment, exercise.templateId, syncAnimation,gif,hasSecondary]);
 
   useEffect(() => {
     const reduced = prefersReducedMotion();
-    setMode(gif ? 'gif' : motionId ? 'motion' : 'animation');
+    setMode(gif?'gif':hasSecondary?'video':motionId?'motion':'animation');
     setVideoReady(false);
     setVideoFailed(false);
     setVideoPlaying(!reduced);
@@ -111,9 +120,11 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     setLoadedPhotos({});
     setFrameIndex(0);
     setProgress(0);
-    setPhotoPlaying(!reduced);
+    setPhotoPlaying(false);
     startedAt.current = Date.now();
   }, [exercise.id, gif, motionId, photosKey]);
+
+  useEffect(()=>{const retry=()=>{setFailedPhotos({});setLoadedPhotos({});setGifFailed(false);setSecondaryFailed(false);};window.addEventListener('online',retry);return()=>window.removeEventListener('online',retry)},[]);
 
   // Preload 3-frame anatomical SVG sequence only for the active exercise
   useEffect(() => {
@@ -122,6 +133,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     let failedCount = 0;
     for (const [idx, frameUrl] of videoAsset.frameUrls.entries()) {
       const img = new Image();
+      img.crossOrigin='anonymous';
       img.referrerPolicy = 'no-referrer';
       img.onload = () => {
         if (!cancelled && idx === 0) setVideoReady(true);
@@ -146,6 +158,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     let cancelled = false;
     for (const url of photoUrls) {
       const img = new Image();
+      img.crossOrigin='anonymous';
       img.referrerPolicy = 'no-referrer';
       img.onload = () => {
         if (!cancelled) setLoadedPhotos((previous) => ({ ...previous, [url]: true }));
@@ -363,6 +376,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           <img
             key={url}
             src={url}
+            crossOrigin="anonymous"
             referrerPolicy="no-referrer"
             alt={`${exercise.name} — ${photoStageLabel(step, total)}`}
             onLoad={() => setLoadedPhotos((prev) => ({ ...prev, [url]: true }))}
@@ -375,7 +389,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 pb-2.5 pt-7 space-y-2">
           <div className="flex justify-between items-center gap-2">
             <span className="text-xs font-medium text-white tracking-tight">
-              {original? `Esquema · ${index+1}/${total}` : isStill ? 'Posição estática' : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}
+              {isStill ? 'Posição estática' : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}
             </span>
             <div className="flex gap-1.5 shrink-0">
               {!isStill && (
@@ -436,7 +450,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
       </div>
     ) : null;
 
-  const renderGif = (lightbox = false) => gif ? <GymGifStage key={effectiveMode} framesMode={effectiveMode==='frames'} url={gif} name={exercise.name} onUnavailable={()=>{if(effectiveMode==='frames'){setMode('gif');return;}setGifFailed(true);setMode(motionId?'motion':'animation')}} onExpand={lightbox?undefined:()=>setExpanded(true)} /> : null;
+  const renderGif = (lightbox = false) => gif ? <GymGifStage key={effectiveMode} framesMode={effectiveMode==='frames'} url={gif} name={exercise.name} onUnavailable={()=>{if(effectiveMode==='frames'){setMode('gif');return;}setGifFailed(true);setMode('photos')}} onExpand={lightbox?undefined:()=>setExpanded(true)} /> : null;
 
   const renderMotion = (lightbox = false) => motionId ? (
     <Suspense fallback={<div className="aspect-[4/3] rounded-xl bg-neutral-100 dark:bg-neutral-900 grid place-items-center text-xs">Carregando demonstração 3D…</div>}>
@@ -446,7 +460,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
 
   return (
     <div className="space-y-2.5" data-testid="visual-stage" data-mode={effectiveMode}>
-      {((hasGif || hasMotion || hasVideo) && total > 0 || hasGif) && (
+      {(
         <div
           className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030]"
           role="group"
@@ -454,7 +468,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         >
           <button
             type="button"
-            onClick={() => setMode(hasGif?'gif':hasMotion ? 'motion' : 'animation')}
+            onClick={() => setMode(hasGif?'gif':hasSecondary?'video':hasMotion?'motion':'animation')} disabled={!hasGif&&!hasSecondary&&!hasMotion&&!hasVideo}
             aria-pressed={effectiveMode !== 'photos' && effectiveMode !== 'frames'}
             className={`min-h-10 px-2 rounded-lg text-xs font-medium transition-colors ${
               effectiveMode !== 'photos' && effectiveMode !== 'frames'
@@ -462,11 +476,11 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
             }`}
           >
-            {hasGif || hasMotion ? 'Animação' : 'Ilustração'}
+            Animação
           </button>
           <button
             type="button"
-            onClick={() => setMode(total?'photos':'frames')}
+            onClick={() => setMode(total?'photos':hasGif?'frames':'photos')}
             aria-pressed={effectiveMode === 'photos' || effectiveMode === 'frames'}
             className={`min-h-10 px-2 rounded-lg text-xs font-medium transition-colors ${
               effectiveMode === 'photos' || effectiveMode === 'frames'
@@ -474,12 +488,12 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
             }`}
           >
-            {total?'Passo a passo':'Posições ilustradas'}
+            {total?'Passo a passo':hasGif?'Posições ilustradas':'Passo a passo'}
           </button>
         </div>
       )}
 
-      {(effectiveMode === 'gif' || effectiveMode === 'frames') && hasGif ? (expanded?<div className="aspect-[4/3]"/>:renderGif()) : effectiveMode === 'motion' && hasMotion ? (
+      {(effectiveMode === 'gif' || effectiveMode === 'frames') && hasGif ? (expanded?<div className="aspect-[4/3]"/>:renderGif()) : effectiveMode==='video'&&demo.video ? (expanded?<div className="aspect-[4/3]"/>:<SecondaryVideoStage url={demo.video} name={exercise.name} onUnavailable={()=>setSecondaryFailed(true)} onExpand={()=>setExpanded(true)}/>) : effectiveMode === 'motion' && hasMotion ? (
         expanded ? <div className="aspect-[4/3]" /> : renderMotion()
       ) : effectiveMode === 'animation' && hasVideo ? (
         renderVideoStage(false)
@@ -493,7 +507,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           data-testid="no-visual-stage"
         >
           <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
-            Demonstração indisponível para esta variação
+            {original?'Não há animação interna exata da barra H':isStatic?'Este exercício é uma posição estática':'Demonstração indisponível para esta variação'}
           </p>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-xs leading-relaxed">
             Confira as instruções abaixo ou selecione a variação e o equipamento exatos ao editar.
@@ -501,6 +515,9 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         </div>
       )}
 
+      {effectiveMode==='frames' && <p className="text-xs text-neutral-500">Posições retiradas da animação. Não são fotografias reais.</p>}
+      {matched?.id==='mobilidade-ombro-bastao'&&<a className="block text-xs font-medium underline underline-offset-2" href="https://www.youtube.com/watch?v=TKBO0oFQfak" target="_blank" rel="noopener noreferrer">Ver mobilidade com bastão (vídeo externo)</a>}
+      {isStatic&&<p className="text-xs text-neutral-500">Sustente a posição pelo tempo da ficha; não faça repetições de barra fixa.</p>}
       {original && <a className="block text-xs font-medium underline underline-offset-2" href={original.external} target="_blank" rel="noopener noreferrer">Ver execução real com barra H</a>}
       {effectiveMode === 'photos' && total > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Etapas da demonstração">
@@ -529,9 +546,11 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           </summary>
           <div className="mt-1.5 space-y-1 pl-2 border-l border-neutral-200 dark:border-[#303030]">
             <p>Confira se máquina, pegada e ângulo correspondem à sua prescrição.</p>
-            {hasGif && <p>GIF: <a href={GYM_GIF_SOURCE} target="_blank" rel="noopener noreferrer">ExerciseGymGifsDB v1.1.0</a>. Direitos das imagens pertencem aos respectivos autores. Uso autorizado segundo o responsável pelo projeto.</p>}
-            {hasMotion && <p>Modelo 3D: <a href="https://github.com/hamedafzali/PixelWizardsGymMotion" target="_blank" rel="noopener noreferrer">PixelWizardsGymMotion</a> (MIT). Correspondência por movimento e equipamento.</p>}
-            {videoAsset && (
+            <label className="flex gap-2 items-center"><input type="checkbox" checked={auto} onChange={e=>{setDemoAutoplay(e.target.checked);setAuto(e.target.checked)}}/> Reprodução automática ao abrir exercícios</label>
+            {gif && <p>Animação principal: <a href={GYM_GIF_SOURCE} target="_blank" rel="noopener noreferrer">ExerciseGymGifsDB v1.1.0</a>. Direitos das imagens pertencem aos respectivos autores. Uso autorizado segundo o responsável pelo projeto.</p>}
+            {hasSecondary && <p>Vídeo: <a href={SECONDARY_SOURCE} target="_blank" rel="noopener noreferrer">Workout Free Videos v2.0.0</a> (CC0).</p>}
+            {hasMotion && !hasGif && !hasSecondary && <p>Modelo 3D: <a href="https://github.com/hamedafzali/PixelWizardsGymMotion" target="_blank" rel="noopener noreferrer">PixelWizardsGymMotion</a> (MIT). Correspondência por movimento e equipamento.</p>}
+            {videoAsset && !gif && !demo.video && (
               <p>
                 Ilustração anatômica: {videoAsset.author} ·{' '}
                 <a
@@ -545,8 +564,8 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 ({videoAsset.sourceName})
               </p>
             )}
-            {total > 0 && !original && <p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>}
-            {original && <p>Esquema original TreinoFicha. Não é fotografia. <a href={original.external} target="_blank" rel="noopener noreferrer" className="underline">Ver demonstração externa da barra H</a>.</p>}
+            {total > 0 && <p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>}
+            {original && <p>Não há demonstração interna exata autorizada para esta variação. <a href={original.external} target="_blank" rel="noopener noreferrer" className="underline">Ver demonstração externa da barra H</a>.</p>}
           </div>
         </details>
       )}
@@ -575,7 +594,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {(effectiveMode === 'gif' || effectiveMode === 'frames') && hasGif ? renderGif(true) : effectiveMode === 'motion' && hasMotion ? renderMotion(true) : effectiveMode === 'animation' && hasVideo ? renderVideoStage(true) : renderPhotoStage(true)}
+            {(effectiveMode === 'gif' || effectiveMode === 'frames') && hasGif ? renderGif(true) : effectiveMode==='video'&&demo.video?<SecondaryVideoStage url={demo.video} name={exercise.name} onUnavailable={()=>setSecondaryFailed(true)}/>: effectiveMode === 'motion' && hasMotion ? renderMotion(true) : effectiveMode === 'animation' && hasVideo ? renderVideoStage(true) : renderPhotoStage(true)}
           </div>
         </div>
       )}

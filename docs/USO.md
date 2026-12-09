@@ -20,3 +20,6 @@ No Android, abra o menu do Chrome/Samsung Internet e instale. No iPhone, Safari 
 
 ## Segurança
 Em **Eu → Backup e sincronização**, exporte o JSON ou o backup cifrado `.tfbackup` com fotos. Guarde a senha fora do aparelho; não existe recuperação automática de senha de backup. Para privacidade, consulte [política](https://treinoficha.netlify.app/privacidade.html). A exclusão autônoma de conta permanece desativada na beta até sua homologação.
+
+### Demonstrações offline
+Em Mais, use Preparar demonstrações offline. O aplicativo também prepara as mídias da ficha quando há conexão adequada. Aguarde a indicação de mídias disponíveis salvas; links externos e variantes sem mídia autorizada não ficam disponíveis offline. Na área de créditos, é possível alterar a preferência de reprodução automática.

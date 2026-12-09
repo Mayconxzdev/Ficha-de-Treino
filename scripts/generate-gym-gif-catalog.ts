@@ -26,7 +26,7 @@ for(const x of en.exercises){
  assert.match(x.id,/^[a-z0-9-]+\/[a-z0-9-]+$/);assert.equal(x.file,x.id+'.gif');assert.ok(paths.has(x.file));assert.ok(!seen.has(x.id));seen.add(x.id);
  let equipment=sourceEq[x.equipment];assert.ok(equipment,'Unknown equipment '+x.equipment);
  // Some upstream cardio entries are labelled bodyweight; preserve apparatus explicitly.
- if(/treadmill/.test(x.slug))equipment='Esteira';
+ if(/treadmill/.test(x.slug)||x.id==='cardio/run-equipment')equipment='Esteira';
  else if(x.muscle==='cardio'&&/stationary-bike|elliptical|stair-climber|rowing-machine/.test(x.slug))equipment='Cardio';
  const explicit=EXERCISE_CATALOG.filter(t=>CURATED_GYM_LINKS[t.id]===x.id&&(t.equipment===equipment||t.id==='remada-cavalinho'));
  const exact=[...explicit,...(byIdentity.get(equipment+'|'+norm(x.name))??[])];

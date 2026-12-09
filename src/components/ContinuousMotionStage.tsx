@@ -1,3 +1,4 @@
+import {demoAutoplayEnabled} from '../utils/mediaAutoplay';
 import { useEffect, useRef, useState } from 'react';
 import { MOTIONS } from 'pixelwizards-gym-motion';
 import { GymViewer } from 'pixelwizards-gym-motion/three';
@@ -13,7 +14,7 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<GymViewer | null>(null);
   const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [playing, setPlaying] = useState(() => demoAutoplayEnabled());
   const [slow, setSlow] = useState(false);
   const fail = useRef(onUnavailable);
   fail.current = onUnavailable;

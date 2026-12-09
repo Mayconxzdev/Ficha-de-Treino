@@ -910,10 +910,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Bastão',
     primaryMuscles: ['shoulders'],
     secondaryMuscles: ['chest', 'middle_back'],
-    imagePaths: [
-      'Round_The_World_Shoulder_Stretch/0.jpg',
-      'Round_The_World_Shoulder_Stretch/1.jpg',
-    ],
+    // No exact authorized photo pair for full shoulder pass-through.
     steps: [
       'Segure o bastão (ou cabo de vassoura) com pegada bem aberta à frente das coxas e cotovelos estendidos.',
       'Eleve o bastão acima da cabeça e leve até atrás das costas em um arco contínuo sem dobrar os cotovelos.',
@@ -929,7 +926,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Peso corporal',
     primaryMuscles: ['lats'],
     secondaryMuscles: ['forearms', 'shoulders'],
-    imagePaths: ['Pullups/0.jpg', 'Pullups/0.jpg'],
+    imagePaths: ['Pullups/0.jpg', 'Pullups/0.jpg'], // one static extended-arm position, deduplicated at display
     steps: [
       'Segure a barra fixa com as palmas voltadas para frente na largura dos ombros.',
       'Deixe o corpo pendurado com braços totalmente estendidos, relaxando os ombros e alongando coluna e dorsais.',

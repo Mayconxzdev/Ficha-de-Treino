@@ -350,11 +350,24 @@ try {
   await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click();
   let stage=app.getByTestId('visual-stage').last();
   await stage.getByTestId('gym-gif-stage').locator('img').waitFor({timeout:25000});
-  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/lever-shoulder-press-v-2\.gif$/);
+  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/lever-shoulder-press-v-2\.(?:gif|webp)$/);
+  assert.equal(await stage.getByTestId('gym-gif-stage').getAttribute('data-playing'),'true');
   await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
   await stage.getByTestId('photo-stage').waitFor();
   await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="photo-stage"] img')).every(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
   await snapshot(app,'21-fotos-exatas-desktop');
+  await app.waitForFunction(async()=>{const cache=await caches.open('treinoficha-public-media-v1');const urls=[...document.querySelectorAll('[data-testid="photo-stage"] img')].map(i=>i.src);return urls.length>0&&(await Promise.all(urls.map(u=>cache.match(u)))).every(Boolean)},{},{timeout:30000});
+  await logged.setOffline(true);
+  try{
+    await app.reload({waitUntil:'domcontentloaded'});
+    await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click({timeout:20000});
+    stage=app.getByTestId('visual-stage').last();
+    await stage.locator('[data-testid="gym-gif-stage"][data-ready="true"]').waitFor({timeout:20000});
+    await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
+    await stage.getByTestId('photo-stage').locator('img').first().waitFor({timeout:20000});
+    await app.waitForFunction(()=>[...document.querySelectorAll('[data-testid="photo-stage"] img')].every(i=>i.complete&&i.naturalWidth>0),{},{timeout:20000});
+    await snapshot(app,'21b-fotos-apos-reload-offline');
+  }finally{await logged.setOffline(false);}
   await addCatalog('burpee','burpee');
   await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
   stage=app.getByTestId('visual-stage').last();
@@ -373,12 +386,12 @@ try {
   await snapshot(app,'23-demonstracao-mobile');
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=392);
-  // Exact neutral-grip H-bar schematic and offline same-origin preview.
+  // Exact neutral-grip H-bar external demonstration; never substitute.
   await addCatalog('Rosca Scott barra H','rosca-scott-barra-h');
   await app.getByRole('button',{name:/Abrir execução de Rosca Scott.*barra H/i}).last().click();
   const scott=app.getByTestId('visual-stage').last();
-  await scott.getByTestId('photo-stage').locator('img').first().waitFor();
-  assert.match(await scott.getByTestId('photo-stage').locator('img').first().getAttribute('src'),/scott-h-inicio\.svg$/);
+  await scott.getByTestId('no-visual-stage').waitFor();
+  assert.equal(await scott.getByTestId('photo-stage').count(),0);
   await scott.getByRole('link',{name:'Ver execução real com barra H'}).waitFor();
   await snapshot(app,'24-scott-h-exato');
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();

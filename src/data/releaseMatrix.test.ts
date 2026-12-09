@@ -31,7 +31,7 @@ test('full catalog x all training methods: no missing fields, invalid rows or lo
 test('Scott H only uses exact original demo, never another bar or unverified name',()=>{
  const e={name:'Rosca Scott HBH',templateId:'rosca-scott-barra-h',equipment:'Barra H' as const};
  const original=resolveOriginalDemonstration(e);
- assert.ok(original);assert.equal(original.frames.length,2);
+ assert.ok(original);assert.match(original.external,/hammer-bar-preacher-curl/);
  assert.equal(resolveOriginalDemonstration({...e,equipment:'Barra W'}),null);
  assert.equal(resolveOriginalDemonstration({name:e.name}),null);
  assert.equal(resolveCatalogVisual(e)?.id,'rosca-scott-barra-h');

@@ -3,7 +3,6 @@ import autoTable from 'jspdf-autotable';
 import type { WorkoutExercise, WorkoutPlan, WorkoutSplit } from '../types/workout';
 import {loadExtendedCatalog} from '../data/extendedCatalog';
 import {gymGifUrl,gymGifPosterUrl} from '../data/gymGifCatalog';
-import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
 import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCatalog';
 import { fieldCaption, goalText, resolveFields } from './exerciseMetrics';
 import { durationLabel, getPrescription, prescriptionHeadline, recoveryHeadline } from './trainingPrescription';
@@ -133,7 +132,7 @@ async function fetchImageDataUrl(url: string): Promise<LoadedThumb | null> {
   }
 }
 
-function thumbSource(ex:WorkoutExercise){const visual=resolveCatalogVisual(ex);return getExerciseImageUrls(visual?.imagePaths)?.[0]??gymGifPosterUrl(gymGifUrl(visual,ex.equipment))??resolveOriginalDemonstration(ex)?.frames[0];}
+function thumbSource(ex:WorkoutExercise){const visual=resolveCatalogVisual(ex);return getExerciseImageUrls(visual?.imagePaths)?.[0]??gymGifPosterUrl(gymGifUrl(visual,ex.equipment));}
 async function loadThumb(url:string):Promise<LoadedThumb|null>{
  if(typeof window==='undefined')return null;
  if(url.endsWith('.gif')){try{const {gymGifPoster}=await import('./gymGifFrames');return {dataUrl:await gymGifPoster(url),format:'JPEG'};}catch{return null;}}

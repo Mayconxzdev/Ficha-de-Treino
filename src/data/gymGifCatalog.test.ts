@@ -60,9 +60,9 @@ test('localization and extra photograph crosswalk cover stable identities withou
  const {default:pairs}=await import('./generated/reviewedPhotoPairs.json');
  const catalog=await loadGymGifCatalog();
  assert.equal(Object.keys(names).length,catalog.length);
- assert.equal(Object.keys(pairs).length,81);
+ assert.equal(Object.keys(pairs).length,88);
  for(const t of catalog){const id=t.id.slice('gymgif:'.length);assert.ok((names as Record<string,string>)[id]?.trim());assert.equal(t.name,(names as Record<string,string>)[id]);const p=(pairs as Record<string,string[]>)[id];if(p)assert.deepEqual(t.imagePaths,p);}
- assert.equal(catalog.filter(t=>t.imagePaths?.length).length,221);
+ assert.equal(catalog.filter(t=>t.imagePaths?.length).length,228);
 });
 
 test('local poster paths are constrained to the known GIF host and source paths',async()=>{

@@ -45,3 +45,8 @@ novas demonstrações depois de revisão da variação e da procedência.
 
 ## Confirmação de uso (09/12/2026)
 O responsável pelo projeto declarou confirmada a autorização de uso dos GIFs; os créditos são mantidos. As miniaturas WebP são quadros derivados da fonte fixada e não fotografias. O esquema da Scott barra H é original do TreinoFicha; o vídeo externo permanece no site do titular.
+
+## Demonstrações adicionais (V11)
+- Workout Free Videos, versão v2.0.0 — https://github.com/namnq/workout-free-videos/tree/v2.0.0 — CC0 conforme README do projeto, incluindo vídeos/dados/código. Três clips locais adaptados para reprodução leve, sem atribuir aos autores endosso ao TreinoFicha.
+- ExerciseGymGifsDB v1.1.0 — WebP derivados dos GIFs do acervo principal, uso autorizado segundo o responsável do projeto. Preservar identificação da fonte.
+- Links externos são referências de consulta, não conteúdo copiado nem garantia de acesso offline.

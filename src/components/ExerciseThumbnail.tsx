@@ -22,5 +22,5 @@ export function ExerciseThumbnail({photo,gif,illustration}:{photo?:string|null;g
     return()=>{live=false};
   },[useGif,gif]);
   const src=photo&&!failed.includes(photo)?photo:local&&!failed.includes(local)?local:illustration&&!failed.includes(illustration)?illustration:poster?.url===gif?poster?.src:undefined;
-  return <span ref={host} className="w-full h-full grid place-items-center" aria-hidden="true">{src?<img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(v=>[...v,src])} className="w-full h-full object-contain"/>:<Dumbbell className="w-4 h-4 text-neutral-400"/>}</span>;
+  return <span ref={host} className="w-full h-full grid place-items-center" aria-hidden="true">{src?<img src={src} alt="" loading="lazy" crossOrigin="anonymous" referrerPolicy="no-referrer" onError={()=>setFailed(v=>[...v,src])} className="w-full h-full object-contain"/>:<Dumbbell className="w-4 h-4 text-neutral-400"/>}</span>;
 }

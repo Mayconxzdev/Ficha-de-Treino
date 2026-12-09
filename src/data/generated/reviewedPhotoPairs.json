@@ -322,5 +322,33 @@
   "upper-back/kettlebell-two-arm-row": [
     "Two-Arm_Kettlebell_Row/0.jpg",
     "Two-Arm_Kettlebell_Row/1.jpg"
+  ],
+  "cardio/run-equipment": [
+    "Running_Treadmill/0.jpg",
+    "Running_Treadmill/1.jpg"
+  ],
+  "delts/cable-standing-rear-delt-row-with-rope": [
+    "Face_Pull/0.jpg",
+    "Face_Pull/1.jpg"
+  ],
+  "biceps/dumbbell-alternate-biceps-curl": [
+    "Dumbbell_Alternate_Bicep_Curl/0.jpg",
+    "Dumbbell_Alternate_Bicep_Curl/1.jpg"
+  ],
+  "spine/hyperextension": [
+    "Hyperextensions_Back_Extensions/0.jpg",
+    "Hyperextensions_Back_Extensions/1.jpg"
+  ],
+  "abs/wheel-rollerout": [
+    "Ab_Roller/0.jpg",
+    "Ab_Roller/1.jpg"
+  ],
+  "cardio/jump-rope": [
+    "Rope_Jumping/0.jpg",
+    "Rope_Jumping/1.jpg"
+  ],
+  "cardio/walking-on-stepmill": [
+    "Stairmaster/0.jpg",
+    "Stairmaster/1.jpg"
   ]
 }
