@@ -1,7 +1,8 @@
 import {parseSeconds, validPrescription} from '../utils/trainingPrescription';
 import type { DiaryDocument } from '../types/diary';
 import type { WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
-import { archivePlan, hasUserData } from '../utils/diary';
+import { archivePlan } from '../utils/diary';
+import {shouldArchiveOnSwitch} from '../utils/planLifecycle';
 import { nextSplitCode } from '../utils/splitNaming';
 
 const now = () => new Date().toISOString();
@@ -153,9 +154,9 @@ export function patchTrainerExerciseInline(exercise: WorkoutExercise, patch: Par
 export function acceptPlan(existing: DiaryDocument | null, offered: WorkoutPlan): DiaryDocument {
   const plan=cloneForStudent(offered);
   if (!existing) return {schemaVersion:3,plan,progress:{},sessions:[],measurements:[],archivedPlans:[],sessionDates:{},activeSplitId:plan.splits[0]?.id??''};
-  const shouldArchive = existing.plan.source !== 'template' || hasUserData(existing);
-  if(shouldArchive&&existing.archivedPlans.length>=500)throw new Error('Limite de fichas arquivadas alcançado. Exporte e revise o histórico antes de substituir a ficha.');
-  const archived = archivePlan(existing.plan);
+  const shouldArchive = shouldArchiveOnSwitch(existing);
+  if(existing.archivedPlans.length>=500)throw new Error('Limite de fichas arquivadas alcançado. Exporte e revise o histórico antes de substituir a ficha.');
+  const archived = archivePlan(existing.plan,new Date().toISOString(),'cycle');
   archived.progress = structuredClone(existing.progress);
   archived.sessionDates = structuredClone(existing.sessionDates);
   return {

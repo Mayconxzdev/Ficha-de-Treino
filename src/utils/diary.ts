@@ -72,8 +72,8 @@ export function nextWorkoutProgress(progress: ProgressMap, split: WorkoutSplit):
   return resetSplitProgress(progress, split);
 }
 
-export function archivePlan(plan: WorkoutPlan, date: string = new Date().toISOString()): PlanArchive {
-  return { id: `plan-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, archivedAt: date, plan: structuredClone(plan) };
+export function archivePlan(plan: WorkoutPlan, date: string = new Date().toISOString(), kind: 'revision' | 'cycle' | 'recovery' = 'revision'): PlanArchive {
+  return { id: `plan-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, archivedAt: date, kind, plan: structuredClone(plan) };
 }
 
 export function replaceExercisePreservingId(oldExercise: WorkoutExercise, replacement: WorkoutExercise): WorkoutExercise {
@@ -93,7 +93,7 @@ export function stableStringify(value: unknown): string {
 }
 
 export function hasUserData(doc: DiaryDocument): boolean {
-  return doc.sessions.length > 0 || doc.measurements.length > 0 || doc.archivedPlans.length > 0 ||
+  return doc.sessions.length > 0 || doc.measurements.length > 0 || doc.archivedPlans.length > 0 || Boolean(doc.deletedArchiveIds?.length) ||
     Object.values(doc.progress).some((v) => v.completedSets?.some(Boolean) || Boolean(v.weightKg?.trim()) || Boolean(v.notes?.trim()) || v.setEntries?.some(s=>Boolean(s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh || s.distanceKm || s.actualRounds || s.rir || s.sideEntries || (s.metrics&&Object.values(s.metrics).some(Boolean)) || s.rpe || s.notes || s.segments?.length))) ||
     stableStringify(doc.plan) !== stableStringify(DEFAULT_WORKOUT_PLAN);
 }
@@ -105,6 +105,7 @@ export function isDiaryDocument(input: unknown): input is DiaryDocument {
   return v.schemaVersion === 3 && Boolean(p && typeof p === 'object' && Array.isArray(p.splits)) &&
     Boolean(v.progress && typeof v.progress === 'object' && !Array.isArray(v.progress)) &&
     Array.isArray(v.sessions) && Array.isArray(v.measurements) && Array.isArray(v.archivedPlans) &&
+    (v.deletedArchiveIds === undefined || (Array.isArray(v.deletedArchiveIds) && v.deletedArchiveIds.length <= 10000 && v.deletedArchiveIds.every((id:unknown)=>typeof id==='string' && id.length<=140))) &&
     Boolean(v.sessionDates && typeof v.sessionDates === 'object') &&
     (v.activeSessionIds === undefined || (Boolean(v.activeSessionIds) && typeof v.activeSessionIds === 'object' && !Array.isArray(v.activeSessionIds)));
 }
@@ -113,7 +114,7 @@ export function parseDiaryBackup(text: string): DiaryDocument {
   const data: unknown = JSON.parse(text);
   if (!isDiaryDocument(data)) throw new Error('Arquivo de backup inválido. Use um JSON exportado pelo aplicativo.');
   const doc = data as DiaryDocument;
-  if (doc.sessions.length > 20000 || doc.measurements.length > 20000 || doc.archivedPlans.length > 500 || doc.plan.splits.length > 80) {
+  if (doc.sessions.length > 20000 || doc.measurements.length > 20000 || doc.archivedPlans.length > 500 || (doc.deletedArchiveIds?.length??0)>10000 || doc.plan.splits.length > 80) {
     throw new Error('Backup excede os limites de segurança.');
   }
   for (const session of doc.sessions) {
@@ -208,7 +209,7 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
   }
   const remotePlanArchived:PlanArchive[]=[];
   if(displacedRemoteDraft||stableStringify(local.plan)!==stableStringify(remote.plan)){
-    const archived=archivePlan(remote.plan);
+    const archived=archivePlan(remote.plan, new Date().toISOString(), 'recovery');
     // Different plans can have disjoint exercise IDs. Preserve the complete
     // pending remote routine, not just its name and exercise prescription.
     archived.progress=structuredClone(remote.progress);
@@ -217,6 +218,8 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     const target=signature(archived);
     if(![...remote.archivedPlans,...local.archivedPlans].some(a=>signature(a)===target))remotePlanArchived.push(archived);
   }
+  const deletedArchiveIds=[...new Set([...(local.deletedArchiveIds??[]),...(remote.deletedArchiveIds??[])])];
+  const deleted=new Set(deletedArchiveIds);
   const remoteMeasurements=new Map(remote.measurements.map(m=>[m.id,m]));
   return {
     schemaVersion: 3,
@@ -228,7 +231,8 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
       const photoPaths=[...new Set([...(other?.photoPaths??[]),...(m.photoPaths??[])])];
       return photoPaths.length?{...m,photoPaths}:m;
     }).sort((a,b)=>b.date.localeCompare(a.date)),
-    archivedPlans: byId([...remote.archivedPlans, ...remotePlanArchived], local.archivedPlans),
+    archivedPlans: byId([...remote.archivedPlans, ...remotePlanArchived], local.archivedPlans).filter(a=>!deleted.has(a.id)),
+    ...(deletedArchiveIds.length?{deletedArchiveIds}:{}),
     sessionDates: { ...remote.sessionDates, ...local.sessionDates },
     activeSessionIds: Object.fromEntries(
       local.plan.splits.flatMap((split) => {

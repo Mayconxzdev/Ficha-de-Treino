@@ -1,6 +1,8 @@
 import { HistoricalMetricRows } from './HistoricalMetricRows';
 import { hasCompletedStage } from '../utils/metricHistory';
 import { ExerciseEvolution } from './ExerciseEvolution';
+import {ArchivedPlanLibrary} from './ArchivedPlanLibrary';
+import {summarizeTrainingCycle} from '../utils/planLifecycle';
 import { AccountDeletionPanel } from './AccountDeletionPanel';
 import { PrivateBackupPanel } from './PrivateBackupPanel';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -57,6 +59,10 @@ interface Props {
   onExportPdf?: () => void;
   onSharePlan?: () => void;
   onImportPlan?: () => void;
+  onCreatePlan?: () => void;
+  onRestoreArchived?: (id:string)=>boolean;
+  onDeleteArchived?: (id:string)=>void;
+  onExportArchivedPdf?: (id:string)=>void;
   onOpenGlossary?: () => void;
   themeMode: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
@@ -145,6 +151,10 @@ export function DiaryModal({
   onExportPdf,
   onSharePlan,
   onImportPlan,
+  onCreatePlan,
+  onRestoreArchived,
+  onDeleteArchived,
+  onExportArchivedPdf,
   onOpenGlossary,
   themeMode,
   onThemeChange,
@@ -158,6 +168,8 @@ export function DiaryModal({
   const [message, setMessage] = useState('');
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [savingMeasure, setSavingMeasure] = useState(false);
+  const [compareLeft,setCompareLeft] = useState('');
+  const [compareRight,setCompareRight] = useState('');
 
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -194,6 +206,11 @@ export function DiaryModal({
   const latestWeight = measures.find((m) => m.weightKg !== undefined)?.weightKg;
   const firstWeight = [...measures].reverse().find((m) => m.weightKg !== undefined)?.weightKg;
   const weightChange = latestWeight !== undefined && firstWeight !== undefined ? latestWeight - firstWeight : null;
+  const photoMeasurements = useMemo(()=>[...measures].filter(m=>Boolean(m.photoPaths?.length)).sort((a,b)=>a.date.localeCompare(b.date)),[measures]);
+  const leftPhoto = photoMeasurements.find(m=>m.id===compareLeft)??photoMeasurements[0];
+  const rightPhoto = photoMeasurements.find(m=>m.id===compareRight)??photoMeasurements[photoMeasurements.length-1];
+  const cycle = summarizeTrainingCycle(diary,localDate());
+
 
   const fieldClass =
     'w-full min-h-[42px] rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3 text-sm text-neutral-900 dark:text-neutral-100 focus:border-neutral-900 dark:focus:border-neutral-100 focus:outline-none';
@@ -602,6 +619,27 @@ export function DiaryModal({
                 </div>
               )}
 
+              {photoMeasurements.length>=2&&<details className="rounded-xl border border-neutral-200 dark:border-[#303030] p-3 space-y-3"><summary className="cursor-pointer text-sm font-semibold">Comparar fotos (duas datas)</summary><div className="mt-3 space-y-3">
+                <p className="text-xs text-neutral-500">Use iluminação e pose semelhantes. Fotos não medem gordura ou músculo com precisão.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">Antes
+                    <select aria-label="Foto anterior" value={leftPhoto?.id??''} onChange={e=>setCompareLeft(e.target.value)} className={fieldClass+' mt-1'}>
+                      {photoMeasurements.map(m=><option key={m.id} value={m.id}>{m.date.split('-').reverse().join('/')}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium">Depois
+                    <select aria-label="Foto posterior" value={rightPhoto?.id??''} onChange={e=>setCompareRight(e.target.value)} className={fieldClass+' mt-1'}>
+                      {photoMeasurements.map(m=><option key={m.id} value={m.id}>{m.date.split('-').reverse().join('/')}</option>)}
+                    </select>
+                  </label>
+                </div>
+                {leftPhoto&&rightPhoto&&<div className="grid grid-cols-2 gap-2">
+                  <figure><MeasurementPhoto photoPath={leftPhoto.photoPaths![0]} date={leftPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{leftPhoto.date.split('-').reverse().join('/')}</figcaption></figure>
+                  <figure><MeasurementPhoto photoPath={rightPhoto.photoPaths![0]} date={rightPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{rightPhoto.date.split('-').reverse().join('/')}</figcaption></figure>
+                </div>}
+                {leftPhoto&&rightPhoto&&leftPhoto.id===rightPhoto.id&&<p className="text-xs text-neutral-500">Escolha duas datas diferentes para comparar a mudança.</p>}
+              </div></details>}
+
               <form onSubmit={saveMeasurement} className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
                 <h3 className="text-sm font-semibold">Registrar medidas (preencha só o que desejar)</h3>
                 <div>
@@ -784,6 +822,14 @@ export function DiaryModal({
                 </p>
               </div>
 
+              <div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] p-3 space-y-1">
+                <p className="text-xs font-semibold">Seu ciclo atual: {cycle.recordedWorkouts} treino(s) com séries registradas</p>
+                <p className="text-xs text-neutral-500">{cycle.advice}</p>
+              </div>
+              {onCreatePlan&&<button type="button" onClick={onCreatePlan} className="w-full min-h-12 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-sm font-semibold hover:opacity-90">
+                Criar próxima ficha · guiada, modelo ou manual
+              </button>}
+
               <div className="grid sm:grid-cols-2 gap-2.5">
                 {onExportPdf && (
                   <button
@@ -818,21 +864,9 @@ export function DiaryModal({
                 A ficha em PDF exporta apenas os treinos prescritos. Seus registros de histórico, medidas e fotos ficam separados em Backup e sincronização.
               </p>
 
-              {diary.archivedPlans.length > 0 && (
-                <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-2">
-                  <h3 className="text-sm font-semibold">Fichas anteriores arquivadas ({diary.archivedPlans.length})</h3>
-                  <ul className="divide-y divide-neutral-100 dark:divide-[#262626] text-xs">
-                    {diary.archivedPlans.slice(0, 10).map((arch) => (
-                      <li key={arch.id} className="py-2 flex items-center justify-between gap-2">
-                        <span className="font-medium truncate">{arch.plan.planTitle || 'Ficha arquivada'}</span>
-                        <span className="text-neutral-500 dark:text-neutral-400 shrink-0 tabular-nums">
-                          {arch.archivedAt.slice(0, 10).split('-').reverse().join('/')}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {onRestoreArchived&&onDeleteArchived&&onExportArchivedPdf&&
+                <ArchivedPlanLibrary diary={diary} onRestore={onRestoreArchived} onDelete={onDeleteArchived} onExportPdf={onExportArchivedPdf}/>
+              }
             </div>
           )}
 

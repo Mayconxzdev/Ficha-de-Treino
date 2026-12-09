@@ -34,7 +34,7 @@ import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
 import { userStorageKey, isLocallyDeleted } from './cloud/scopedStorage';
 import {loadLocalDiary,persistLocalDiary,type LocalDiaryRecord} from './cloud/localDiaryStore';
-import { archivePlan, HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate } from './utils/diary';
+import { HISTORY_STORAGE_KEY, MEASURES_STORAGE_KEY, ARCHIVES_STORAGE_KEY, DATES_STORAGE_KEY, localDate } from './utils/diary';
 import { getSplitSessionContext, trackingReducer, type WorkoutTrackingState } from './utils/sessionLifecycle';
 import type { BodyMeasurement, DiaryDocument, PlanArchive } from './types/diary';
 import type {
@@ -47,6 +47,8 @@ import { indexLastExerciseSets } from './utils/setTracking';
 import {indexProgressionAdvice} from './utils/progressionAdvice';
 import {getPrescription,restForGroupedSet} from './utils/trainingPrescription';
 import { hasUserData } from './utils/diary';
+import { archiveCycle, removeArchiveFromDiary, shouldArchiveOnSwitch } from './utils/planLifecycle';
+import { cloneForStudent } from './trainer/planUtils';
 import { parseShareHash } from './utils/shareLink';
 import { nextSplitCode } from './utils/splitNaming';
 import {
@@ -163,6 +165,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>(() => initial?.measurements??loadJson(MEASURES_STORAGE_KEY, [], userId));
   const [archivedPlans, setArchivedPlans] = useState<PlanArchive[]>(() => initial?.archivedPlans??loadJson(ARCHIVES_STORAGE_KEY, [], userId));
+  const [deletedArchiveIds, setDeletedArchiveIds] = useState<string[]>(() => initial?.deletedArchiveIds??[]);
   const [activeSplitId, setActiveSplitId] = useState<string>(() => {
     if (sharedSession) {
       return sharedSession.plan.splits[0]?.id ?? '';
@@ -269,6 +272,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
+  const [pdfArchivePlan,setPdfArchivePlan]=useState<WorkoutPlan|null>(null);
   const [trainerOpen, setTrainerOpen] = useState(false);
   const [addExerciseOpen, setAddExerciseOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -286,10 +290,11 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     sessions,
     measurements,
     archivedPlans,
+    ...(deletedArchiveIds.length?{deletedArchiveIds}:{}),
     sessionDates,
     ...(Object.keys(activeSessionIds).length ? { activeSessionIds } : {}),
     activeSplitId,
-  }), [ownPlan, isSharedView, progressMap, sessions, measurements, archivedPlans, sessionDates, activeSessionIds, activeSplitId]);
+  }), [ownPlan, isSharedView, progressMap, sessions, measurements, archivedPlans, deletedArchiveIds, sessionDates, activeSessionIds, activeSplitId]);
 
   const applyDiary = useCallback((doc: DiaryDocument) => {
     setOwnPlan(doc.plan);
@@ -304,6 +309,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     });
     setMeasurements(doc.measurements);
     setArchivedPlans(doc.archivedPlans);
+    setDeletedArchiveIds(doc.deletedArchiveIds??[]);
     setActiveSplitId(doc.plan.splits.some(s => s.id === doc.activeSplitId) ? doc.activeSplitId : (doc.plan.splits[0]?.id ?? ''));
     setSelectedExerciseId(doc.plan.splits[0]?.exercises[0]?.id ?? '');
     setRestTimer(null);
@@ -493,23 +499,48 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     }
   }, []);
 
-  const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan, source:'import'|'guided'='import'): boolean => {
-    if (hasUserData(diaryDocument)) {
-      const action=source==='guided'?'Criar esta ficha?':'Importar esta ficha?';
-      if (!window.confirm(action+' A anterior e o histórico das sessões registradas permanecem preservados.')) return false;
-      setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+  const handleApplyImportedPlan = useCallback((newPlan:WorkoutPlan,source:'import'|'guided'|'archive'='import'):boolean=>{
+    const meaningful=shouldArchiveOnSwitch(diaryDocument);
+    if(meaningful && archivedPlans.length>=500){
+      window.alert('Limite de fichas arquivadas alcançado. Revise e exporte cópias antigas antes de trocar.');
+      return false;
     }
-    dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
+    if(meaningful){
+      const action=source==='guided'?'Começar a nova ficha guiada?':source==='archive'?'Reutilizar esta ficha anterior?':'Substituir a ficha atual?';
+      if(!window.confirm(action+' Sua ficha atual será arquivada. Treinos realizados, cargas, medidas e fotos continuarão no histórico.'))return false;
+      setArchivedPlans(prev=>[archiveCycle(diaryDocument,ownPlan,()=>`archive-${crypto.randomUUID()}`),...prev]);
+    }
+    // This reducer snapshots any active/partial completed sets before clearing the new cycle.
+    dispatchTracking({type:'START_FRESH_PLAN',oldPlan:ownPlan});
     setOwnPlan(newPlan);
-    setActiveSplitId(newPlan.splits[0]?.id ?? '');
-    setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id ?? '');
+    setActiveSplitId(newPlan.splits[0]?.id??'');
+    setSelectedExerciseId(newPlan.splits[0]?.exercises[0]?.id??'');
     setDismissedStaleKey(null);
     setRestTimer(null);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({top:0});
     setOnboardingOpen(false);
-    try { window.localStorage.setItem(onboardingKey, '1'); } catch {}
+    try{window.localStorage.setItem(onboardingKey,'1')}catch{}
     return true;
-  }, [ownPlan, onboardingKey, diaryDocument]);
+  },[ownPlan,onboardingKey,diaryDocument,archivedPlans.length]);
+
+  const handleRestoreArchived=useCallback((id:string)=>{
+    const archived=archivedPlans.find(a=>a.id===id);
+    if(!archived)return false;
+    // A different plan/exercise identity prevents old sessions from being counted
+    // as brand-new sessions while leaving exact-template load comparisons available.
+    const fresh=cloneForStudent(archived.plan);
+    const accepted=handleApplyImportedPlan({...fresh,planTitle:archived.plan.planTitle,cycle:'Retomada de ficha anterior'},'archive');
+    if(accepted)setDiaryOpen(false);
+    return accepted;
+  },[archivedPlans,handleApplyImportedPlan]);
+
+  const handleDeleteArchived=useCallback((id:string)=>{
+    if(!archivedPlans.some(a=>a.id===id))return;
+    // Tombstones are part of DiaryDocument and are merged across devices.
+    const next=removeArchiveFromDiary(diaryDocument,id);
+    setDeletedArchiveIds(next.deletedArchiveIds??[]);
+    setArchivedPlans(next.archivedPlans);
+  },[archivedPlans,diaryDocument]);
 
   const closeOnboarding = useCallback(() => {
     setOnboardingOpen(false);
@@ -517,21 +548,19 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   }, [onboardingKey]);
 
   const startEmptyPlan = useCallback(() => {
-    if (hasUserData(diaryDocument) && !window.confirm('Criar uma ficha vazia? A ficha anterior será arquivada.')) return false;
-    if (hasUserData(diaryDocument)) {
-      setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
-      dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
-    } else {
-      dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
-    }
-    const splitId = `split-${crypto.randomUUID()}`;
-    setOwnPlan({ id: `plan-${crypto.randomUUID()}`, studentName: 'Minha ficha', planTitle: 'Ficha personalizada', goal: '', cycle: '', source: 'custom', updatedAt: new Date().toISOString(), splits: [{ id: splitId, code: 'Treino A', title: 'Treino personalizado', focus: '', exercises: [] }] });
+    const meaningful=shouldArchiveOnSwitch(diaryDocument);
+    if(meaningful&&archivedPlans.length>=500){window.alert('Limite de fichas arquivadas. Revise as anteriores antes de criar outra.');return false;}
+    if(meaningful&&!window.confirm('Criar uma ficha manual em branco? A ficha atual irá para o histórico, sem apagar treinos, medidas ou fotos.'))return false;
+    if(meaningful)setArchivedPlans(prev=>[archiveCycle(diaryDocument,ownPlan,()=>`archive-${crypto.randomUUID()}`),...prev]);
+    dispatchTracking({ type:'START_FRESH_PLAN',oldPlan:ownPlan });
+    const splitId=`split-${crypto.randomUUID()}`;
+    setOwnPlan({id:`plan-${crypto.randomUUID()}`,studentName:'Minha ficha',planTitle:'Ficha personalizada',goal:'',cycle:'',source:'custom',updatedAt:new Date().toISOString(),splits:[{id:splitId,code:'Treino A',title:'Treino personalizado',focus:'',exercises:[]}]});
     setActiveSplitId(splitId);
     setSelectedExerciseId('');
     setDismissedStaleKey(null);
     closeOnboarding();
     return true;
-  }, [diaryDocument, ownPlan, closeOnboarding]);
+  },[diaryDocument,ownPlan,closeOnboarding,archivedPlans.length]);
 
   const addSplit = useCallback(() => {
     if (isSharedView) return;
@@ -545,7 +574,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const removeSplit = useCallback(() => {
     if (!activeSplit || ownPlan.splits.length <= 1 || isSharedView) return;
     if (!window.confirm(`Excluir ${activeSplit.code}? A versão anterior da ficha ficará arquivada.`)) return;
-    setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
     dispatchTracking({ type: 'REMOVE_SPLIT_TRACKING', oldPlan: ownPlan, split: activeSplit });
     const next = ownPlan.splits.filter(s => s.id !== activeSplit.id);
     setOwnPlan(prev => ({ ...prev, source: 'custom', updatedAt: new Date().toISOString(), splits: next }));
@@ -624,7 +652,6 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const handleRemoveExercise = useCallback((exerciseId: string) => {
     if (!activeSplit || isSharedView) return;
     if (!window.confirm('Remover este exercício da ficha? As sessões já registradas no histórico continuam salvas.')) return;
-    setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
     const nextPlan: WorkoutPlan = {
       ...ownPlan,
       source: 'custom',
@@ -653,7 +680,8 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
 
   const handleAddMeasurement = useCallback((entry:BodyMeasurement) => { setMeasurements(prev=>[entry,...prev]); },[]);
   const handleRestoreBackup = useCallback((doc:DiaryDocument) => {
-    setArchivedPlans(doc.archivedPlans); // Both restore paths already merge and archive changed plans.
+    setArchivedPlans(doc.archivedPlans); // Restore the full diary snapshot.
+    setDeletedArchiveIds(doc.deletedArchiveIds??[]);
     setOwnPlan(doc.plan);
     dispatchTracking({
       type: 'HYDRATE',
@@ -1268,10 +1296,10 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       {!isSharedView && (
         <ExportPdfModal
           open={exportPdfOpen}
-          plan={ownPlan}
+          plan={pdfArchivePlan??ownPlan}
           userId={userId}
-          activeSplitId={activeSplit?.id}
-          onClose={() => setExportPdfOpen(false)}
+          activeSplitId={pdfArchivePlan?undefined:activeSplit?.id}
+          onClose={() => {setExportPdfOpen(false);setPdfArchivePlan(null)}}
         />
       )}
 
@@ -1292,9 +1320,14 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         onUpdateSession={(id, patch) => dispatchTracking({ type: 'UPDATE_SESSION', id, patch })}
         onDeleteSession={(id) => dispatchTracking({ type: 'DELETE_SESSION', id, plan: ownPlan })}
         onRestore={handleRestoreBackup}
-        onExportPdf={() => { setDiaryOpen(false); setExportPdfOpen(true); }}
+        onExportPdf={() => {setPdfArchivePlan(null);setDiaryOpen(false);setExportPdfOpen(true)}}
         onSharePlan={() => { setDiaryOpen(false); setShareOpen(true); }}
         onImportPlan={() => { setDiaryOpen(false); setImportOpen(true); }}
+        onCreatePlan={()=>{setDiaryOpen(false);setGuidedOpen(true)}}
+        onRestoreArchived={handleRestoreArchived}
+        onDeleteArchived={handleDeleteArchived}
+        onExportArchivedPdf={id=>{const archive=archivedPlans.find(a=>a.id===id);if(!archive)return;setPdfArchivePlan(archive.plan);setDiaryOpen(false);setExportPdfOpen(true)}}
+
         onOpenGlossary={() => { setDiaryOpen(false); setGlossaryOpen(true); }}
         themeMode={themeMode}
         onThemeChange={setThemeMode}
@@ -1305,7 +1338,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
-      {guidedOpen && !isSharedView && <Suspense fallback={<div role="status" className="fixed inset-0 z-[70] bg-white dark:bg-[#171717] grid place-items-center">Preparando criação de ficha...</div>}><GuidedCreation onClose={()=>setGuidedOpen(false)} onManual={()=>{if(startEmptyPlan())setGuidedOpen(false)}} onApply={plan=>handleApplyImportedPlan(plan,'guided')}/></Suspense>}
+      {guidedOpen && !isSharedView && <Suspense fallback={<div role="status" className="fixed inset-0 z-[70] bg-white dark:bg-[#171717] grid place-items-center">Preparando criação de ficha...</div>}><GuidedCreation onClose={()=>setGuidedOpen(false)} onManual={()=>{if(startEmptyPlan())setGuidedOpen(false)}} onApply={plan=>handleApplyImportedPlan(plan,'guided')} previousDiary={shouldArchiveOnSwitch(diaryDocument)?diaryDocument:undefined}/></Suspense>}
       {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-[#0A0A0A] grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal

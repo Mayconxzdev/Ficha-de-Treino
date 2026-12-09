@@ -20,6 +20,10 @@ O produto deve facilitar ficha, registro de séries, progressão e entrega de fi
 ## Regras invariantes
 - Não sobrescrever histórico, registros de outro usuário ou alterações locais pendentes. Revisões otimistas e confirmação de sincronização são obrigatórias.
 - Diferencie carga prescrita de carga realizada. Preserve unidades e equipamento.
+- Não arquivar uma ficha inteira após editar/remover um exercício ou divisão. Arquive um ciclo apenas quando o usuário realmente iniciar/substituir outra ficha, com confirmação.
+- Versões de edição antigas não são ciclos e nunca devem aumentar contagens de treinos; conte somente séries realizadas, sem duplicar sessões que compartilham planId.
+- Exclusão de cópia arquivada deve preservar sessões, medidas, fotos, campos privados e seus IDs. Replicar marcadores de exclusão entre dispositivos para impedir ressurreição.
+- Ao sugerir a próxima ficha, use identidade exata de movimento e equipamento para comparar histórico. Mostre a última carga como registro, nunca como prescrição ou diagnóstico automático.
 - Use somente demonstrações com licença comprovada e correspondência exata. Sem correspondência, apresente instruções e aviso, nunca um exercício aleatório.
 - OCR local opcional, pesado sob demanda; não enviar PDF à nuvem sem autorização.
 - Nunca desabilitar RLS ou autorização no servidor para fazer um teste passar.
