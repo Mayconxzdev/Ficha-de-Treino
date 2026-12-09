@@ -6,6 +6,7 @@ export function ExerciseThumbnail({photo,gif,illustration}:{photo?:string|null;g
   const host=useRef<HTMLSpanElement>(null);
   const [visible,setVisible]=useState(false);
   const [failed,setFailed]=useState<string[]>([]);
+  const [loadedSrc,setLoadedSrc]=useState<string|null>(null);
   const [poster,setPoster]=useState<{url:string;src:string}|null>(null);
   useEffect(()=>{
     const node=host.current;if(!node)return;
@@ -22,5 +23,9 @@ export function ExerciseThumbnail({photo,gif,illustration}:{photo?:string|null;g
     return()=>{live=false};
   },[useGif,gif]);
   const src=photo&&!failed.includes(photo)?photo:local&&!failed.includes(local)?local:illustration&&!failed.includes(illustration)?illustration:poster?.url===gif?poster?.src:undefined;
-  return <span ref={host} className="w-full h-full grid place-items-center" aria-hidden="true">{src?<img src={src} alt="" loading="lazy" crossOrigin="anonymous" referrerPolicy="no-referrer" onError={()=>setFailed(v=>[...v,src])} className="w-full h-full object-contain"/>:<Dumbbell className="w-4 h-4 text-neutral-400"/>}</span>;
+  const loaded=Boolean(src&&loadedSrc===src);
+  return <span ref={host} className="relative w-full h-full grid place-items-center overflow-hidden" aria-hidden="true">
+    {!loaded&&<Dumbbell className="w-4 h-4 text-neutral-400 dark:text-neutral-500"/>}
+    {src&&<img src={src} alt="" loading="lazy" crossOrigin="anonymous" referrerPolicy="no-referrer" onLoad={()=>setLoadedSrc(src)} onError={()=>setFailed(v=>[...v,src])} className={`w-full h-full object-contain transition-opacity duration-150 ${loaded?'opacity-100':'opacity-0 absolute inset-0'}`}/>}
+  </span>;
 }

@@ -33,11 +33,11 @@ const gym:Pool={
  core:['dead-bug','abdominal-supra','prancha-isometrica']
 };
 const dumbbells:Pool={
- chest:['flexao-bracos'],
+ chest:['flexao-bracos','gymgif:pectorals/dumbbell-fly'],
  back:['gymgif:upper-back/dumbbell-bent-over-row'],
  shoulders:['gymgif:delts/dumbbell-standing-overhead-press','elevacao-lateral'],
  biceps:['rosca-alternada','rosca-concentrada'],
- triceps:['triceps-frances'],
+ triceps:['triceps-frances','triceps-coice'],
  quads:['afundo-passada','agachamento-sumo','gymgif:quads/split-squats'],
  hamstrings:['gymgif:glutes/dumbbell-romanian-deadlift','gymgif:glutes/dumbbell-deadlift'],
  glutes:['gymgif:glutes/low-glute-bridge-on-floor','gluteo-quatro-apoios'],
@@ -45,11 +45,11 @@ const dumbbells:Pool={
  core:['dead-bug','abdominal-supra','prancha-isometrica']
 };
 const home:Pool={
- chest:['flexao-bracos'],
- back:[],
- shoulders:[],
- biceps:[],
- triceps:[],
+ chest:['flexao-bracos','gymgif:pectorals/decline-push-up'],
+ back:['gymgif:upper-back/elbow-lift-reverse-push-up','gymgif:upper-back/bodyweight-standing-row-with-towel'],
+ shoulders:['gymgif:glutes/pike-to-cobra-push-up'],
+ biceps:['gymgif:upper-back/bodyweight-standing-row-with-towel'],
+ triceps:['gymgif:triceps/close-grip-push-up','gymgif:triceps/bench-dip-on-floor'],
  quads:['gymgif:quads/split-squats','agachamento-sumo'],
  hamstrings:['gymgif:glutes/low-glute-bridge-on-floor'],
  glutes:['gluteo-quatro-apoios','gymgif:glutes/low-glute-bridge-on-floor'],
@@ -171,10 +171,11 @@ export async function generateDraft(raw:Profile,name='Minha ficha',previousDiary
    const extra=patterns.filter(g=>focusWeight(g,priority)>0);
    for(const g of extra.slice(0,2)){if(added.length>=9)break;allocated(g);}
   }
-  if(place==='gym' && !session.light && (p.cardio==='light'||p.cardio==='yes')){
-   const chosen= findCatalogExerciseById(index%2===0?'bike-ergometrica':'caminhada-inclinada');
-   const minutes=p.cardio==='light'?8:primary==='fitness'?15:12;
-   if(chosen){
+  if(!session.light && (p.cardio==='light'||p.cardio==='yes')){
+   const cardioId=place==='gym'?(index%2===0?'bike-ergometrica':'caminhada-inclinada'):(index%2===0?'polichinelo':'escalador');
+   const chosen= findCatalogExerciseById(cardioId);
+   const minutes=place==='gym'?(p.cardio==='light'?8:primary==='fitness'?15:12):(p.cardio==='light'?6:primary==='fitness'?10:8);
+   if(chosen && fits(chosen)){
     const cardio=optionalCardioExercise(chosen,minutes);
     if(totalTime([...added,cardio],false)<=availableMinutes*60)added.push(cardio);
    }
@@ -196,7 +197,7 @@ export async function generateDraft(raw:Profile,name='Minha ficha',previousDiary
  if(hasCardio)notes.push('Incluí sessões de caminhada ou bicicleta apenas nos dias em que havia tempo. Confirme disponibilidade, conforto e intensidade antes de iniciar.');
  else if(place==='gym'&&p.cardio==='yes')notes.push('O tempo reservado ficou preenchido com a parte de força. Você pode aumentar a duração ou reduzir exercícios no editor para encaixar o cardio.');
  if(p.cardio==='yes'||p.goals?.includes('fitness')||primary==='fitness'||primary==='health')notes.push('Para condicionamento, complemente a musculação com atividade aeróbica adequada à sua rotina; ajuste a duração sem transformar toda sessão em HIIT.');
- if(place==='home')notes.push('Treino sem equipamentos: não há puxadas suficientemente equivalentes. Uma faixa elástica ou orientação profissional pode ajudar a equilibrar costas e braços.');
+ if(place==='home')notes.push('Treino sem equipamentos: utiliza exercícios no solo e remada com toalha para equilibrar costas e braços; barra fixa ou elásticos ampliam as opções.');
  if(missing.size)notes.push('Alguns padrões não puderam ser preenchidos com os equipamentos informados. Confirme a disponibilidade e personalize no editor.');
  if(!p.place)notes.push('O local não foi informado; selecionamos exercícios sem aparelhos para evitar recomendar equipamentos que talvez não estejam disponíveis.');
  if(!p.experience)notes.push('Experiência não informada; adotamos volume inicial conservador.');

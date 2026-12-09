@@ -16,7 +16,11 @@
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "prebuild": "node scripts/generate-icons.mjs && node scripts/prepare-ocr.mjs",
     "predev": "node scripts/generate-icons.mjs && node scripts/prepare-ocr.mjs",
-    "verify:bundle": "node scripts/verify-bundle.mjs"
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "qa:catalog": "node scripts/audit-catalog.mjs && node scripts/catalog-health.mjs && tsx scripts/check-curated-media.ts",
+    "qa:rls": "node scripts/qa-assessment-rls.mjs",
+    "qa:lab": "node scripts/qa-lab/run-exploratory.mjs",
+    "qa:all": "npm run lint && npm test && npm run build && npm run verify:pwa && npm run verify:bundle && npm run qa:catalog && npm run qa:rls"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
