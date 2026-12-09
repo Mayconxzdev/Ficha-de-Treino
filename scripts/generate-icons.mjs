@@ -84,4 +84,4 @@ await Promise.all([
  writeFile(join(root,'icon-maskable-512.png'),icon(512,true)),
  writeFile(join(root,'apple-touch-icon.png'),icon(180,false,true)),
 ]);
-console.log('TreinoFicha brand: favicon SVG/32, 192/512, adaptive 192/512 and iOS 180 generated.');
+console.log('Meu Treino brand: favicon SVG/32, 192/512, adaptive 192/512 and iOS 180 generated.');

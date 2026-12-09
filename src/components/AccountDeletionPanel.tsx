@@ -13,7 +13,7 @@ export function AccountDeletionPanel({userId}:{userId:string}){
  const client=supabase;
  async function removeAccount(){
   if(busy||confirmation!==CONFIRM)return;
-  if(!window.confirm('Confirma a exclusão definitiva da conta do TreinoFicha e de seus registros na nuvem?'))return;
+  if(!window.confirm('Confirma a exclusão definitiva da conta do Meu Treino e de seus registros na nuvem?'))return;
   setBusy(true);setMessage('');setReauth(false);
   try{
    const {data,error}=await client.auth.getSession();

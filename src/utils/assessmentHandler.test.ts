@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assessmentHandler,type AssessmentStore} from '../../supabase/functions/_shared/assessmentHandler';
 import type {Profile} from '../../supabase/functions/_shared/assessmentProfile';
-const origin='https://treinoficha.netlify.app', token='a'.repeat(64);
+const origin='https://meutreino.cv', token='a'.repeat(64);
 function setup(){
  let saved:Profile|null=null,calls=0;
  const store:AssessmentStore={read:async()=>{calls++;return saved?'submitted':'pending'},submit:async(_hash,_now,p)=>{calls++;if(saved)return false;saved=p;return true}};
@@ -27,4 +27,16 @@ test('malformed, unauthorized origin, oversized body, consent missing and invali
 test('revoked and expired tokens fail without leaking data',async()=>{
  const h=assessmentHandler({read:async()=>null,submit:async()=>false},origin);
  for(const action of ['read','submit']){const r=await h(new Request(origin,{method:'POST',body:JSON.stringify({token,action,profile:{adult:'yes',screening:'none'},consent:'assessment-v1'})}));assert.equal(r.status,404);assert.equal(r.headers.get('cache-control'),'no-store')}
+});
+
+test('new domain and legacy shared links remain authorized without wildcard CORS',async()=>{
+ const s=setup();
+ for(const origin of ['https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app']){
+  const response=await s.request({token,action:'read'},origin);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('access-control-allow-origin'),origin);
+ }
+ const denied=await s.request({token,action:'read'},'https://evil.test');
+ assert.equal(denied.status,403);
+ assert.notEqual(denied.headers.get('access-control-allow-origin'),'https://evil.test');
 });

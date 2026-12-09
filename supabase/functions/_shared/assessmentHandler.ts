@@ -15,11 +15,13 @@ async function readSmallBody(req:Request,max=2048):Promise<unknown>{
 }
 async function tokenHash(token:string){const buffer=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));return [...new Uint8Array(buffer)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 export function assessmentHandler(store:AssessmentStore,origin:string){
+ const allowed=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app']);
  return async(req:Request)=>{
   const from=req.headers.get('origin');
-  const headers={'Content-Type':'application/json','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST,OPTIONS','Access-Control-Allow-Headers':'content-type,apikey','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Vary':'Origin'};
+  const responseOrigin=from&&allowed.has(from)?from:origin;
+  const headers={'Content-Type':'application/json','Access-Control-Allow-Origin':responseOrigin,'Access-Control-Allow-Methods':'POST,OPTIONS','Access-Control-Allow-Headers':'content-type,apikey','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Vary':'Origin'};
   const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
-  if(from&&from!==origin)return json({error:'Origem não permitida.'},403);
+  if(from&&!allowed.has(from))return json({error:'Origem não permitida.'},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(req.method!=='POST')return json({error:'Método não permitido.'},405);
   let raw:unknown;

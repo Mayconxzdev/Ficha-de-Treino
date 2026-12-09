@@ -3,7 +3,7 @@ import {createClient} from 'npm:@supabase/supabase-js@2.120.0';
 import {assessmentHandler,type AssessmentStore} from '../_shared/assessmentHandler.ts';
 import {consentVersion} from '../_shared/assessmentProfile.ts';
 const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
-const origin=Deno.env.get('APP_ORIGIN')??'https://treinoficha.netlify.app';
+const origin=Deno.env.get('APP_ORIGIN')??'https://meutreino.cv';
 const store:AssessmentStore={
  async read(hash,now){
   const {data,error}=await admin.from('trainer_assessment_requests').select('submitted_at').eq('token_hash',hash).is('revoked_at',null).gt('expires_at',now).maybeSingle();

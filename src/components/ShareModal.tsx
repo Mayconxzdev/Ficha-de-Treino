@@ -28,10 +28,10 @@ export function ShareModal({open,plan,ownerId,cloudStatus,onClose}:{open:boolean
     finally{setBusy(false);}
   };
   const copy=async()=>{try{await navigator.clipboard.writeText(created);setCopied(true);}catch{setMessage('Selecione o link no campo para copiá-lo.');}};
-  const whatsappUrl=created?`https://wa.me/?text=${encodeURIComponent(`Confira minha ficha no TreinoFicha (${plan.planTitle}): ${created}`)}`:'';
+  const whatsappUrl=created?`https://wa.me/?text=${encodeURIComponent(`Confira minha ficha no Meu Treino (${plan.planTitle}): ${created}`)}`:'';
   const nativeShare=async()=>{
     if(!created||typeof navigator==='undefined'||typeof navigator.share!=='function')return;
-    try{await navigator.share({title:plan.planTitle||'TreinoFicha',text:`Ficha de treino — ${plan.studentName}`,url:created});}
+    try{await navigator.share({title:plan.planTitle||'Meu Treino',text:`Ficha de treino — ${plan.studentName}`,url:created});}
     catch{ /* ignore cancel */ }
   };
   const revoke=async (share:TrainingShare)=>{if(!confirm('Revogar acesso imediatamente? O link deixará de funcionar.'))return;

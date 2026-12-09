@@ -1,4 +1,4 @@
-/** Static release acceptance: manifest, icons, SW versioned precache and Netlify shell. */
+﻿/** Static release acceptance: manifest, icons, SW versioned precache and Netlify shell. */
 import assert from 'node:assert/strict';
 import {readFile, stat, readdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -6,7 +6,7 @@ import {inflateSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 const dir=fileURLToPath(new URL('../dist/',import.meta.url));
 const manifest=JSON.parse(await readFile(join(dir,'manifest.webmanifest'),'utf8'));
-assert.equal(manifest.name,'TreinoFicha');
+assert.equal(manifest.name,'Meu Treino');
 assert.equal(manifest.id,'/');
 assert.equal(manifest.display,'standalone');
 assert.equal(manifest.start_url,'/');

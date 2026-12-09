@@ -313,7 +313,10 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
   useEffect(() => {
-    if(isSharedView||isLocallyDeleted(userId))return;
+    // First login must not write the sample fixture to this user's account.
+    // Wait for the remote diary; persist only actual user data.
+    if(isSharedView||isLocallyDeleted(userId)||cloud.status==='verificando'||
+       (ownPlan.source==='template'&&!hasUserData(diaryDocument)))return;
     let active=true;
     const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
     lastLocalWrite.current=savedAt;
@@ -321,7 +324,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       if(active)setStorageError(!result.local&&!result.indexed);
     });
     return()=>{active=false;};
-  },[diaryDocument,isSharedView,userId]);
+  },[diaryDocument,isSharedView,userId,cloud.status,ownPlan.source]);
 
   // Track system theme preference & sync <html> dark class
   useEffect(() => {
@@ -690,6 +693,9 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     }
   };
 
+  // Render no private/sample workout while the first cloud snapshot is unresolved.
+  if (cloud.status==='verificando') return <main role="status" aria-live="polite" className="min-h-dvh grid place-items-center bg-white dark:bg-[#0A0A0A] text-sm text-neutral-600 dark:text-neutral-300">Preparando seu Meu Treino?</main>;
+
   return (
     <div className="min-h-dvh flex flex-col bg-white dark:bg-[#0A0A0A] text-[#171717] dark:text-[#FAFAFA]">
       {/* Strict 3-Zone Top Bar Contract */}
@@ -699,9 +705,9 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           <div className="flex items-center gap-1.5 shrink-0">
             <a
               href="#treino"
-              className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-100 whitespace-nowrap" aria-label="TreinoFicha — início"
+              className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-100 whitespace-nowrap" aria-label="Meu Treino — início"
             >
-              <img src="/brand.svg" width="30" height="30" alt="" className="shrink-0"/><span className="hidden sm:inline">TreinoFicha</span>
+              <img src="/brand.svg" width="30" height="30" alt="" className="shrink-0"/><span className="hidden sm:inline">Meu Treino</span>
             </a>
             <button
               type="button"
@@ -817,7 +823,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         id="treino"
         className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24"
       >
-        {!isSharedView && onboardingOpen && plan.source==='template' && !hasUserData(diaryDocument) && cloud.status!=='verificando' && (
+        {!isSharedView && onboardingOpen && plan.source==='template' && !hasUserData(diaryDocument) && (
           <div role="dialog" aria-modal="true" aria-label="Comece sua ficha de treino" className="fixed inset-0 z-40 bg-white dark:bg-[#0A0A0A] flex items-center justify-center px-4 py-10 overflow-auto">
             <section className="max-w-xl w-full rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#171717] p-6 sm:p-10">
               <span className="text-xs tracking-wide font-semibold text-neutral-500 dark:text-neutral-400">COMEÇAR</span>

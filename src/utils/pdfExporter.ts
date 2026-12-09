@@ -187,9 +187,9 @@ export async function generatePlanPdfResult(
   doc.setProperties({
     title: sanitizePdfText(plan.planTitle || 'Ficha de Treino'),
     subject: sanitizePdfText(`Prescrição de treino - ${plan.studentName || 'Aluno'}`),
-    author: sanitizePdfText(options.trainerName?.trim() || 'TreinoFicha'),
+    author: sanitizePdfText(options.trainerName?.trim() || 'Meu Treino'),
     keywords: embeddedResult.payload ? `${embeddedResult.payload} treinoficha` : 'treinoficha',
-    creator: 'TreinoFicha',
+    creator: 'Meu Treino',
   });
 
   const drawSplitPageHeader = (splitIndex: number): number => {
@@ -200,7 +200,7 @@ export async function generatePlanPdfResult(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(23, 23, 23);
-    doc.text('TreinoFicha', marginX, cursorY);
+    doc.text('Meu Treino', marginX, cursorY);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
@@ -379,7 +379,7 @@ export async function generatePlanPdfResult(
         if (hook.pageNumber > splitStartPage) {
           doc.setFillColor(23, 23, 23);
           doc.rect(0, 0, pageWidth, 3.5, 'F');
-          const rawStudent = sanitizePdfText(plan.studentName || 'TreinoFicha');
+          const rawStudent = sanitizePdfText(plan.studentName || 'Meu Treino');
           const studentHeader = rawStudent.length > 28 ? `${rawStudent.slice(0, 27)}...` : rawStudent;
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(8.5);
@@ -425,8 +425,8 @@ export async function generatePlanPdfResult(
   const hasPhotos = layout === 'illustrated' && thumbs.size > 0;
   const footerLeft = sanitizePdfText(
     hasPhotos
-      ? 'TreinoFicha · Prescrição · Histórico e cargas omitidos · Fotos: free-exercise-db (Domínio Público)'
-      : 'TreinoFicha · Ficha de prescrição · Cargas realizadas, histórico, medidas e fotos pessoais não são incluídos.'
+      ? 'Meu Treino · Prescrição · Histórico e cargas omitidos · Fotos: free-exercise-db (Domínio Público)'
+      : 'Meu Treino · Ficha de prescrição · Cargas realizadas, histórico, medidas e fotos pessoais não são incluídos.'
   );
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -500,7 +500,7 @@ export async function buildSharePdfFile(
 export async function sharePdfFile(file: File, plan: WorkoutPlan): Promise<void> {
   await navigator.share({
     title: plan.planTitle || 'Ficha de treino',
-    text: `Ficha de treino — ${plan.studentName || 'TreinoFicha'}`,
+    text: `Ficha de treino — ${plan.studentName || 'Meu Treino'}`,
     files: [file],
   });
 }

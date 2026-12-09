@@ -7,10 +7,11 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 const base = Deno.env.get('SUPABASE_URL') ?? '';
 const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const admin = createClient(base, secret, {auth:{persistSession:false,autoRefreshToken:false}});
-const appOrigin = Deno.env.get('APP_ORIGIN') || 'https://treinoficha.netlify.app';
+const appOrigin = Deno.env.get('APP_ORIGIN') || 'https://meutreino.cv';
+const allowedOrigins=new Set([appOrigin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','http://localhost:3000']);
 function headers(req:Request):Record<string,string> {
   const origin = req.headers.get('origin') ?? '';
-  const approved = origin === appOrigin || (origin === 'http://localhost:3000');
+  const approved = allowedOrigins.has(origin);
   return {
     'Content-Type':'application/json; charset=utf-8',
     'Access-Control-Allow-Origin':approved?origin:appOrigin,
@@ -53,7 +54,7 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=='POST')return response(req,{error:'Método não permitido.'},405);
   if(!base||!secret)return response(req,{error:'Servidor de compartilhamento não configurado.'},503);
   const origin=req.headers.get('origin');
-  if(origin && origin!==appOrigin && origin!=='http://localhost:3000')return response(req,{error:'Origem não permitida.'},403);
+  if(origin && !allowedOrigins.has(origin))return response(req,{error:'Origem não permitida.'},403);
   if(Number(req.headers.get('content-length')||0)>500_000)return response(req,{error:'Requisição grande demais.'},413);
   let body:Record<string,unknown>;
   try { body=await req.json(); }catch {return response(req,{error:'JSON inválido.'},400);}
