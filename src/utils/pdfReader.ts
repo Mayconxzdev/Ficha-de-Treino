@@ -1,10 +1,11 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { WorkoutPlan } from '../types/workout';
 import { decodeEmbeddedPlan } from './pdfPlanCodec';
+import {normalizeStructuredPdfTables} from './pdfTableNormalizer';
 
 interface PositionedItem { str: string; x: number; y: number }
-export const MAX_PDF_BYTES = 20 * 1024 * 1024;
-export const MAX_PDF_PAGES = 50;
+export const MAX_PDF_BYTES = 40 * 1024 * 1024;
+export const MAX_PDF_PAGES = 80;
 export const MAX_PDF_TEXT = 100000;
 
 export async function extractPagesTextFromPdfBytes(
@@ -67,7 +68,7 @@ export async function extractTextFromPdfBytes(
   lib: typeof pdfjsLib = pdfjsLib
 ): Promise<string> {
   const pages = await extractPagesTextFromPdfBytes(data, lib);
-  return pages.filter(Boolean).join('\n');
+  return normalizeStructuredPdfTables(pages) ?? pages.filter(Boolean).join('\n');
 }
 
 export async function extractEmbeddedPlanFromPdfBytes(

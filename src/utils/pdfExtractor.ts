@@ -11,7 +11,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 async function fileBytes(file: File): Promise<Uint8Array> {
   if (file.size > MAX_PDF_BYTES) {
-    throw new Error('Limite do PDF: 20 MB por arquivo. Divida o documento ou cole o texto da ficha.');
+    throw new Error('Limite do PDF: 40 MB por arquivo. Divida o documento ou cole o texto da ficha.');
   }
   return new Uint8Array(await file.arrayBuffer());
 }

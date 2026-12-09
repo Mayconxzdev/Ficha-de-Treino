@@ -16,7 +16,13 @@
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "prebuild": "node scripts/generate-icons.mjs && node scripts/prepare-ocr.mjs",
     "predev": "node scripts/generate-icons.mjs && node scripts/prepare-ocr.mjs",
-    "verify:bundle": "node scripts/verify-bundle.mjs"
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "qa:catalog": "node scripts/audit-catalog.mjs && node scripts/catalog-health.mjs && tsx scripts/check-curated-media.ts",
+    "qa:rls": "node scripts/qa-assessment-rls.mjs",
+    "qa:lab": "node scripts/qa-lab/run-exploratory.mjs",
+    "qa:all": "npm run lint && npm test && npm run build && npm run verify:pwa && npm run verify:bundle && npm run qa:catalog && npm run qa:rls",
+    "qa:pdf-corpus": "tsx scripts/qa-local-pdf-corpus.ts",
+    "qa:pdf-browser": "node scripts/qa-local-pdf-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
@@ -36,11 +42,13 @@
     "vite": "8.4.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@types/node": "22.14.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "autoprefixer": "10.4.21",
     "esbuild": "0.28.2",
+    "playwright": "1.57.0",
     "tailwindcss": "4.3.3",
     "tsx": "4.21.0",
     "typescript": "7.0.2"

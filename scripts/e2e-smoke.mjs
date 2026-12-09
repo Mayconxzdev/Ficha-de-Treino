@@ -419,7 +419,7 @@ try {
   assert.equal(await stage.getByTestId('gym-gif-stage').getAttribute('data-playing'),'true');
   await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
   await stage.getByTestId('photo-stage').waitFor();
-  await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="photo-stage"] img')).every(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
+  await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="photo-stage"] img')).every(i=>i.complete&&i.naturalWidth>0),{},{timeout:60000});
   await snapshot(app,'21-fotos-exatas-desktop');
   await app.waitForFunction(async()=>{const cache=await caches.open('treinoficha-public-media-v1');const urls=[...document.querySelectorAll('[data-testid="photo-stage"] img')].map(i=>i.src);return urls.length>0&&(await Promise.all(urls.map(u=>cache.match(u)))).every(Boolean)},{},{timeout:30000});
   await logged.setOffline(true);

@@ -4,6 +4,7 @@ import type { DiaryDocument } from '../types/diary';
 import { hasUserData, isDiaryDocument, stableStringify } from '../utils/diary';
 import { diaryFingerprint } from '../utils/diaryFingerprint';
 import { decideConflictResolution } from '../cloud/conflictResolution';
+import { userStorageKey } from '../cloud/scopedStorage';
 
 type CloudStatus = 'desativado' | 'verificando' | 'desconectado' | 'conflito' | 'salvando' | 'sincronizado' | 'offline' | 'erro';
 type CloudDisplayStatus = CloudStatus | 'pendente';
@@ -16,6 +17,9 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const [lastSync, setLastSync] = useState('');
   const [remoteConflict, setRemoteConflict] = useState<DiaryDocument | null>(null);
   const serializedDiary=useMemo(()=>stableStringify(diary),[diary]);
+  const serializedRef = useRef(serializedDiary);
+  serializedRef.current = serializedDiary;
+  const lastVisibilityRefresh = useRef(0);
   const latestDoc = useRef(diary);
   latestDoc.current = diary;
   const latestApply = useRef(onApply);
@@ -239,10 +243,44 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   useEffect(() => {
     const onOnline=() => { if (statusRef.current === 'erro' || statusRef.current === 'offline') void retry(); };
     const onOffline=() => {if (statusRef.current !== 'conflito') {setStatus('offline');setMessage('Sem internet: confira o estado do armazenamento local. A nuvem será sincronizada após reconectar.');}};
+    const onVisibility=()=>{
+      if(document.visibilityState!=='visible'||!navigator.onLine||disabledRef.current)return;
+      if(statusRef.current!=='sincronizado'||saving.current||loadingUser.current)return;
+      if(serializedRef.current!==lastSynced.current)return;
+      const now=Date.now();
+      if(now-lastVisibilityRefresh.current<15000)return;
+      lastVisibilityRefresh.current=now;
+      if(userId.current)void loadCloud(userId.current);
+    };
+    let snapshotKey='';
+    try{snapshotKey=userStorageKey(expectedUserId,'ficha_diary_snapshot_v10');}catch{}
+    const onStorage=(event:StorageEvent)=>{
+      if(!snapshotKey||event.key!==snapshotKey||!event.newValue||disabledRef.current||saving.current||hydrating.current)return;
+      try{
+        const parsed=JSON.parse(event.newValue) as {diary?:unknown;pending?:boolean}|null;
+        if(!parsed||!isDiaryDocument(parsed.diary))return;
+        const incoming=stableStringify(parsed.diary);
+        if(incoming===serializedRef.current)return;
+        if(serializedRef.current===lastSynced.current){
+          latestApply.current(parsed.diary);
+          if(!parsed.pending){lastSynced.current=incoming;}
+        }
+        if(navigator.onLine&&userId.current&&!loadingUser.current){
+          void loadCloud(userId.current);
+        }
+      }catch{}
+    };
     window.addEventListener('online',onOnline);
     window.addEventListener('offline',onOffline);
-    return () => {window.removeEventListener('online',onOnline);window.removeEventListener('offline',onOffline);};
-  }, [loadCloud]);
+    window.addEventListener('storage',onStorage);
+    document.addEventListener('visibilitychange',onVisibility);
+    return () => {
+      window.removeEventListener('online',onOnline);
+      window.removeEventListener('offline',onOffline);
+      window.removeEventListener('storage',onStorage);
+      document.removeEventListener('visibilitychange',onVisibility);
+    };
+  }, [expectedUserId, loadCloud]);
   const logout = async () => {
     if (!supabase) return;
     try {
@@ -279,6 +317,6 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const displayStatus: CloudDisplayStatus = status === 'sincronizado' && !disabled &&
     serializedDiary !== lastSynced.current ? 'pendente' : status;
   return { status: displayStatus, hasPendingChanges, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
-    resolveConflict, retry, syncNow: () => { if (status === 'offline') {setMessage('Conecte-se à internet para sincronizar. Os registros locais continuam guardados.');return;} if (status === 'erro') { setMessage('Recarregue a página antes de tentar novamente. Exporte uma cópia se o erro persistir.'); return; } void persist(latestDoc.current); } };
+    resolveConflict, retry, syncNow: () => { if (status === 'offline') {setMessage('Conecte-se à internet para sincronizar. Os registros locais continuam guardados.');return;} if (status === 'erro') { void retry(); return; } void persist(latestDoc.current); } };
 }
 export type CloudDiary = ReturnType<typeof useCloudDiary>;

@@ -37,6 +37,7 @@ export function ImportModal({
   const [selectedPdf,setSelectedPdf]=useState<File|null>(null);
   const [embeddedPlan, setEmbeddedPlan] = useState<WorkoutPlan | null>(null);
   const [ocrProgress,setOcrProgress]=useState('');
+  const [reviewConfirmed,setReviewConfirmed]=useState(false);
   const ocrAbort=useRef<AbortController|null>(null);
   useEffect(()=>{if(!isOpen){ocrAbort.current?.abort();setEmbeddedPlan(null);}},[isOpen]);
 
@@ -58,12 +59,15 @@ export function ImportModal({
     });
   }, [rawText, fileName, embeddedPlan, catalogVersion]);
 
+  const needsReview=Boolean(preview && (preview.totalExercises>100||
+    (preview.warnings.length>=3&&preview.warnings.length/Math.max(1,preview.totalExercises)>0.35)||
+    preview.warnings.some(w=>w.includes('interpretar esta linha'))));
   if (!isOpen) return null;
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    setSelectedPdf(null);setOcrProgress('');setEmbeddedPlan(null);
+    setSelectedPdf(null);setReviewConfirmed(false);setOcrProgress('');setEmbeddedPlan(null);
 
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       setError('Selecione um arquivo PDF válido ou cole o texto da sua ficha abaixo.');
@@ -106,12 +110,13 @@ export function ImportModal({
       const {recognizeScannedPdf}=await import('../utils/ocrPdf');
       const result=await recognizeScannedPdf(selectedPdf,setOcrProgress,controller.signal);
       if(controller.signal.aborted)return;
-      setFileName(selectedPdf.name);setRawText(result);setOcrProgress('Texto reconhecido. Revise todos os exercícios, séries e cargas antes de aplicar.');
+      setFileName(selectedPdf.name);setReviewConfirmed(false);setRawText(result);setOcrProgress('Texto reconhecido. Revise todos os exercícios, séries e cargas antes de aplicar.');
     }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'Não foi possível reconhecer o PDF.');setOcrProgress('');}else setOcrProgress('Leitura cancelada. O texto anterior foi preservado.');}
     finally{if(ocrAbort.current===controller){ocrAbort.current=null;setIsReadingPdf(false);}}
   };
   const handleApply = () => {
     if(isReadingPdf||error)return;
+    if(needsReview&&!reviewConfirmed){setError('Confira os dados com o PDF original antes de aplicar a ficha.');return;}
     if (!preview || preview.totalExercises === 0) {
       setError('Nenhum exercício reconhecido. Use o formato "Nome do exercício 3x12 60s".');
       return;
@@ -207,7 +212,7 @@ export function ImportModal({
                 type="button"
                 onClick={() => {
                   setFileName(undefined);
-                  setRawText(EXAMPLE_TEXT);
+                  setRawText(EXAMPLE_TEXT);setReviewConfirmed(false);
                   setError(null);
                 }}
                 className="text-xs font-medium text-neutral-900 dark:text-neutral-100 underline inline-flex items-center gap-1"
@@ -222,7 +227,7 @@ export function ImportModal({
               maxLength={100000}
               value={rawText}
               onChange={(e) => {
-                setRawText(e.target.value);
+                setRawText(e.target.value);setReviewConfirmed(false);
                 setEmbeddedPlan(null);
                 setError(null);
               }}
@@ -261,7 +266,10 @@ export function ImportModal({
               {preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length>0 &&
                 <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">{preview.plan.splits.flatMap(split=>split.exercises).filter(ex=>!ex.templateId).length} exercícios precisam de revisão manual: sem demonstração automática para evitar movimento errado.</p>}
               {preview.warnings.length>0&&<details className="text-xs text-amber-700 dark:text-amber-300"><summary className="cursor-pointer font-semibold">{preview.warnings.length} prescrições provisórias — conferir</summary><ul className="list-disc pl-5 mt-2 max-h-36 overflow-auto">{preview.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul></details>}
-              <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Conferir exercícios importados</summary>
+              {needsReview&&<label className="flex gap-2 items-start rounded-xl border border-amber-300 dark:border-amber-700 p-3 text-xs text-amber-900 dark:text-amber-200">
+                <input type="checkbox" aria-label="Confirmei a leitura com o PDF original" className="mt-0.5" checked={reviewConfirmed} onChange={e=>{setReviewConfirmed(e.target.checked);setError(null);}}/>
+                <span>Esta ficha exige conferência: alguns dados podem estar incompletos ou o arquivo pode ser um guia longo. Compare os treinos, séries e descansos com o PDF original antes de aplicar.</span>
+              </label>}<details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Conferir exercícios importados</summary>
                 <div className="mt-2 space-y-1 max-h-44 overflow-auto">{preview.plan.splits.flatMap(split=>split.exercises.map(ex=>({split:split.code,ex}))).map(({split,ex})=><div key={ex.id} className="flex justify-between gap-2"><span>{split} · {ex.name}<br/><span className="text-neutral-600 dark:text-neutral-400">{ex.prescriptionLabel??`${ex.sets}×${ex.reps}`} · {ex.restLabel??`${ex.restSeconds}s`}{ex.prescribedLoad?' · Alvo: '+ex.prescribedLoad:ex.weightKg?' · Alvo: '+ex.weightKg+' kg':''}</span></span><span className={ex.templateId?'font-medium text-neutral-900 dark:text-neutral-100':'text-amber-700 dark:text-amber-300'}>{ex.templateId?'Catálogo':'Revisar'}</span></div>)}</div>
               </details>
             </div>
@@ -281,7 +289,7 @@ export function ImportModal({
             <button
               type="button"
               onClick={handleApply}
-              disabled={isReadingPdf || Boolean(error) || !preview || preview.totalExercises === 0}
+              disabled={isReadingPdf || Boolean(error) || !preview || preview.totalExercises === 0 || (needsReview && !reviewConfirmed)}
               className="min-h-[44px] px-5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-950 text-sm font-semibold transition-colors whitespace-nowrap"
             >
               Aplicar ficha

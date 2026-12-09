@@ -38,3 +38,20 @@ test('all primary identities keep their exact GIF, real photo count and unique l
  }
  assert.equal(pairs,228);
 });
+
+test('critical §12 movements keep exact equipment match and reject mismatched surrogates', async () => {
+ await loadGymGifCatalog();
+ const bench = resolveDemonstration(exercise('supino-reto-barra'));
+ assert.equal(bench.source, 'primary');
+ assert.match(bench.gif!, /pectorals\/barbell-bench-press\.gif$/);
+ assert.equal(resolveDemonstration({ ...exercise('supino-reto-barra'), equipment: 'Halteres' }).source, null);
+
+ const curl = resolveDemonstration(exercise('rosca-direta-barra'));
+ assert.equal(curl.source, 'primary');
+ assert.equal(resolveDemonstration({ ...exercise('rosca-direta-barra'), equipment: 'Barra H' }).source, null);
+
+ assert.ok(resolveDemonstration(exercise('puxada-triangulo')).photos.length >= 2);
+ assert.ok(resolveDemonstration(exercise('remada-cavalinho')).gif);
+ assert.equal(resolveDemonstration({ ...exercise('remada-cavalinho'), equipment: 'Halteres' }).source, null);
+ assert.match(resolveDemonstration(exercise('rosca-concentrada')).gif!, /dumbbell-concentration-curl/);
+});
