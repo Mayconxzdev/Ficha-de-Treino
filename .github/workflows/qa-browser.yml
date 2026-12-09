@@ -21,13 +21,14 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0 @electric-sql/pglite@0.6.3
       - run: npx playwright install chromium
       - name: Run mobile login and fake-account smoke
         shell: bash
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/treinoficha-preview.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break || sleep 2; done
+          node scripts/qa-assessment-rls.mjs
           node scripts/e2e-smoke.mjs
           node scripts/e2e-media-offline.mjs
       - uses: actions/upload-artifact@v4

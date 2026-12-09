@@ -44,6 +44,7 @@ import type {
   WorkoutPlan,
 } from './types/workout';
 import { indexLastExerciseSets } from './utils/setTracking';
+import {indexProgressionAdvice} from './utils/progressionAdvice';
 import {getPrescription,restForGroupedSet} from './utils/trainingPrescription';
 import { hasUserData } from './utils/diary';
 import { parseShareHash } from './utils/shareLink';
@@ -55,6 +56,7 @@ import {
   updateSetProgress,
 } from './utils/workoutLogic';
 
+const GuidedCreation = lazy(() => import('./features/guidedCreation/GuidedCreation').then(m=>({default:m.GuidedCreation})));
 const TrainerWorkspace = lazy(() => import('./trainer/TrainerWorkspace').then(m=>({default:m.TrainerWorkspace})));
 
 const STORAGE_KEYS = {
@@ -235,6 +237,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     [sessions, activeSplitSessionId]
   );
 
+  const progressionAdvice=useMemo(()=>indexProgressionAdvice(sessions,activeSplitSessionId),[sessions,activeSplitSessionId]);
   const [clockNowMs, setClockNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
     const refreshClock = () => setClockNowMs(Date.now());
@@ -261,6 +264,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [guidedOpen,setGuidedOpen]=useState(false);
   const [onboardingOpen,setOnboardingOpen] = useState(() => !readLocalString(userStorageKey(userId,'ficha_onboarding_v1')));
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
   const [shareOpen, setShareOpen] = useState(false);
@@ -821,10 +825,10 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                   <span className="block text-base font-bold">Importar ficha</span>
                   <span className="block text-xs opacity-90 mt-1">Arquivo PDF ou texto do seu personal</span>
                 </button>
-                <button type="button" onClick={startEmptyPlan} className="rounded-2xl min-h-32 p-5 text-left bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 hover:border-neutral-900 dark:hover:border-neutral-300 transition-colors">
+                <button type="button" onClick={()=>setGuidedOpen(true)} className="rounded-2xl min-h-32 p-5 text-left bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 hover:border-neutral-900 dark:hover:border-neutral-300 transition-colors">
                   <Plus className="h-6 w-6 mb-4 text-neutral-900 dark:text-neutral-100"/>
                   <span className="block text-base font-bold">Criar minha ficha</span>
-                  <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-1">Adicionar divisões e exercícios manualmente</span>
+                  <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-1">Criar com ajuda, modelo ou manualmente</span>
                 </button>
               </div>
               <button type="button" onClick={()=>setTrainerOpen(true)} className="text-xs text-neutral-900 dark:text-neutral-100 font-semibold mt-6 underline underline-offset-2">Sou personal · gerenciar alunos e enviar fichas</button>
@@ -936,6 +940,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                           </summary>
                           <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 min-w-[220px] z-40 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-700 p-1.5 shadow-xl space-y-1">
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setGlossaryOpen(true); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><BookOpen size={14}/> Guia de siglas e métodos</button>
+                            <button type="button" onClick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');setGuidedOpen(true)}} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Plus size={14}/> Criar nova ficha</button>
                             <button type="button" disabled={offlineMedia.status.state==='loading'} onClick={()=>offlineMedia.prepare()} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><FileDown size={14}/> {offlineMedia.status.state==='loading'?`Salvando mídias ${offlineMedia.status.done}/${offlineMedia.status.total}`:offlineMedia.status.state==='ready'?(offlineMedia.status.total?'Mídias disponíveis salvas offline':'Nenhuma mídia para salvar'):'Preparar demonstrações offline'}</button>
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
                             {splitSessionContext?.hasMarks && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleStartNewSession(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><CheckCircle2 size={14}/> Iniciar nova sessão</button>}
@@ -1065,7 +1070,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                                 handleToggleSet(exercise, setIdx)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={lastExerciseSet(exercise)}
+                              previous={lastExerciseSet(exercise)} advice={progressionAdvice(exercise)}
                             />
                           ))}
                         </div>
@@ -1098,7 +1103,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                                 handleToggleSet(exercise, setIdx)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={lastExerciseSet(exercise)}
+                              previous={lastExerciseSet(exercise)} advice={progressionAdvice(exercise)}
                             />
                           ))}
                         </div>
@@ -1127,7 +1132,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                                 handleToggleSet(exercise, setIdx)
                               }
                               onSetChange={(i, patch) => handleSetChange(exercise,i,patch)}
-                              previous={lastExerciseSet(exercise)}
+                              previous={lastExerciseSet(exercise)} advice={progressionAdvice(exercise)}
                             />
                           ))}
                         </div>
@@ -1290,6 +1295,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
+      {guidedOpen && !isSharedView && <Suspense fallback={<div role="status" className="fixed inset-0 z-[70] bg-white dark:bg-[#171717] grid place-items-center">Preparando criação de ficha...</div>}><GuidedCreation onClose={()=>setGuidedOpen(false)} onManual={()=>{startEmptyPlan();setGuidedOpen(false)}} onApply={handleApplyImportedPlan}/></Suspense>}
       {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-[#0A0A0A] grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal

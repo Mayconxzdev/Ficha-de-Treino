@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {indexProgressionAdvice} from './progressionAdvice';
+import type {WorkoutSession,LoggedExercise} from '../types/diary';
+import type {WorkoutExercise} from '../types/workout';
+const ex:WorkoutExercise={id:'x',name:'Supino',equipment:'Barra',sets:2,reps:'8-12',restSeconds:90,trainingMethod:'straight'};
+const log:LoggedExercise={exerciseId:'x',name:'Supino',equipment:'Barra',trainingMethod:'straight',setsPlanned:2,setsCompleted:2,reps:'8-12',weightKg:'20',completedSets:[true,true],setEntries:[{completed:true,loadKg:'20',actualReps:'12'},{completed:true,loadKg:'20',actualReps:'12'}]};
+const session=(id:string,patch:Partial<LoggedExercise>={}):WorkoutSession=>({id,date:'2026-12-01',finishedAt:'2026-12-01T10:00:00Z',status:'completed',planId:'p',splitId:'s',splitLabel:'A',exercises:[{...log,...patch}],completedSets:2,totalSets:2});
+test('requires two comparable completed sessions',()=>{assert.match(indexProgressionAdvice([session('1'),session('2')])(ex)??'',/duas/);assert.equal(indexProgressionAdvice([session('1')])(ex),null);assert.equal(indexProgressionAdvice([session('1'),session('2')],'2')(ex),null)});
+test('does not infer missing reps or loads, different equipment or injury',()=>{for(const patch of [{setEntries:undefined},{equipment:'Halteres'},{notes:'dor no ombro'},{reps:'10'},{setsCompleted:1}])assert.equal(indexProgressionAdvice([session('1',patch),session('2')])(ex),null)});
+test('never advises advanced methods or warmup',()=>{const advise=indexProgressionAdvice([session('1'),session('2')]);assert.equal(advise({...ex,trainingMethod:'dropset'}),null);assert.equal(advise({...ex,phase:'warmup'}),null)});

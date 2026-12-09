@@ -27,6 +27,7 @@ interface ExerciseRowProps {
   readOnly?: boolean;
   showSharedLoads?: boolean;
   previous?: LoggedExercise | null;
+  advice?: string|null;
 }
 
 export function ExerciseRow({
@@ -39,6 +40,7 @@ export function ExerciseRow({
   onToggleSet,
   onSetChange,
   previous,
+  advice,
   readOnly = false,
   showSharedLoads = true,
 }: ExerciseRowProps) {
@@ -139,6 +141,7 @@ export function ExerciseRow({
           ) : (
             <SetTracker exercise={exercise} progress={progress} previous={previous} onSetChange={onSetChange!} onToggleSet={onToggleSet!}/>
           )}
+          {!readOnly&&advice&&<details className="text-xs text-neutral-600 dark:text-neutral-400 mt-3"><summary className="cursor-pointer font-medium">Evolução registrada</summary><p className="mt-2">{advice}</p></details>}
         </div>
       </div>
     </article>

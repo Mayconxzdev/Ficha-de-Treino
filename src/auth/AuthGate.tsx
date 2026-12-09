@@ -6,8 +6,10 @@ import {isLocallyDeleted,deletedAccountKey,clearDeletedAccountStorage} from '../
 import { readShareHash } from '../cloud/sharing';
 import { parseShareHash } from '../utils/shareLink';
 import {InstallApp} from '../pwa/InstallApp';
+import {readAssessmentHash} from '../../supabase/functions/_shared/assessmentProfile';
 import {readTrainerOfferHash} from '../trainer/trainerApi';
 
+const AssessmentPage=lazy(()=>import('../features/guidedCreation/AssessmentPage').then(m=>({default:m.AssessmentPage})));
 const App = lazy(() => import('../App'));
 const TrainerOfferPage = lazy(() => import('../trainer/TrainerOfferPage').then(m=>({default:m.TrainerOfferPage})));
 const SharedAccessPage = lazy(() => import('../components/SharedAccessPage').then(m=>({default:m.SharedAccessPage})));
@@ -18,6 +20,7 @@ type AuthPhase = 'carregando' | 'desconectado' | 'conectado';
 
 /** Guard mounted *before* the diary. A different account always gets a fresh App tree. */
 export default function AuthGate() {
+  const [assessment,setAssessment]=useState(()=>readAssessmentHash(window.location.hash));
   const [phase, setPhase] = useState<AuthPhase>('carregando');
   const [user, setUser] = useState<User | null>(null);
   const [message, setMessage] = useState('');
@@ -34,6 +37,7 @@ export default function AuthGate() {
   });
   useEffect(()=>{
     const onHash=()=>{
+      setAssessment(readAssessmentHash(window.location.hash));
       const share=readShareHash(window.location.hash);
       if(share)setShareLink(share);
       const offer=readTrainerOfferHash(window.location.hash);if(offer)setTrainerOffer(offer);
@@ -46,7 +50,7 @@ export default function AuthGate() {
   const exitShared=()=>{
     try{window.sessionStorage.removeItem('ficha_pending_coach_link');window.sessionStorage.removeItem('ficha_pending_trainer_offer');}catch{}
     window.history.replaceState(null,'',window.location.pathname+window.location.search);
-    setShareLink(null);setLegacyShare(null);setTrainerOffer(null);
+    setShareLink(null);setLegacyShare(null);setTrainerOffer(null);setAssessment(null);
   };
 
   useEffect(() => {
@@ -112,6 +116,7 @@ export default function AuthGate() {
     }
   }, [shareLink,trainerOffer]);
 
+  if(assessment)return <LazyScreen><AssessmentPage key={assessment} token={assessment} onExit={exitShared}/></LazyScreen>;
   if(trainerOffer)return <LazyScreen><TrainerOfferPage key={trainerOffer+'-'+(user?.id||'guest')} token={trainerOffer} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/></LazyScreen>;
   if(shareLink)return <LazyScreen><SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/></LazyScreen>;
   if(legacyShare)return <LazyScreen><LegacySharePage plan={legacyShare.plan} onExit={exitShared}/></LazyScreen>;

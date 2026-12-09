@@ -1,5 +1,5 @@
 import {prescriptionHeadline,recoveryHeadline} from '../utils/trainingPrescription';
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft,ArrowUp,ArrowDown,BookOpen,Copy,CopyPlus,FileDown,FolderPlus,Import,Link2,MessageCircle,Pencil,Plus,RefreshCw,Save,Search,Share2,Trash2,UserRound} from 'lucide-react';
 import {AddExerciseModal} from '../components/AddExerciseModal';
 import {EditExerciseModal} from '../components/EditExerciseModal';
@@ -23,6 +23,9 @@ import {
 } from './planUtils';
 import {createTrainerOffer,createTrainerPlan,deleteTrainerPlan,listTrainerOffers,listTrainerPlans,revokeTrainerOffer,saveTrainerPlan,type TrainerOffer,type TrainerPlanRecord} from './trainerApi';
 
+import type {Profile} from '../features/guidedCreation/engine';
+const TrainerAssessmentPanel=lazy(()=>import('./TrainerAssessmentPanel').then(m=>({default:m.TrainerAssessmentPanel})));
+const GuidedCreation=lazy(()=>import('../features/guidedCreation/GuidedCreation').then(m=>({default:m.GuidedCreation})));
 const smallButton='min-h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 disabled:opacity-40';
 const entry='w-full rounded-xl min-h-10 px-3 border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm';
 
@@ -56,6 +59,9 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
   const [studentEmail,setStudentEmail]=useState('');
   const [studentQuery,setStudentQuery]=useState('');
   const [creatingOpen,setCreatingOpen]=useState(false);
+  const [guidedOpen,setGuidedOpen]=useState(false);
+  const [assessmentOpen,setAssessmentOpen]=useState(false);
+  const [guidedProfile,setGuidedProfile]=useState<Profile|undefined>();
   const [newStudentName,setNewStudentName]=useState('');
   const [newSourceId,setNewSourceId]=useState('');
   const [activeSplitId,setActiveSplitId]=useState('');
@@ -146,6 +152,16 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
     }
     catch(err){setError(err instanceof Error?err.message:'Falha ao criar ficha.');}
     finally{setBusy(false);}
+  };
+
+  const createGuidedPlan=async(plan:WorkoutPlan):Promise<boolean>=>{
+    if(dirty||saving||busy)throw Error('Conclua a gravacao atual antes de criar outra ficha.');
+    setBusy(true);
+    try{
+      const created=await createTrainerPlan(userId,plan);
+      setRecords(p=>[created,...p]);setCreatingOpen(false);setNewStudentName('');setNewSourceId('');
+      openRecord(created);return true;
+    }finally{setBusy(false);}
   };
 
   const duplicateCurrentForStudent=async()=>{
@@ -248,6 +264,9 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
             <Plus size={16}/> Nova ficha / aluno
           </button>
 
+          <button type="button" className={smallButton+' w-full justify-center'} disabled={dirty||saving||busy} onClick={()=>setAssessmentOpen(true)}><BookOpen size={14}/> Avaliações por link</button>
+          {assessmentOpen&&<Suspense fallback={<div role="status">Carregando avaliações...</div>}><TrainerAssessmentPanel userId={userId} onClose={()=>setAssessmentOpen(false)} onUse={(name,profile)=>{if(dirty||saving||busy)return;setNewStudentName(name);setGuidedProfile(profile);setAssessmentOpen(false);setGuidedOpen(true)}}/></Suspense>}
+          {guidedOpen && <Suspense fallback={<div role="status">Preparando sugestão...</div>}><GuidedCreation initialMode="questions" initialProfile={guidedProfile} studentName={newStudentName.trim()} onClose={()=>setGuidedOpen(false)} onApply={createGuidedPlan}/></Suspense>}
           {creatingOpen && (
             <form onSubmit={createPlanFromForm} className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#171717] p-3 space-y-2.5">
               <label className="block text-xs text-neutral-600 dark:text-neutral-400">
@@ -265,6 +284,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
               )}
               <div className="flex gap-2 justify-end">
                 <button type="button" className={smallButton} onClick={()=>setCreatingOpen(false)}>Cancelar</button>
+                <button type="button" disabled={busy||saving||dirty||!newStudentName.trim()} className={smallButton} onClick={()=>{setGuidedProfile(undefined);setGuidedOpen(true)}}>Guiado</button>
                 <button type="submit" disabled={busy||!newStudentName.trim()} className="min-h-10 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold disabled:opacity-40">Criar</button>
               </div>
             </form>
