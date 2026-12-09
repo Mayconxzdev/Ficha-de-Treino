@@ -490,9 +490,12 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     }
   }, []);
 
-  const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan): boolean => {
-    if (!window.confirm('Importar esta ficha? A anterior e o histórico das sessões registradas permanecem preservados.')) return false;
-    setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+  const handleApplyImportedPlan = useCallback((newPlan: WorkoutPlan, source:'import'|'guided'='import'): boolean => {
+    if (hasUserData(diaryDocument)) {
+      const action=source==='guided'?'Criar esta ficha?':'Importar esta ficha?';
+      if (!window.confirm(action+' A anterior e o histórico das sessões registradas permanecem preservados.')) return false;
+      setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
+    }
     dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
     setOwnPlan(newPlan);
     setActiveSplitId(newPlan.splits[0]?.id ?? '');
@@ -503,7 +506,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     setOnboardingOpen(false);
     try { window.localStorage.setItem(onboardingKey, '1'); } catch {}
     return true;
-  }, [ownPlan, onboardingKey]);
+  }, [ownPlan, onboardingKey, diaryDocument]);
 
   const closeOnboarding = useCallback(() => {
     setOnboardingOpen(false);
@@ -511,7 +514,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   }, [onboardingKey]);
 
   const startEmptyPlan = useCallback(() => {
-    if (hasUserData(diaryDocument) && !window.confirm('Criar uma ficha vazia? A ficha anterior será arquivada.')) return;
+    if (hasUserData(diaryDocument) && !window.confirm('Criar uma ficha vazia? A ficha anterior será arquivada.')) return false;
     if (hasUserData(diaryDocument)) {
       setArchivedPlans(prev => [archivePlan(ownPlan), ...prev]);
       dispatchTracking({ type: 'START_FRESH_PLAN', oldPlan: ownPlan });
@@ -524,6 +527,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     setSelectedExerciseId('');
     setDismissedStaleKey(null);
     closeOnboarding();
+    return true;
   }, [diaryDocument, ownPlan, closeOnboarding]);
 
   const addSplit = useCallback(() => {
@@ -941,7 +945,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                           <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 min-w-[220px] z-40 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-neutral-700 p-1.5 shadow-xl space-y-1">
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setGlossaryOpen(true); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><BookOpen size={14}/> Guia de siglas e métodos</button>
                             <button type="button" onClick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');setGuidedOpen(true)}} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Plus size={14}/> Criar nova ficha</button>
-                            <button type="button" disabled={offlineMedia.status.state==='loading'} onClick={()=>offlineMedia.prepare()} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><FileDown size={14}/> {offlineMedia.status.state==='loading'?`Salvando mídias ${offlineMedia.status.done}/${offlineMedia.status.total}`:offlineMedia.status.state==='ready'?(offlineMedia.status.total?'Mídias disponíveis salvas offline':'Nenhuma mídia para salvar'):'Preparar demonstrações offline'}</button>
+                            <button type="button" disabled={offlineMedia.status.state==='loading'} onClick={()=>offlineMedia.prepare()} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><FileDown size={14}/> {offlineMedia.status.state==='loading'?`Salvando mídias ${offlineMedia.status.done}/${offlineMedia.status.total}`:offlineMedia.status.state==='ready'?(offlineMedia.status.total?'Mídias disponíveis salvas offline':'Nenhuma mídia para salvar'):offlineMedia.status.state==='partial'?'Preparar novamente ('+offlineMedia.status.done+'/'+offlineMedia.status.total+')':offlineMedia.status.state==='offline'?'Sem internet ('+offlineMedia.status.done+'/'+offlineMedia.status.total+')':offlineMedia.status.state==='unsupported'?'Cache offline indisponível':'Preparar demonstrações offline'}</button>
                             <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleEditSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><Pencil size={14}/> Renomear / mudar foco</button>
                             {splitSessionContext?.hasMarks && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); handleStartNewSession(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex gap-2 items-center"><CheckCircle2 size={14}/> Iniciar nova sessão</button>}
                             {ownPlan.splits.length > 1 && <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); removeSplit(); }} className="w-full min-h-10 px-3 rounded-lg text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">Excluir esta divisão</button>}
@@ -1295,7 +1299,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);
         return item ? <EditExerciseModal exercise={item} onSave={handleEditExercise} onClose={() => setEditingExerciseId(null)}/> : null;
       })()}
-      {guidedOpen && !isSharedView && <Suspense fallback={<div role="status" className="fixed inset-0 z-[70] bg-white dark:bg-[#171717] grid place-items-center">Preparando criação de ficha...</div>}><GuidedCreation onClose={()=>setGuidedOpen(false)} onManual={()=>{startEmptyPlan();setGuidedOpen(false)}} onApply={handleApplyImportedPlan}/></Suspense>}
+      {guidedOpen && !isSharedView && <Suspense fallback={<div role="status" className="fixed inset-0 z-[70] bg-white dark:bg-[#171717] grid place-items-center">Preparando criação de ficha...</div>}><GuidedCreation onClose={()=>setGuidedOpen(false)} onManual={()=>{if(startEmptyPlan())setGuidedOpen(false)}} onApply={plan=>handleApplyImportedPlan(plan,'guided')}/></Suspense>}
       {trainerOpen && !isSharedView && <Suspense fallback={<div className="fixed inset-0 z-[65] bg-white dark:bg-[#0A0A0A] grid place-items-center">Carregando espaço do personal…</div>}><TrainerWorkspace userId={userId} onClose={()=>setTrainerOpen(false)} onUseInMyAccount={handleApplyImportedPlan}/></Suspense>}
       {/* Glossary / Personal Jargon Guide Modal */}
       <GlossaryModal

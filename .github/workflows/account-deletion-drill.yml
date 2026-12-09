@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/operations/**'
+      - 'supabase/migrations/**'
       - 'supabase/functions/account-delete/**'
       - 'supabase/tests/account_deletion*'
       - '.github/workflows/account-deletion-drill.yml'
@@ -31,7 +32,7 @@ jobs:
           CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for script in supabase/tests/account_deletion_fixture.sql supabase/operations/account_deletion_v10.sql supabase/tests/account_deletion_assert.sql; do
+          for script in supabase/tests/account_deletion_fixture.sql supabase/migrations/20261209161104_trainer_assessment_requests_v13.sql supabase/tests/account_deletion_assessment_seed.sql supabase/operations/account_deletion_v10.sql supabase/tests/account_deletion_assert.sql; do
             docker exec -i "$CONTAINER" psql -U postgres -d deletion_fixture -v ON_ERROR_STOP=1 < "$script"
           done
       - uses: denoland/setup-deno@v2

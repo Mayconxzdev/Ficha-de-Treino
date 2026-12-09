@@ -38,11 +38,13 @@ export default function AuthGate() {
   useEffect(()=>{
     const onHash=()=>{
       setAssessment(readAssessmentHash(window.location.hash));
-      const share=readShareHash(window.location.hash);
-      if(share)setShareLink(share);
-      const offer=readTrainerOfferHash(window.location.hash);if(offer)setTrainerOffer(offer);
-      const legacy=parseShareHash(window.location.hash);
-      if(legacy)setLegacyShare(legacy);
+      const hash=window.location.hash;
+      const share=readShareHash(hash),offer=readTrainerOfferHash(hash),legacy=parseShareHash(hash);
+      // Clear old capability screens when explicitly navigating to another link.
+      if(share||offer||legacy||readAssessmentHash(hash)||hash===''||hash==='#treino'){
+        setShareLink(share);setTrainerOffer(offer);setLegacyShare(legacy);
+      }
+
     };
     window.addEventListener('hashchange',onHash);
     return()=>window.removeEventListener('hashchange',onHash);

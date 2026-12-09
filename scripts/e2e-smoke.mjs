@@ -117,8 +117,22 @@ try {
   await app.getByRole('checkbox').check();
   assert.ok(await app.getByRole('button',{name:'Abrir ficha para editar'}).isEnabled());
   await snapshot(app,'03b-sugestao-guiada');
-  await app.getByRole('button',{name:/Fechar criação de ficha/}).click();
-  await app.getByRole('button',{name:/Criar minha ficha/}).click();
+  await app.getByRole('button',{name:'Abrir ficha para editar'}).click();
+  await app.getByRole('dialog',{name:'Criar ficha'}).waitFor({state:'hidden'});
+  await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
+  await app.waitForFunction(id=>{
+    const row=JSON.parse(localStorage.getItem('ficha_user_'+id+'_ficha_diary_snapshot_v10')||'null');
+    return row?.diary?.plan?.splits?.length===3&&row.diary.plan.splits.every(s=>s.exercises.length>=3);
+  },ID);
+  await snapshot(app,'03c-ficha-guiada-gravada');
+  await app.reload({waitUntil:'domcontentloaded'});
+  await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
+  await app.getByText('Mais',{exact:true}).first().click();
+  await app.getByRole('button',{name:'Criar nova ficha'}).click();
+  app.once('dialog',d=>void d.dismiss());
+  await app.getByRole('button',{name:/Criar manualmente/}).click();
+  await app.getByRole('dialog',{name:'Criar ficha'}).waitFor();
+  app.once('dialog',d=>void d.accept());
   await app.getByRole('button',{name:/Criar manualmente/}).click();
   await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
   await snapshot(app,'04-treino-em-branco');
