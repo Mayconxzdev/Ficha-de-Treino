@@ -1,5 +1,7 @@
 import type { EquipmentType, ExerciseTemplate, MuscleGroup, WorkoutExercise } from '../types/workout';
 import { EXTENDED_CATALOG_URL, PTBR_CATALOG_URL } from './catalogSources';
+import { loadGymGifCatalog } from './gymGifCatalog';
+import { mergeCatalogs } from './catalogRegistry';
 export { EXTENDED_CATALOG_URL, PTBR_CATALOG_URL } from './catalogSources';
 /** Public-domain dataset: https://github.com/yuhonas/free-exercise-db (Unlicense)
  * paired with PT-BR translations from https://github.com/gugeldev/exercicios-bd-ptbr (CC0-1.0).
@@ -57,16 +59,18 @@ export async function loadExtendedCatalog():Promise<ExerciseTemplate[]> {
   if(cached.length)return cached;
   if(pending)return pending;
   pending=(async()=>{
+    const gifCatalog = await loadGymGifCatalog();
     const [baseResult, ptbrResult] = await Promise.allSettled([
       fetch(EXTENDED_CATALOG_URL,{signal:AbortSignal.timeout(12000),cache:'force-cache'}),
       fetch(PTBR_CATALOG_URL,{signal:AbortSignal.timeout(12000),cache:'force-cache'}),
     ]);
     if(baseResult.status !== 'fulfilled' || !baseResult.value.ok) {
       const status = baseResult.status === 'fulfilled' ? baseResult.value.status : 'rede';
-      throw new Error(`Catálogo ampliado indisponível (${status})`);
+      console.warn(`Catálogo fotográfico complementar indisponível (${status})`);
+      return gifCatalog;
     }
     const data:unknown=await baseResult.value.json();
-    if(!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
+    if(!Array.isArray(data)) return gifCatalog;
     const ptbrMap = new Map<string, PtBrExerciseEntry>();
     if(ptbrResult.status === 'fulfilled' && ptbrResult.value.ok) {
       try {
@@ -80,10 +84,12 @@ export async function loadExtendedCatalog():Promise<ExerciseTemplate[]> {
         // Fallback silently to English names if translation JSON fails to parse
       }
     }
-    cached=data.slice(0,1500).map(x=>{
+    const photoCatalog=data.map(x=>{
       const item=x as OpenExercise;
       return convertOpenExercise(item, typeof item?.id === 'string' ? ptbrMap.get(item.id) : undefined);
     }).filter((x):x is ExerciseTemplate=>Boolean(x));
+    const gifIdentities=new Set(gifCatalog.map(t=>t.equipment+'|'+t.englishName.toLowerCase().trim()));
+    cached=[...gifCatalog,...mergeCatalogs([],photoCatalog).filter(t=>!gifIdentities.has(t.equipment+'|'+t.englishName.toLowerCase().trim()))];
     return cached;
   })().finally(()=>{pending=null;});
   return pending;

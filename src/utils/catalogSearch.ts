@@ -201,7 +201,7 @@ export function searchExerciseCatalog(
       .map((id) => filteredPool.find((tpl) => tpl.id === id))
       .filter((tpl): tpl is ExerciseTemplate => Boolean(tpl));
     const rest = filteredPool.filter((tpl) => !popularSet.has(tpl.id));
-    return [...popular, ...rest].slice(0, Math.min(limit, 48));
+    return [...popular, ...rest].slice(0, limit);
   }
 
   const tokens = tokenizeNormalized(queryNorm).filter((t) => t.length >= 2 || /^\d+$/.test(t));

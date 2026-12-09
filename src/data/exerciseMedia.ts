@@ -116,7 +116,7 @@ const CURATED_WORKOUT_GUIDE_SLUGS: ReadonlyArray<[string, string, EquipmentType]
   ['corrida-hiit', 'running', 'Esteira'],
   ['corrida-continua', 'running', 'Esteira'],
   ['agachamento-bulgaro', 'bulgarian-split-squat', 'Halteres'],
-  ['agachamento-goblet', 'goblet-squat', 'Kettlebell'],
+  ['agachamento-goblet', 'goblet-squat', 'Halteres'],
   ['desenvolvimento-arnold', 'arnold-press', 'Halteres'],
   ['rosca-direta-w', 'ez-bar-curl', 'Barra W'],
   ['supino-declinado', 'decline-bench-press', 'Barra'],
@@ -170,14 +170,14 @@ interface ManifestEntry {
 }
 
 const manifestEquipmentMap: Record<string, EquipmentType[]> = {
-  barbell: ['Barra', 'Barra W'],
+  barbell: ['Barra'],
   dumbbell: ['Halteres'],
-  machine: ['Máquina', 'Smith'],
+  machine: ['Máquina'],
   cable: ['Polia'],
   bodyweight: ['Peso corporal'],
   'pull-up bar': ['Peso corporal'],
   kettlebell: ['Kettlebell'],
-  cardio: ['Cardio', 'Esteira'],
+  cardio: ['Cardio'],
   'resistance band': ['Acessório'],
 };
 
@@ -229,17 +229,17 @@ export function resolveExerciseAnimation(
   const matched = resolveCatalogVisual(exercise);
   if (matched) {
     const asset = VERIFIED_ANATOMICAL_ANIMATIONS[matched.id];
-    if (asset && asset.kind === 'anatomical') return asset;
+    if (asset && asset.kind === 'anatomical' && asset.equipment === (exercise.equipment ?? matched.equipment)) return asset;
   }
 
-  if (dynamicIndex && exercise.equipment) {
+  if (dynamicIndex && exercise.equipment && matched?.id.startsWith(EXTENDED_PREFIX)) {
     const extendedMatch = exercise.templateId
       ? cachedExtendedCatalog().find((item) => item.id === exercise.templateId)
       : undefined;
     const idFallback = exercise.templateId?.startsWith(EXTENDED_PREFIX)
       ? exercise.templateId.slice(EXTENDED_PREFIX.length).replace(/[_-]+/g, ' ')
       : undefined;
-    const candidateNames = [extendedMatch?.englishName, idFallback, exercise.name].filter(
+    const candidateNames = [extendedMatch?.englishName, idFallback].filter(
       (value): value is string => typeof value === 'string' && value.trim().length > 0
     );
     for (const candidate of candidateNames) {

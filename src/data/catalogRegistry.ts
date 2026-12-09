@@ -1,5 +1,6 @@
 import type { ExerciseTemplate } from '../types/workout';
 import { normalizeText } from '../utils/textNormalization';
+import { gymGifSourceId, GYM_GIF_PREFIX } from './gymGifCatalog';
 
 /** An identity requires BOTH the exact canonical name and equipment.
  * Never deduplicate using fuzzy similarity or muscle group: e.g. incline and flat
@@ -24,10 +25,13 @@ export function mergeCatalogs(curated: readonly ExerciseTemplate[], external: re
     ids.add(item.id);
     identities.add(catalogIdentity(item));
   }
+  const representedGymIds = new Set(curated.map(item => gymGifSourceId(item)).filter(Boolean));
   for (const item of external) {
     if (!item.id || ids.has(item.id)) continue;
     const identity = catalogIdentity(item);
-    if (identities.has(identity)) continue;
+    if (item.id.startsWith(GYM_GIF_PREFIX)) {
+      if (representedGymIds.has(item.id.slice(GYM_GIF_PREFIX.length))) continue;
+    } else if (identities.has(identity)) continue;
     result.push(item);
     ids.add(item.id);
     identities.add(identity);

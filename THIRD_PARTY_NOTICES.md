@@ -9,7 +9,8 @@ conteúdo de terceiros hospedados fora deste repositório.
 | yuhonas/free-exercise-db | Fotos e catálogo ampliado sob demanda (`1932bd844`) | Unlicense (domínio público) |
 | gugeldev/exercicios-bd-ptbr | Nomes e instruções em PT-BR pareados 1:1 com `free-exercise-db` (`6bb9118`) | CC0-1.0 (domínio público) |
 | bryllim/workout-guide (Everkinetic) | Sequências anatômicas monocromáticas em 3 quadros SVG (`aac5992`, atribuição na interface) | MIT (código) · CC BY-SA 4.0 (SVGs anatômicos Everkinetic / Bryl Lim) |
-| JahelCuadrado/ExerciseGymGifsDB | Fonte histórica investigada (`v1.1.0`); não renderizada | Autor declara não possuir direitos (ativos originados em bibliotecas comerciais como Gym Visual); redistribuição vetada |
+| JahelCuadrado/ExerciseGymGifsDB | Fonte principal de GIFs remotos na integração em revisão (`v1.1.0`, 1.323 IDs); nenhum GIF é copiado ao repositório | Autor declara não possuir direitos sobre os GIFs. Permissão de exibição pública/redistribuição não confirmada; obter autorização dos titulares antes de lançamento público. |
+| hamedafzali/PixelWizardsGymMotion + Three.js | Renderizador alternativo, carregado sob demanda, com seleção explícita de movimento | MIT (código) |
 | wger (`wger.de`) | Não renderizada; vídeos com pessoas reais excluídos por política anatômica | CC-BY-SA 4.0 nos vídeos humanos; substituída por SVGs anatômicos licenciados |
 | kinetic-place/exercises-db | Fonte candidata de instruções, NÃO importada automaticamente | Texto e guias MIT; vídeos possuem direitos/licenças separados |
 | RepDB/exercise-dataset / hasaneyldrm/exercises-dataset | Pesquisa; NÃO importada automaticamente | JSON aberto / mídias comerciais ou com restrições específicas de republicação |

@@ -3,6 +3,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
 import type { ExerciseTemplate, WorkoutExercise } from '../types/workout';
 import { loadExtendedCatalog } from '../data/extendedCatalog';
+import { loadGymGifCatalog } from '../data/gymGifCatalog';
 import { mergeCatalogs } from '../data/catalogRegistry';
 import { validPrescription } from '../utils/trainingPrescription';
 import { replaceExercisePreservingId } from '../utils/diary';
@@ -29,6 +30,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   useEffect(() => {
     if (!pickingReplacement) return;
     let alive = true;
+    void loadGymGifCatalog().then(items=>{if(alive)setExtra(items)}).catch(()=>{});
     loadExtendedCatalog()
       .then((v) => {
         if (alive) setExtra(v);

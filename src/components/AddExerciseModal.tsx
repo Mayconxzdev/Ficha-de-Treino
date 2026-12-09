@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Plus, X } from 'lucide-react';
 import { loadExtendedCatalog } from '../data/extendedCatalog';
+import { loadGymGifCatalog } from '../data/gymGifCatalog';
 import { mergeCatalogs } from '../data/catalogRegistry';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
 import type { ExerciseTemplate, WorkoutExercise } from '../types/workout';
@@ -39,6 +40,7 @@ export function AddExerciseModal({
     if (!isOpen) return;
     let active = true;
     setExtraStatus('Carregando acervo ampliado...');
+    void loadGymGifCatalog().then(items=>{if(active)setExtra(items)}).catch(()=>{});
     loadExtendedCatalog()
       .then((items) => {
         if (active) {

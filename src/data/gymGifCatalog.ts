@@ -1,0 +1,124 @@
+import type { EquipmentType, ExerciseTemplate, MuscleGroup } from '../types/workout';
+
+export const GYM_GIF_BASE = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0';
+export const GYM_GIF_PREFIX = 'gymgif:';
+export const GYM_GIF_SOURCE = 'https://github.com/JahelCuadrado/ExerciseGymGifsDB';
+interface Row { id: string; n: string; s?: string; e: string; m: string; c: string; p?: string; f?: string[]; k?: string }
+const pathPattern = /^[a-z0-9-]+\/[a-z0-9-]+$/;
+
+// Explicit movement crosswalk. Never infer a similar-looking movement from the muscle group.
+export const CURATED_GYM_LINKS: Readonly<Record<string,string>> = {
+  'supino-reto-barra':'pectorals/barbell-bench-press',
+  'supino-inclinado-barra':'pectorals/barbell-incline-bench-press',
+  'supino-reto-halteres':'pectorals/dumbbell-bench-press',
+  'supino-inclinado-halteres':'pectorals/dumbbell-incline-bench-press',
+  'supino-declinado':'pectorals/barbell-decline-bench-press',
+  'supino-maquina':'pectorals/lever-chest-press',
+  'crucifixo-maquina':'pectorals/lever-seated-fly',
+  'crucifixo-halteres':'pectorals/dumbbell-fly',
+  'flexao-bracos':'pectorals/push-up',
+  'desenvolvimento-halteres':'delts/dumbbell-seated-shoulder-press',
+  'desenvolvimento-maquina':'delts/lever-shoulder-press',
+  'desenvolvimento-arnold':'delts/dumbbell-arnold-press',
+  'elevacao-lateral':'delts/dumbbell-lateral-raise',
+  'elevacao-frontal':'delts/dumbbell-front-raise',
+  'elevacao-lateral-polia':'delts/cable-lateral-raise',
+  'voador-inverso':'delts/lever-seated-reverse-fly',
+  'puxada-triangulo':'lats/cable-lateral-pulldown-with-v-bar',
+  'puxada-aberta':'lats/cable-bar-lateral-pulldown',
+  'pulldown-bracos-estendidos':'lats/cable-straight-arm-pulldown',
+  'barra-fixa':'lats/pull-up',
+  'barra-fixa-supinada':'lats/chin-up',
+  'remada-curvada':'upper-back/barbell-bent-over-row',
+  'remada-serrote':'upper-back/dumbbell-one-arm-bent-over-row',
+  'remada-cavalinho':'upper-back/lever-t-bar-row',
+  'encolhimento-ombros':'traps/barbell-shrug',
+  'remada-alta':'delts/barbell-upright-row',
+  'triceps-corda':'triceps/cable-pushdown-with-rope-attachment',
+  'triceps-pulley-barra':'triceps/cable-pushdown',
+  'triceps-frances-polia':'triceps/cable-overhead-triceps-extension-rope-attachment',
+  'rosca-direta-barra':'biceps/barbell-curl',
+  'rosca-direta-w':'biceps/ez-barbell-curl',
+  'rosca-martelo':'biceps/dumbbell-hammer-curl',
+  'rosca-concentrada':'biceps/dumbbell-concentration-curl',
+  'rosca-scott-maquina':'biceps/lever-preacher-curl',
+  'rosca-inversa':'biceps/barbell-reverse-curl',
+  'agachamento-livre':'glutes/barbell-full-squat',
+  'agachamento-frontal':'glutes/barbell-front-squat',
+  'agachamento-smith':'glutes/smith-squat',
+  'agachamento-goblet':'glutes/kettlebell-goblet-squat',
+  'leg-press-45':'glutes/sled-45-leg-press',
+  'agachamento-hack':'glutes/sled-hack-squat',
+  'cadeira-extensora':'quads/lever-leg-extension',
+  'mesa-flexora':'hamstrings/lever-lying-leg-curl',
+  'cadeira-flexora':'hamstrings/lever-seated-leg-curl',
+  'stiff-barra':'glutes/barbell-romanian-deadlift',
+  'levantamento-terra':'glutes/barbell-deadlift',
+  'terra-sumo':'glutes/barbell-sumo-deadlift',
+  'bom-dia':'hamstrings/barbell-good-morning',
+  'cadeira-abdutora':'abductors/lever-seated-hip-abduction',
+  'cadeira-adutora':'adductors/lever-seated-hip-adduction',
+  'panturrilha-em-pe':'calves/lever-standing-calf-raise',
+  'panturrilha-sentado':'calves/lever-seated-calf-raise',
+  'panturrilha-leg-press':'calves/sled-calf-press-on-leg-press',
+  'subida-banco':'glutes/dumbbell-step-up',
+  'abdominal-supra':'abs/crunch-floor',
+  'abdominal-infra':'abs/hanging-leg-raise',
+  'abdominal-bicicleta':'abs/air-bike',
+  'abdominal-giro-russo':'abs/russian-twist',
+  'dead-bug':'abs/dead-bug',
+  'burpee':'cardio/burpee',
+  'kettlebell-swing':'glutes/kettlebell-swing',
+  'polichinelo':'cardio/jack-jump-male',
+  'escalador':'cardio/mountain-climber',
+  'bike-ergometrica':'cardio/stationary-bike-run-v-3',
+  'eliptico':'cardio/walk-elliptical-cross-trainer',
+  'caminhada-inclinada':'cardio/walking-on-incline-treadmill',
+};
+let rows: Row[] = [];
+let templates: ExerciseTemplate[] = [];
+let byId = new Map<string, Row>();
+let byTemplate = new Map<string, ExerciseTemplate>();
+let pending: Promise<ExerciseTemplate[]> | null = null;
+const normalized = (value:string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const equipment = (r:Row) => r.e as EquipmentType;
+const toTemplate = (r:Row):ExerciseTemplate => ({
+  id: GYM_GIF_PREFIX+r.id, name:r.p || r.n, englishName:r.n,
+  aliases:[...new Set([r.n,r.s??'',r.id.split('/')[1].replace(/-/g,' ')].filter(Boolean))],
+  equipment:equipment(r),primaryMuscles:r.m?[r.m as MuscleGroup]:[],secondaryMuscles:[],
+  ...(r.f && r.f.length>=2?{imagePaths:r.f as [string,string,...string[]]}:{}),
+  steps:['Ajuste a posição e o equipamento conforme a demonstração.','Execute o movimento de forma controlada e dentro da amplitude confortável.','Retorne com controle, seguindo as orientações do seu treinador.'],
+  tip:'Demonstração do catálogo ExerciseGymGifsDB. Confira a variação, a pegada e o equipamento.',
+});
+export async function loadGymGifCatalog():Promise<ExerciseTemplate[]> {
+  if(templates.length)return templates;
+  if(pending)return pending;
+  pending=import('./generated/gymGifCatalog.json').then(({default:data})=>{
+    rows=data as Row[];
+    byId=new Map(rows.map(r=>[r.id,r]));
+    templates=rows.map(toTemplate);
+    byTemplate=new Map(templates.map(x=>[x.id,x]));
+    return templates;
+  }).finally(()=>{pending=null});
+  return pending;
+}
+export function cachedGymGifTemplate(id?:string):ExerciseTemplate|undefined {return id?byTemplate.get(id):undefined}
+export function gymGifSourceId(template:ExerciseTemplate, actualEquipment?:EquipmentType):string|null {
+  const eq=actualEquipment??template.equipment;
+  if(eq!==template.equipment&&!template.compatibleEquipment?.includes(eq))return null;
+  if(template.id=== 'agachamento-goblet'&&eq==='Halteres')return 'quads/dumbbell-goblet-squat';
+  if(template.id.startsWith(GYM_GIF_PREFIX)){
+    const id=template.id.slice(GYM_GIF_PREFIX.length);
+    const r=byId.get(id);
+    return r&&r.e===eq&&pathPattern.test(id)?id:null;
+  }
+  const linked=CURATED_GYM_LINKS[template.id];
+  if(linked)return linked;
+  const exact=rows.filter(r=>r.e===eq&&(r.k===template.id||normalized(r.n)===normalized(template.englishName)));
+  return exact.length===1?exact[0].id:null;
+}
+export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipment?:EquipmentType):string|null{
+  if(!template)return null;
+  const id=gymGifSourceId(template,actualEquipment);
+  return id&&pathPattern.test(id)?GYM_GIF_BASE+'/'+id+'.gif':null;
+}

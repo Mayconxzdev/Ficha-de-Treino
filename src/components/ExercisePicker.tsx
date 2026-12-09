@@ -59,16 +59,17 @@ export function ExercisePicker({
   const [chipId, setChipId] = useState('all');
   const [equipmentFilter, setEquipmentFilter] = useState<EquipmentType | ''>('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [visibleCount,setVisibleCount]=useState(48);
 
   const activeChip = MUSCLE_CHIPS.find((c) => c.id === chipId);
 
-  const results = useMemo(() => {
+  const allResults = useMemo(() => {
     const eq = equipmentFilter || activeChip?.equipment || '';
     const base = searchExerciseCatalog(
       catalog,
       query,
       { muscles: activeChip?.muscles, equipment: eq },
-      48
+      catalog.length
     );
     // For "Cardio" chip without explicit equipment filter, also include Treadmill ('Esteira')
     if (chipId === 'cardio' && !equipmentFilter) {
@@ -76,14 +77,15 @@ export function ExercisePicker({
         catalog,
         query,
         { equipment: 'Esteira' },
-        20
+        catalog.length
       );
       const seen = new Set(base.map((t) => t.id));
-      return [...base, ...treadmill.filter((t) => !seen.has(t.id))].slice(0, 48);
+      return [...base, ...treadmill.filter((t) => !seen.has(t.id))].slice(0,catalog.length);
     }
     return base;
   }, [catalog, query, activeChip, equipmentFilter, chipId]);
 
+  const results=allResults.slice(0,visibleCount);
   const activeItem = results[Math.min(activeIndex, Math.max(0, results.length - 1))];
   const listboxId = 'exercise-picker-listbox';
 
@@ -125,7 +127,7 @@ export function ExercisePicker({
             value={query}
             onChange={(e) => {
               onQueryChange(e.target.value);
-              setActiveIndex(0);
+              setActiveIndex(0);setVisibleCount(48);
             }}
             onKeyDown={handleKeyDown}
             placeholder="Buscar exercício, músculo ou aparelho (ex: supino, cavalinho, ombro)..."
@@ -137,7 +139,7 @@ export function ExercisePicker({
           value={equipmentFilter}
           onChange={(e) => {
             setEquipmentFilter((e.target.value || '') as EquipmentType | '');
-            setActiveIndex(0);
+            setActiveIndex(0);setVisibleCount(48);
           }}
           className="min-h-[44px] rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3 text-xs font-medium text-neutral-800 dark:text-neutral-200 focus:outline-none focus:border-neutral-900 dark:focus:border-neutral-100"
         >
@@ -159,7 +161,7 @@ export function ExercisePicker({
               aria-pressed={active}
               onClick={() => {
                 setChipId(chip.id);
-                setActiveIndex(0);
+                setActiveIndex(0);setVisibleCount(48);
               }}
               className={`min-h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors ${
                 active
@@ -204,10 +206,10 @@ export function ExercisePicker({
       <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 px-0.5">
         <span>
           {query.trim()
-            ? `${results.length} resultado${results.length === 1 ? '' : 's'} para "${query.trim()}"`
+            ? `${allResults.length} resultado${allResults.length === 1 ? '' : 's'} para "${query.trim()}"`
             : chipId === 'all' && !equipmentFilter
               ? 'Sugestões principais'
-              : `${results.length} exercícios encontrados`}
+              : `${allResults.length} exercícios encontrados`}
         </span>
         <span>Toque para selecionar e configurar</span>
       </div>
@@ -295,6 +297,7 @@ export function ExercisePicker({
           })}
         </div>
       )}
+      {allResults.length>results.length&&<button type="button" onClick={()=>setVisibleCount(v=>v+48)} className="w-full min-h-11 rounded-xl border border-neutral-200 dark:border-neutral-700 text-sm font-medium">Mostrar mais ({results.length} de {allResults.length})</button>}
     </div>
   );
 }

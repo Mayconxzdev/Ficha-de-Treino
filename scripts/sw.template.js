@@ -2,6 +2,7 @@
 const CACHE_PREFIX = 'ficha-treino-shell-';
 const CACHE = CACHE_PREFIX + '__CACHE_VERSION__';
 const PRECACHE = __PRECACHE_URLS__;
+const ON_DEMAND = __ON_DEMAND_URLS__;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE)));
   // Wait for an explicit update confirmation so exercise forms aren't interrupted.
@@ -25,6 +26,16 @@ self.addEventListener('fetch', event => {
     return;
   }
   const asset = PRECACHE.includes(url.pathname) && !url.pathname.startsWith('/api/');
+  if (ON_DEMAND.includes(url.pathname)) {
+    event.respondWith(caches.open(CACHE).then(async cache => {
+      const cached = await cache.match(url.pathname);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(url.pathname, response.clone());
+      return response;
+    }));
+    return;
+  }
   if (!asset) return;
   event.respondWith(caches.match(url.pathname).then(cached => cached || fetch(request)));
 });

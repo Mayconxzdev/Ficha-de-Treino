@@ -27,9 +27,11 @@
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "0.546.0",
     "pdfjs-dist": "6.5.438",
+    "pixelwizards-gym-motion": "0.1.0",
     "react": "19.0.1",
     "react-dom": "19.0.1",
     "tesseract.js": "7.0.0",
+    "three": "0.180.0",
     "vite": "8.4.2"
   },
   "devDependencies": {

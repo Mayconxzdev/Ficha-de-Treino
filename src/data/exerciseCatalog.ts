@@ -2,6 +2,7 @@ import type { ExerciseTemplate } from '../types/workout';
 import { FREE_EXERCISE_DB_BASE } from './catalogSources';
 export { FREE_EXERCISE_DB_BASE, FREE_EXERCISE_DB_REVISION } from './catalogSources';
 import { getGifPathForTemplate } from './exerciseGifs';
+import { cachedGymGifTemplate } from './gymGifCatalog';
 import { cachedExtendedCatalog, savedExtendedExercise } from './extendedCatalog';
 import { isEquipmentCompatible } from '../utils/exerciseMediaSafety';
 
@@ -1806,7 +1807,7 @@ export const EXERCISE_CATALOG: ExerciseTemplate[] = RAW_EXERCISE_CATALOG.map((it
 
 export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefined {
   if (!id) return undefined;
-  return EXERCISE_CATALOG.find((item) => item.id === id) ?? cachedExtendedCatalog().find((item)=>item.id===id);
+  return EXERCISE_CATALOG.find((item) => item.id === id) ?? cachedGymGifTemplate(id) ?? cachedExtendedCatalog().find((item)=>item.id===id);
 }
 
 function normalizeIdentityText(value: string): string {

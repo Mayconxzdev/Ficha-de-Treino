@@ -10,11 +10,14 @@ const assets=[];
 for(const file of all){const normalized='/'+relative(output,file).split(sep).join('/');
  if (/\/(?:assets\/.*\.(?:js|css|mjs)|icon-[^/]*\.png|apple-touch-icon\.png|brand\.svg|manifest\.webmanifest)$/.test(normalized) && !normalized.includes('service-worker')) assets.push(normalized);
 }
+// WebGL rendering is optional; fetch and cache it only after opening a 3D demo.
+const onDemand = assets.filter(url => /\/assets\/(?:ContinuousMotionStage|body-worker)-/.test(url));
+for (const url of onDemand) assets.splice(assets.indexOf(url),1);
 assets.push('/');
 assets.sort();
 const digest=createHash('sha256');
-for(const url of assets){const p=join(output,url==='/'?'index.html':url.slice(1));digest.update(url);digest.update(await readFile(p));}
+for(const url of [...assets,...onDemand].sort()){const p=join(output,url==='/'?'index.html':url.slice(1));digest.update(url);digest.update(await readFile(p));}
 const version=digest.digest('hex').slice(0,16);
-const source=(await readFile(new URL('./sw.template.js',import.meta.url),'utf8')).replace('__CACHE_VERSION__',version).replace('__PRECACHE_URLS__',JSON.stringify(assets));
+const source=(await readFile(new URL('./sw.template.js',import.meta.url),'utf8')).replace('__CACHE_VERSION__',version).replace('__PRECACHE_URLS__',JSON.stringify(assets)).replace('__ON_DEMAND_URLS__',JSON.stringify(onDemand));
 await writeFile(join(output,'sw.js'),source,'utf8');
 console.log(`PWA: ${assets.length} public assets precached, SW version ${version}`);
