@@ -50,7 +50,7 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
         });
         if(!active.current)return;
         const url=URL.createObjectURL(encrypted);
-        const link=document.createElement('a');link.href=url;link.download=`treinoficha-completo-${localDate()}.tfbackup`;
+        const link=document.createElement('a');link.href=url;link.download=`meu-treino-completo-${localDate()}.tfbackup`;
         document.body.appendChild(link);link.click();link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),5000);
         setMessage('Arquivo cifrado preparado. Guarde-o e memorize a senha: não existe recuperação de senha.');

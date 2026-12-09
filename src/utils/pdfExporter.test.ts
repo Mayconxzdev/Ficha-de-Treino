@@ -9,7 +9,7 @@ import { encodeEmbeddedPlan, decodeEmbeddedPlan, sanitizePdfText, sanitizePlanFo
 test('buildPdfFileName normalizes accents and produces safe filename', () => {
   assert.equal(
     buildPdfFileName({ ...DEFAULT_WORKOUT_PLAN, studentName: 'João André — Hipertrofia!' }),
-    'treinoficha-joao-andre-hipertrofia.pdf'
+    'meu-treino-joao-andre-hipertrofia.pdf'
   );
 });
 
@@ -192,7 +192,7 @@ test('single-split PDF export filters splits, customizes filename, and handles i
   };
 
   const single = await generatePlanPdfResult(plan, { splitIds: ['split-a'] });
-  assert.equal(single.fileName, 'treinoficha-lucas-martins-treino-a.pdf');
+  assert.equal(single.fileName, 'meu-treino-lucas-martins-treino-a.pdf');
   assert.equal(single.embeddedTruncated, false);
   const text = await extractTextFromPdfBytes(single.bytes);
   assert.match(text, /Agachamento Tabata/);

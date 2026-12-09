@@ -369,7 +369,7 @@ try {
   const pdfDownloadPromise=app.waitForEvent('download');
   await pdfModal.getByRole('button',{name:'Baixar PDF'}).click();
   const pdfDownload=await pdfDownloadPromise;
-  assert.match(pdfDownload.suggestedFilename(),/^treinoficha-.*\.pdf$/);
+  assert.match(pdfDownload.suggestedFilename(),/^meu-treino-.*\.pdf$/);
   const pdfBytes=await readFile(await pdfDownload.path());
   assert.equal(pdfBytes.subarray(0,5).toString(),'%PDF-');
   await pdfModal.getByRole('button',{name:'Fechar',exact:true}).click();

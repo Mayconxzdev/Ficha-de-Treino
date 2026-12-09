@@ -90,7 +90,7 @@ function downloadJson(doc: DiaryDocument) {
   const url = URL.createObjectURL(data);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `treinoficha-backup-${now}.json`;
+  link.download = `meu-treino-backup-${now}.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();
