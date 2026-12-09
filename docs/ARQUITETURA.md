@@ -4,9 +4,9 @@
 React + TypeScript + Vite, CSS Tailwind, hospedagem estática no Netlify, autenticação Google via Supabase Auth, Postgres/Supabase Storage. Sem servidor de aplicação adicional. PDFs são interpretados no cliente; OCR em português com Tesseract.js e distribuição de compatibilidade do PDF.js, carregado sob demanda. Nenhum serviço externo de OCR.
 
 ## Organização
-- src/App.tsx e src/components: interface, treino e modais.
-- src/data: catálogo curado, fonte de fotos e extensões controladas.
-- src/utils: parser, domínio de séries, evolução, backups, validação e OCR.
+- src/App.tsx e src/components: interface, treino, ciclo de sessão via reducer (`trackingReducer`) e central pessoal `Eu` (`DiaryModal`).
+- src/data: catálogo curado (`resolveCatalogIdentity` separado de `resolveCatalogVisual`), fonte de fotos e extensões controladas.
+- src/utils: ciclo transacional de sessão (`sessionLifecycle.ts`), busca ranqueada (`catalogSearch.ts`), parser, evolução, backups, validação e OCR.
 - src/cloud, src/hooks, src/auth: acesso ao diário, cache por conta, revisões, login e sincronização.
 - src/trainer: autoria independente do plano, oferta, aceitação e compartilhamento.
 - src/pwa: instalação e atualização de shell. scripts: build, QA e operações.

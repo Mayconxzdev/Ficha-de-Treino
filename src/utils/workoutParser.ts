@@ -14,6 +14,7 @@ import type {
 import { detectExerciseExplanations } from './gymGlossary';
 
 import { normalizeText } from './textNormalization';
+import { isEquipmentCompatible } from './exerciseMediaSafety';
 export { normalizeText } from './textNormalization';
 
 const STOP_WORDS = new Set([
@@ -183,7 +184,9 @@ function explicitEquipment(name: string): ExerciseTemplate['equipment'] | null {
   // A barra W pode ser um acessório de uma estação de cabos; a estação define a animação.
   if (/\b(?:polia|cabo|cable)\b/.test(norm) ||
       (/\bcorda\b/.test(norm) && /\b(?:triceps|puxada|pulldown|remada|face\s*pull|rosca)\b/.test(norm))) return 'Polia';
+  if (/\bbarra\s*h\b|\bhbh\b/.test(norm)) return 'Barra H';
   if (/\bbarra\s*(?:w|ez)\b/.test(norm)) return 'Barra W';
+  if (/\b(?:barra\s*t|t[-\s]*bar|cavalinho)\b/.test(norm)) return 'Barra T';
   if (/\b(?:halteres?|dumbbells?)\b/.test(norm)) return 'Halteres';
   if (/\b(?:maquina|maquinas|machine)\b/.test(norm)) return 'Máquina';
   // "barra fixa" is a movement, not a barbell implement.
@@ -203,7 +206,7 @@ export function matchCatalogExercise(rawName: string): ExerciseTemplate | undefi
   const queryCoreTokens = queryTokens.filter((t) => !GENERIC_MODIFIER_TOKENS.has(t));
 
   for (const tpl of EXERCISE_CATALOG) {
-    if (equipment && tpl.equipment !== equipment) continue;
+    if (equipment && !isEquipmentCompatible(tpl, equipment)) continue;
     if (!isAnatomyCompatible(norm, tpl)) continue;
 
     const candidates = [tpl.name, tpl.englishName, ...tpl.aliases];
@@ -973,9 +976,9 @@ export function parseWorkoutText(
       studentName: detectedStudent,
       goal: detectedGoal,
       cycle: detectedCycle,
-      planTitle: options?.sourceFileName
+      planTitle: (options?.sourceFileName
         ? options.sourceFileName.replace(/\.pdf$/i, '')
-        : 'Ficha personalizada',
+        : 'Ficha personalizada').trim().slice(0, 180) || 'Ficha personalizada',
       source: options?.source ?? 'text',
       sourceFileName: options?.sourceFileName,
       updatedAt: new Date().toISOString().slice(0, 10),

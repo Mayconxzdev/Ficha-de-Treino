@@ -1,4 +1,4 @@
-import {validPrescription} from '../utils/trainingPrescription';
+import {parseSeconds, validPrescription} from '../utils/trainingPrescription';
 import type { DiaryDocument } from '../types/diary';
 import type { WorkoutPlan, WorkoutSplit, WorkoutExercise } from '../types/workout';
 import { archivePlan, hasUserData } from '../utils/diary';
@@ -35,10 +35,118 @@ export function addTrainerSplit(plan: WorkoutPlan): WorkoutPlan {
   return {...plan,updatedAt:now(),splits:[...plan.splits,{id:`split-${crypto.randomUUID()}`,code,title:'Novo treino',focus:'',exercises:[]}]};
 }
 
+export function duplicateTrainerSplit(plan: WorkoutPlan, splitId: string): WorkoutPlan {
+  if (plan.splits.length >= 80) throw new Error('Limite de 80 divisões atingido.');
+  const idx = plan.splits.findIndex((s) => s.id === splitId);
+  if (idx < 0) return plan;
+  const source = plan.splits[idx];
+  const code = nextSplitCode(plan.splits);
+  const copy: WorkoutSplit = {
+    ...structuredClone(source),
+    id: `split-${crypto.randomUUID()}`,
+    code,
+    title: source.title ? `${source.title} (cópia)` : code,
+    exercises: source.exercises.map((e) => ({ ...structuredClone(e), id: `ex-${crypto.randomUUID()}`, weightKg: '' })),
+  };
+  const splits = [...plan.splits];
+  splits.splice(idx + 1, 0, copy);
+  return { ...plan, updatedAt: now(), splits };
+}
+
+export function duplicateTrainerExercise(plan: WorkoutPlan, splitId: string, exerciseId: string): WorkoutPlan {
+  return {
+    ...plan,
+    updatedAt: now(),
+    splits: plan.splits.map((split) => {
+      if (split.id !== splitId || split.exercises.length >= 250) return split;
+      const idx = split.exercises.findIndex((e) => e.id === exerciseId);
+      if (idx < 0) return split;
+      const copy: WorkoutExercise = {
+        ...structuredClone(split.exercises[idx]),
+        id: `ex-${crypto.randomUUID()}`,
+        weightKg: '',
+      };
+      const exercises = [...split.exercises];
+      exercises.splice(idx + 1, 0, copy);
+      return { ...split, exercises };
+    }),
+  };
+}
+
+export function reorderTrainerSplits(plan: WorkoutPlan, fromIndex: number, toIndex: number): WorkoutPlan {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= plan.splits.length || toIndex >= plan.splits.length) {
+    return plan;
+  }
+  const splits = [...plan.splits];
+  const [moved] = splits.splice(fromIndex, 1);
+  splits.splice(toIndex, 0, moved);
+  return { ...plan, updatedAt: now(), splits };
+}
+
+export function clonePlanAsNewStudent(plan: WorkoutPlan, studentName: string): WorkoutPlan {
+  const cloned = cloneForStudent(plan);
+  return {
+    ...cloned,
+    studentName: studentName.trim() || 'Novo aluno',
+  };
+}
+
 export function updateTrainerExercise(plan: WorkoutPlan, splitId: string, exercise: WorkoutExercise): WorkoutPlan {
   return {...plan, updatedAt: now(), splits: plan.splits.map(split => split.id !== splitId ? split : {
     ...split, exercises: split.exercises.map(e=>e.id === exercise.id ? {...exercise,id:e.id} : e),
   })};
+}
+
+/** Inline trainer edits update simple fields cleanly without stripping custom targets, stages, fields, tempo, or grouping. */
+export function patchTrainerExerciseInline(exercise: WorkoutExercise, patch: Partial<WorkoutExercise>): WorkoutExercise {
+  const next: WorkoutExercise = {
+    ...exercise,
+    ...patch,
+    prescription: exercise.prescription ? structuredClone(exercise.prescription) : undefined,
+  };
+  if (patch.sets !== undefined) {
+    if (next.prescription?.targets) {
+      next.prescription.targets = next.prescription.targets.slice(0, next.sets);
+    }
+    next.setLabels = undefined;
+  }
+  if (patch.reps !== undefined && next.prescription?.workSeconds !== undefined) {
+    const parsedSeconds = parseSeconds(patch.reps);
+    if (parsedSeconds !== undefined) {
+      next.prescription.workSeconds = parsedSeconds;
+    } else if (!next.prescription.protocol && /^\d+(?:\s*[-–/]\s*\d+)?\s*(?:reps?)?$/i.test(patch.reps.trim())) {
+      next.prescription.workSeconds = undefined;
+    }
+    next.setLabels = undefined;
+  } else if (patch.reps !== undefined) {
+    next.setLabels = undefined;
+  }
+  if (patch.sets !== undefined || patch.reps !== undefined) {
+    const hasCustomStructure = Boolean(
+      next.prescription?.targets?.some((t) => t.target || t.durationSeconds !== undefined)
+      || next.prescription?.stages?.length
+      || next.prescription?.fields !== undefined
+      || next.prescription?.protocol,
+    );
+    next.prescriptionLabel = hasCustomStructure ? undefined : `${next.sets}×${next.reps.trim() || exercise.reps}`;
+  }
+  if (patch.restSeconds !== undefined) {
+    next.restLabel = undefined;
+    if (next.prescription?.recoverySeconds !== undefined) {
+      next.prescription.recoverySeconds = patch.restSeconds;
+    }
+    if (next.prescription?.targets?.length) {
+      const uniformOverride = next.prescription.targets.every(
+        (t) => t.recoverySeconds === undefined || t.recoverySeconds === exercise.restSeconds
+      );
+      if (uniformOverride) {
+        next.prescription.targets = next.prescription.targets.map((t) =>
+          t.recoverySeconds === undefined ? t : { ...t, recoverySeconds: patch.restSeconds }
+        );
+      }
+    }
+  }
+  return next;
 }
 
 /** Keep finished sessions, measurements and archived plans when an adult student accepts a new plan. */

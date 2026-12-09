@@ -1,1 +1,1 @@
-export const metricInputClass='w-full min-w-0 h-11 px-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-stone-900 dark:text-zinc-100 text-center text-sm font-mono tabular-nums focus:outline-2 focus:outline-teal-600';
+export const metricInputClass='w-full min-w-0 h-11 px-2 rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#0A0A0A] text-neutral-900 dark:text-neutral-100 text-center text-sm font-mono tabular-nums focus:outline-2 focus:outline-neutral-900 dark:focus:outline-neutral-100';

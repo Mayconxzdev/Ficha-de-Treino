@@ -245,8 +245,15 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   }, [loadCloud]);
   const logout = async () => {
     if (!supabase) return;
-    const {error} = await supabase.auth.signOut();
-    if (error) setMessage(error.message);
+    try {
+      const {error} = await supabase.auth.signOut();
+      if (error) {
+        await supabase.auth.signOut({ scope: 'local' });
+        setMessage(error.message);
+      }
+    } catch {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
   };
   const resolveConflict = (choice: CloudChoice) => {
     if (!remoteConflict) return;
@@ -268,9 +275,10 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
 
   // The write state can remain internally ready while the debounce is pending.
   // Never advertise this newer local snapshot as confirmed by the server.
+  const hasPendingChanges = !disabled && (serializedDiary !== lastSynced.current || status === 'salvando');
   const displayStatus: CloudDisplayStatus = status === 'sincronizado' && !disabled &&
     serializedDiary !== lastSynced.current ? 'pendente' : status;
-  return { status: displayStatus, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
+  return { status: displayStatus, hasPendingChanges, email, message, lastSync, remoteConflict, loginWithLink, verifyCode, loginWithPassword, logout,
     resolveConflict, retry, syncNow: () => { if (status === 'offline') {setMessage('Conecte-se à internet para sincronizar. Os registros locais continuam guardados.');return;} if (status === 'erro') { setMessage('Recarregue a página antes de tentar novamente. Exporte uma cópia se o erro persistir.'); return; } void persist(latestDoc.current); } };
 }
 export type CloudDiary = ReturnType<typeof useCloudDiary>;

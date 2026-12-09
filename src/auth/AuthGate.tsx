@@ -117,7 +117,7 @@ export default function AuthGate() {
   if(legacyShare)return <LazyScreen><LegacySharePage plan={legacyShare.plan} onExit={exitShared}/></LazyScreen>;
   if (phase === 'conectado' && user) return <LazyScreen><App key={user.id} userId={user.id} userEmail={user.email ?? ''} /></LazyScreen>;
 
-  return <main className="min-h-dvh bg-[#FAFAF9] dark:bg-[#0D0D0E] flex items-center justify-center px-5 py-12 text-[#141413] dark:text-[#F4F4F3]">
+  return <main className="min-h-dvh bg-white dark:bg-[#0A0A0A] flex items-center justify-center px-5 py-12 text-[#171717] dark:text-[#FAFAFA]">
     <div className="w-full max-w-md">
       <img src="/brand.svg" width="72" height="72" alt="" className="mx-auto rounded-2xl"/>
       <h1 className="text-center text-3xl font-bold tracking-tight mt-6">TreinoFicha</h1>
@@ -127,16 +127,16 @@ export default function AuthGate() {
         <p className="font-semibold text-lg text-center">Acesse sua ficha</p>
         <p className="text-xs text-stone-500 dark:text-zinc-400 text-center mt-2 mb-7">Entre com sua conta para acessar seus treinos em outros dispositivos.</p>
         <button type="button" onClick={() => void signInGoogle()} disabled={working || phase === 'carregando' || !supabase}
-          className="w-full min-h-12 flex items-center justify-center gap-3 rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-semibold text-sm hover:border-teal-600 hover:bg-stone-50 dark:hover:bg-zinc-700 disabled:opacity-60 transition-colors">
+          className="w-full min-h-12 flex items-center justify-center gap-3 rounded-xl border border-neutral-300 dark:border-[#303030] bg-white dark:bg-[#171717] font-semibold text-sm hover:border-neutral-900 dark:hover:border-neutral-200 hover:bg-neutral-50 dark:hover:bg-[#202020] disabled:opacity-60 transition-colors">
           {phase === 'carregando' || working ? <LoaderCircle className="w-5 h-5 animate-spin"/> : <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.27 5.48-4.8 7.18l7.73 6C44.38 38.03 46.98 31.88 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.41 14.41 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A24 24 0 0 0 0 24c0 3.87.93 7.51 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.97 6.19C6.51 42.62 14.62 48 24 48z"/></svg>}
           Continuar com Google
         </button>
         {message && <p role="alert" className="text-xs mt-4 text-red-700 dark:text-red-300 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0"/>{message}</p>}
-        {!supabase && <p className="text-xs mt-3 text-amber-800 dark:text-amber-300">Este site ainda não recebeu as variáveis públicas do Supabase no Netlify.</p>}
-        <div className="mt-7 pt-5 border-t border-stone-100 dark:border-zinc-800 flex items-center gap-3 text-xs text-stone-500 dark:text-zinc-400"><ShieldCheck className="w-5 h-5 text-teal-600 shrink-0"/> Seus registros são separados por conta. Você não precisa informar sua senha Google ao TreinoFicha.</div>
+        {!supabase && <p className="text-xs mt-3 text-amber-800 dark:text-amber-300">A sincronização na nuvem não está configurada neste endereço.</p>}
+        <div className="mt-7 pt-5 border-t border-neutral-100 dark:border-[#262626] flex items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400"><ShieldCheck className="w-5 h-5 text-neutral-900 dark:text-neutral-100 shrink-0"/> Seus registros são separados por conta. Você não precisa informar sua senha Google ao TreinoFicha.</div>
       </section>
-      <p className="text-xs text-center text-stone-400 mt-5 flex items-center gap-2 justify-center"><Cloud className="w-4 h-4"/> Gratuito · Sem anúncios · Instalável</p>
-      <p className="text-xs text-center mt-3 text-stone-500"><a className="underline hover:text-teal-700" href="/privacidade.html">Privacidade</a> · <a className="underline hover:text-teal-700" href="/termos.html">Termos de uso</a></p>
+      <p className="text-xs text-center text-neutral-500 mt-5 flex items-center gap-2 justify-center"><Cloud className="w-4 h-4"/> Gratuito · Sem anúncios · Instalável</p>
+      <p className="text-xs text-center mt-3 text-neutral-500"><a className="underline hover:text-neutral-900 dark:hover:text-neutral-100" href="/privacidade.html">Privacidade</a> · <a className="underline hover:text-neutral-900 dark:hover:text-neutral-100" href="/termos.html">Termos de uso</a></p>
     </div>
   </main>;
 }

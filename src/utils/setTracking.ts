@@ -95,14 +95,18 @@ export function snapshotSets(progress: ExerciseProgress, ex: WorkoutExercise): S
 }
 
 /** Index a diary once instead of sorting all historical sessions for every card and edit. */
-export function indexLastExerciseSets(sessions:WorkoutSession[]):(exercise:WorkoutExercise)=>LoggedExercise|null{
+export function indexLastExerciseSets(
+  sessions: WorkoutSession[],
+  options?: { excludeSessionIds?: Iterable<string> }
+): (exercise: WorkoutExercise) => LoggedExercise | null {
  type Ranked={log:LoggedExercise;rank:number};
+ const excluded=options?.excludeSessionIds?new Set(options.excludeSessionIds):null;
  const catalog=new Map<string,Ranked>(),fallback=new Map<string,Ranked>(),withoutTemplate=new Map<string,Ranked>();
  const catalogKey=(ex:LoggedExercise|WorkoutExercise)=>JSON.stringify([ex.templateId,ex.equipment??null]);
  const fallbackKey=(ex:LoggedExercise|WorkoutExercise)=>JSON.stringify(['exerciseId'in ex?ex.exerciseId:ex.id,ex.name,ex.equipment??null]);
  const add=(map:Map<string,Ranked>,key:string,value:Ranked)=>{if(!map.has(key))map.set(key,value);};
  let rank=0;
- for(const session of sessions.filter(s=>!isRecoveredDraft(s)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))){
+ for(const session of sessions.filter(s=>!isRecoveredDraft(s)&&!excluded?.has(s.id)).sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))){
   for(const log of session.exercises){
    if(log.setsCompleted<=0&&!log.setEntries?.some(r=>r.segments?.some(seg=>seg.completed)))continue;
    const value={log,rank:rank++};

@@ -7,10 +7,11 @@ conteúdo de terceiros hospedados fora deste repositório.
 | Fonte | Como é usada | Estado da licença |
 |---|---|---|
 | yuhonas/free-exercise-db | Fotos e dados por consulta no navegador | Unlicense, base principal |
-| JahelCuadrado/ExerciseGymGifsDB | Fonte histórica; não renderizada no aplicativo atual | Direitos individuais não confirmados; não redistribuir nem reativar sem autorização |
-| wger | Fonte candidata de metadados, NÃO importada automaticamente | Conteúdo sob licenças Creative Commons por entrada; exige atribuição/verificação |
+| JahelCuadrado/ExerciseGymGifsDB | Fonte histórica investigada (`v1.1.0`); não renderizada | Autor declara não possuir direitos (ativos originados em bibliotecas comerciais como Gym Visual); redistribuição vetada |
+| wger (`wger.de`) | Não renderizada; vídeos com pessoas reais excluídos por política anatômica (`VERIFIED_ANATOMICAL_ANIMATIONS = {}`) | CC-BY-SA 4.0 nos vídeos humanos; sem animações anatômicas equivalentes abertas |
 | kinetic-place/exercises-db | Fonte candidata de instruções, NÃO importada automaticamente | Texto e guias MIT; vídeos possuem direitos/licenças separados |
-| RepDB/exercise-dataset | Pesquisa; NÃO importada automaticamente | Dados/imagens com restrições específicas de republicação |
+| RepDB/exercise-dataset / hasaneyldrm/exercises-dataset | Pesquisa; NÃO importada automaticamente | JSON aberto / mídias comerciais ou com restrições específicas de republicação |
+| AssiamahS/opengym3d / shlomorsh/desk-break | Pesquisa de pipeline 3D futuro; NÃO integrado no cliente | MIT / CC0 (requer renderização 2D anatômica dedicada com destaque muscular para manter leveza no PWA) |
 
 URLs:
 - https://github.com/yuhonas/free-exercise-db

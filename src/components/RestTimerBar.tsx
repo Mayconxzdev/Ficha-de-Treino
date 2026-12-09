@@ -32,10 +32,10 @@ export function RestTimerBar({
       aria-live="polite"
       className="fixed bottom-3 inset-x-3 sm:left-6 sm:right-auto sm:bottom-5 sm:w-[360px] z-40"
     >
-      <div className="relative overflow-hidden rounded-2xl bg-[#141413] dark:bg-zinc-900 text-white border border-stone-800 dark:border-zinc-700 shadow-lg shadow-black/15">
+      <div className="relative overflow-hidden rounded-2xl bg-[#171717] dark:bg-[#202020] text-white border border-neutral-800 dark:border-[#303030] shadow-lg shadow-black/20">
         {/* Progress hairline at top */}
         <div
-          className="h-0.5 bg-teal-500 transition-[width] duration-300"
+          className="h-0.5 bg-white transition-[width] duration-300"
           style={{ width: `${progressPct}%` }}
           aria-hidden="true"
         />
@@ -45,7 +45,7 @@ export function RestTimerBar({
             <div className="flex items-baseline gap-2.5">
               <span
                 className={`font-mono text-xl font-semibold tabular-nums tracking-tight ${
-                  isFinished ? 'text-teal-400' : 'text-white'
+                  isFinished ? 'text-white' : 'text-neutral-100'
                 }`}
               >
                 {formatRestTime(remainingSeconds)}

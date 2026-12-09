@@ -40,7 +40,7 @@ export function GlossaryModal({ isOpen, onClose, exercises = [] }: GlossaryModal
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-xl max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#141416] border border-stone-200 dark:border-zinc-800 overflow-hidden">
+      <div className="w-full sm:max-w-xl max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#171717] border border-neutral-200 dark:border-[#303030] overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 shrink-0">
           <div>
@@ -67,7 +67,7 @@ export function GlossaryModal({ isOpen, onClose, exercises = [] }: GlossaryModal
         {/* Body */}
         <div className="overflow-y-auto px-5 py-5 space-y-6">
           {contextualTerms.length > 0 && <section className="space-y-3" aria-label="Termos desta ficha">
-            <h3 className="text-xs font-semibold text-teal-700 dark:text-teal-400">Termos encontrados neste treino</h3>
+            <h3 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Termos encontrados neste treino</h3>
             <dl className="divide-y divide-stone-100 dark:divide-zinc-800/80">
               {contextualTerms.map(item => <div key={item.term} className="py-2 space-y-0.5">
                 <dt className="font-semibold text-xs text-stone-900 dark:text-zinc-100">{item.term}</dt>
@@ -75,14 +75,14 @@ export function GlossaryModal({ isOpen, onClose, exercises = [] }: GlossaryModal
               </div>)}
             </dl>
           </section>}
-          {contextualTerms.length > 0 && <button type="button" aria-expanded={showFullGuide} onClick={() => setShowFullGuide(v => !v)} className="min-h-10 px-3 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs font-semibold text-teal-700 dark:text-teal-300">
+          {contextualTerms.length > 0 && <button type="button" aria-expanded={showFullGuide} onClick={() => setShowFullGuide(v => !v)} className="min-h-10 px-3 rounded-xl border border-neutral-200 dark:border-[#303030] text-xs font-semibold text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#262626]">
             {showFullGuide || contextualTerms.length === 0 ? 'Ocultar glossário completo' : 'Ver glossário completo'}
           </button>}
           {(showFullGuide || contextualTerms.length === 0) && SECTIONS.map((section) => {
             const items = GYM_GLOSSARY.filter((i) => i.category === section.key);
             return (
               <section key={section.key} className="space-y-3">
-                <h3 className="text-xs font-semibold text-teal-700 dark:text-teal-400 tracking-tight">
+                <h3 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight">
                   {section.title}
                 </h3>
                 <dl className="divide-y divide-stone-100 dark:divide-zinc-800/80">

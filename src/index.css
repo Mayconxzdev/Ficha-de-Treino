@@ -7,10 +7,41 @@
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
+:root {
+  --tf-bg: #ffffff;
+  --tf-surface: #ffffff;
+  --tf-surface-muted: #f5f5f5;
+  --tf-border: #e5e5e5;
+  --tf-text: #171717;
+  --tf-text-muted: #525252;
+  --tf-accent: #171717;
+  --tf-accent-fg: #ffffff;
+  --tf-accent-soft: #f5f5f5;
+}
+
+.dark {
+  --tf-bg: #0a0a0a;
+  --tf-surface: #171717;
+  --tf-surface-muted: #202020;
+  --tf-border: #303030;
+  --tf-text: #fafafa;
+  --tf-text-muted: #a3a3a3;
+  --tf-accent: #fafafa;
+  --tf-accent-fg: #171717;
+  --tf-accent-soft: #262626;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--tf-bg);
+    color: var(--tf-text);
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--tf-accent) 22%, transparent);
+    color: var(--tf-text);
   }
 
   h1, h2, h3, h4 {

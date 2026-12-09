@@ -105,7 +105,8 @@ export function isDiaryDocument(input: unknown): input is DiaryDocument {
   return v.schemaVersion === 3 && Boolean(p && typeof p === 'object' && Array.isArray(p.splits)) &&
     Boolean(v.progress && typeof v.progress === 'object' && !Array.isArray(v.progress)) &&
     Array.isArray(v.sessions) && Array.isArray(v.measurements) && Array.isArray(v.archivedPlans) &&
-    Boolean(v.sessionDates && typeof v.sessionDates === 'object');
+    Boolean(v.sessionDates && typeof v.sessionDates === 'object') &&
+    (v.activeSessionIds === undefined || (Boolean(v.activeSessionIds) && typeof v.activeSessionIds === 'object' && !Array.isArray(v.activeSessionIds)));
 }
 
 export function parseDiaryBackup(text: string): DiaryDocument {
@@ -116,8 +117,8 @@ export function parseDiaryBackup(text: string): DiaryDocument {
     throw new Error('Backup excede os limites de segurança.');
   }
   for (const session of doc.sessions) {
-    if (!session || typeof session.id !== 'string' || !Array.isArray(session.exercises) ||
-        session.exercises.length > 250 || !/^\d{4}-\d{2}-\d{2}$/.test(session.date)) {
+    if (!session || typeof session.id !== 'string' || typeof session.finishedAt !== 'string' || !session.finishedAt ||
+        !Array.isArray(session.exercises) || session.exercises.length > 250 || !/^\d{4}-\d{2}-\d{2}$/.test(session.date)) {
       throw new Error('O backup contém um registro de sessão inválido.');
     }
   }
@@ -148,11 +149,25 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
   const hasChecks = (value: ProgressMap, split: WorkoutSplit) =>
     split.exercises.some(ex => {const p=getExerciseProgress(value,ex);return p.completedSets.some(Boolean)||p.setEntries?.some(hasCompletedStage);});
 
+  const samePlan = stableStringify(local.plan) === stableStringify(remote.plan);
+  // If both devices hold distinct active session IDs on the same split, keep local's live progress cleanly
+  // while remote's captured session snapshot stays safely preserved in merged.sessions.
+  const isolatedSplits = new Set(
+    local.plan.splits
+      .filter((s) => {
+        const lid = local.activeSessionIds?.[s.id];
+        const rid = remote.activeSessionIds?.[s.id];
+        return Boolean(lid && rid && lid !== rid);
+      })
+      .flatMap((s) => s.exercises.map((e) => e.id))
+  );
+
   // Archive remote pending work ONLY when both devices independently marked the
-  // same split. If only the remote phone has marked series, carry them forward
-  // as the pending workout without inventing an already-finished session.
+  // same split without an already-captured active session snapshot in remote.sessions.
   const remotePending = remote.plan.splits.flatMap(split => {
     if (!hasChecks(remote.progress, split) || !hasChecks(local.progress, split)) return [];
+    const remoteActiveId = remote.activeSessionIds?.[split.id];
+    if (remoteActiveId && remote.sessions.some(s => s.id === remoteActiveId)) return [];
     const remoteForSplit = split.exercises.map(ex => remote.progress[ex.id]);
     const localForSplit = split.exercises.map(ex => local.progress[ex.id]);
     if (stableStringify(remoteForSplit) === stableStringify(localForSplit)) return [];
@@ -160,12 +175,27 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
       remote.sessionDates[split.id] ?? localDate(), 'Recuperado durante a mesclagem de dispositivos');
     return session ? [session] : [];
   });
+  const mergeSessionsById = (a: WorkoutSession[], b: WorkoutSession[]): WorkoutSession[] => {
+    const map = new Map<string, WorkoutSession>();
+    for (const s of [...a, ...b]) {
+      const existing = map.get(s.id);
+      if (!existing || (s.finishedAt ?? '') >= (existing.finishedAt ?? '')) {
+        map.set(s.id, s);
+      }
+    }
+    return Array.from(map.values());
+  };
   // For each exercise, prefer whichever side has actual marked series. This
   // prevents a stale locally reset exercise (just a saved weight) from hiding
   // the cloud's unfinished workout.
   const progress: ProgressMap = { ...remote.progress };
+  for (const id of isolatedSplits) {
+    if (local.progress[id]) progress[id] = local.progress[id];
+    else delete progress[id];
+  }
   let displacedRemoteDraft=false;
   for (const [id, value] of Object.entries(local.progress)) {
+    if (isolatedSplits.has(id)) continue;
     const server = progress[id];
     const localMarked = value.completedSets?.some(Boolean)||value.setEntries?.some(hasCompletedStage);
     const cloudMarked = server?.completedSets?.some(Boolean)||server?.setEntries?.some(hasCompletedStage);
@@ -192,7 +222,7 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     schemaVersion: 3,
     plan: structuredClone(local.plan),
     progress,
-    sessions: byId([...remote.sessions, ...remotePending], local.sessions).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)),
+    sessions: mergeSessionsById([...remote.sessions, ...remotePending], local.sessions).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)),
     measurements: byId(remote.measurements, local.measurements).map(m=>{
       const other=remoteMeasurements.get(m.id);
       const photoPaths=[...new Set([...(other?.photoPaths??[]),...(m.photoPaths??[])])];
@@ -200,18 +230,37 @@ export function mergeDiaries(local: DiaryDocument, remote: DiaryDocument): Diary
     }).sort((a,b)=>b.date.localeCompare(a.date)),
     archivedPlans: byId([...remote.archivedPlans, ...remotePlanArchived], local.archivedPlans),
     sessionDates: { ...remote.sessionDates, ...local.sessionDates },
+    activeSessionIds: Object.fromEntries(
+      local.plan.splits.flatMap((split) => {
+        const lid = local.activeSessionIds?.[split.id];
+        if (lid) return [[split.id, lid] as const];
+        const rid = samePlan ? remote.activeSessionIds?.[split.id] : undefined;
+        return rid && hasChecks(progress, split) ? [[split.id, rid] as const] : [];
+      })
+    ),
     activeSplitId: local.activeSplitId,
   };
 }
 
-/** A recovered snapshot is evidence of a conflict, not a workout the user finalized. */
+export function isSessionComplete(session: Pick<WorkoutSession, 'status' | 'completedSets' | 'totalSets' | 'exercises'>): boolean {
+  if (session.status === 'completed') return true;
+  if (session.status === 'in_progress') return false;
+  if (session.totalSets > 0 && session.completedSets >= session.totalSets) return true;
+  return session.totalSets === 0 && session.completedSets > 0;
+}
+
+/** A recovered snapshot or 0-set draft is never counted as a completed workout. */
 export function summarizeSessions(sessions: WorkoutSession[]) {
-  const finished = sessions.filter(s => !isRecoveredDraft(s));
-  const completedSessions = finished.length;
-  const totalSets = finished.reduce((sum, s) => sum + s.completedSets, 0);
+  const recorded = sessions.filter(s =>
+    !isRecoveredDraft(s) && (s.completedSets > 0 || s.exercises.some(ex => ex.setEntries?.some(hasCompletedStage)))
+  );
+  const completed = recorded.filter(isSessionComplete);
+  const completedSessions = completed.length;
+  const partialSessions = recorded.length - completedSessions;
+  const totalSets = recorded.reduce((sum, s) => sum + s.completedSets, 0);
   const last7 = localDate(new Date(Date.now() - 6 * 86400000));
-  const last7Sessions = finished.filter((s) => s.date >= last7).length;
-  return { completedSessions, totalSets, last7Sessions };
+  const last7Sessions = recorded.filter((s) => s.date >= last7).length;
+  return { completedSessions, partialSessions, totalSets, last7Sessions };
 }
 
 export function sortedMeasurements(items: BodyMeasurement[]): BodyMeasurement[] {

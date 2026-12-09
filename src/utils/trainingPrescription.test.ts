@@ -90,3 +90,15 @@ test('prescrições inválidas não entram no plano',()=>{
  assert.equal(validPrescription({metric:'nonsense'}),false);assert.equal(validPrescription({workSeconds:-1}),false);
  assert.equal(validPrescription({targets:[{recoverySeconds:90000}]}),false);assert.equal(validPrescription({stageTargets:Array(31).fill('x')}),false);
 });
+test('ficha de referência: HIIT e Tabata habilitam execução guiada com etapas corretas',()=>{
+ const hiit=ex('Corrida em HIIT');
+ const hiitP=getPrescription(hiit);
+ assert.equal(hiitP.canTimer,true);
+ assert.equal(intervalSchedule(hiit).filter(s=>s.kind==='work').length,4);
+ assert.equal(intervalSchedule(hiit).filter(s=>s.kind==='recovery').length,3);
+ const tabata=ex('Abdominal remador');
+ const tabataP=getPrescription(tabata);
+ assert.equal(tabataP.canTimer,true);
+ assert.equal(intervalSchedule(tabata).filter(s=>s.kind==='work').length,8);
+ assert.equal(intervalSchedule(tabata).filter(s=>s.kind==='recovery').length,8);
+});

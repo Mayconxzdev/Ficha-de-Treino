@@ -10,6 +10,7 @@ import type {
   WorkoutSplit,
 } from '../types/workout';
 import { detectExerciseExplanations } from './gymGlossary';
+import { isEquipmentCompatible } from './exerciseMediaSafety';
 import { matchCatalogExercise } from './workoutParser';
 import {stableStringify} from './diary';
 
@@ -113,7 +114,7 @@ function compactExercise(ex: WorkoutExercise): CompactExercise {
 
 function hydrateExercise(ce: CompactExercise): WorkoutExercise {
   const candidate = findCatalogExerciseById(ce.t) ?? matchCatalogExercise(ce.n);
-  const tpl = !ce.eq || candidate?.equipment===ce.eq ? candidate : undefined;
+  const tpl = !ce.eq || (candidate && isEquipmentCompatible(candidate, ce.eq)) ? candidate : undefined;
   const explanations = detectExerciseExplanations({
     name: ce.n,
     reps: ce.r,

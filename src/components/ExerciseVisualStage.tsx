@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Gauge, Pause, Play, RotateCcw } from 'lucide-react';
+import { Gauge, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCatalog';
-import { getExerciseGifUrl } from '../data/exerciseGifs';
+import { resolveExerciseVideo } from '../data/exerciseMedia';
 import type { WorkoutExercise } from '../types/workout';
 import { photoStageLabel, nextPhotoFrame } from '../utils/photoSequence';
 
@@ -9,72 +9,129 @@ interface ExerciseVisualStageProps {
   exercise: WorkoutExercise;
 }
 
-/** One visual stage for every verified exercise variation. A photo collection may
- * contain 1–12 frames; it never assumes that the source has exactly two photos.
- * Photos are a slideshow, not an invented animation or a replacement for a GIF.
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Unified visual stage supporting rights-cleared continuous video ("Animação")
+ * and verified step-by-step photographs ("Passo a passo").
  */
 export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
   const matched = resolveCatalogVisual(exercise);
-  const gifUrl = matched ? getExerciseGifUrl(exercise) : null;
+  const videoAsset = resolveExerciseVideo(exercise);
   const photoUrls = getExerciseImageUrls(matched?.imagePaths);
   const photosKey = photoUrls?.join('|') ?? '';
-  const [mode, setMode] = useState<'gif' | 'photos'>(gifUrl ? 'gif' : 'photos');
-  const [gifLoaded, setGifLoaded] = useState(false);
-  const [gifFailed, setGifFailed] = useState(false);
-  const [gifReplay, setGifReplay] = useState(0);
+
+  const [mode, setMode] = useState<'animation' | 'photos'>(videoAsset ? 'animation' : 'photos');
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(() => !prefersReducedMotion());
+  const [videoSlow, setVideoSlow] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
   const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
   const [loadedPhotos, setLoadedPhotos] = useState<Record<string, boolean>>({});
   const [frameIndex, setFrameIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [slow, setSlow] = useState(false);
+  const [photoPlaying, setPhotoPlaying] = useState(() => !prefersReducedMotion());
+  const [photoSlow, setPhotoSlow] = useState(false);
   const [progress, setProgress] = useState(0);
+
   const startedAt = useRef(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const expandedVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const photos = useMemo(
-    () => (photoUrls ?? []).filter(url => !failedPhotos[url]),
-    // Photos are derived from an immutable catalog ID, not a user-provided URL.
+    () => (photoUrls ?? []).filter((url) => !failedPhotos[url]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [photosKey, failedPhotos]
   );
   const total = photos.length;
   const isStill = total <= 1;
   const index = total ? frameIndex % total : 0;
-  const hasGif = Boolean(gifUrl && !gifFailed);
-  const effectiveMode: 'gif' | 'photos' = mode === 'gif' && hasGif ? 'gif' : 'photos';
+  const hasVideo = Boolean(videoAsset && !videoFailed);
+  const effectiveMode: 'animation' | 'photos' = mode === 'animation' && hasVideo ? 'animation' : 'photos';
 
   useEffect(() => {
-    setMode(gifUrl ? 'gif' : 'photos');
-    setGifLoaded(false);
-    setGifFailed(false);
-    setGifReplay(0);
+    const reduced = prefersReducedMotion();
+    setMode(videoAsset ? 'animation' : 'photos');
+    setVideoReady(false);
+    setVideoFailed(false);
+    setVideoPlaying(!reduced);
+    setVideoSlow(false);
+    setPhotoSlow(false);
+    setExpanded(false);
     setFailedPhotos({});
     setLoadedPhotos({});
     setFrameIndex(0);
     setProgress(0);
-    setPlaying(true);
+    setPhotoPlaying(!reduced);
     startedAt.current = Date.now();
-  }, [exercise.id, gifUrl, photosKey]);
+  }, [exercise.id, videoAsset?.url, photosKey]);
 
-  // Load every stage only from the resolved, equipment-matching catalog.
+  // Preload verified photos only for the currently selected exercise
   useEffect(() => {
     if (!photoUrls?.length) return;
     let cancelled = false;
     for (const url of photoUrls) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.onload = () => { if (!cancelled) setLoadedPhotos(previous => ({ ...previous, [url]: true })); };
-      img.onerror = () => { if (!cancelled) setFailedPhotos(previous => ({ ...previous, [url]: true })); };
+      img.onload = () => {
+        if (!cancelled) setLoadedPhotos((previous) => ({ ...previous, [url]: true }));
+      };
+      img.onerror = () => {
+        if (!cancelled) setFailedPhotos((previous) => ({ ...previous, [url]: true }));
+      };
       img.src = url;
     }
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photosKey]);
 
-  // An interval at 80 ms is enough for a smooth progress indicator without
-  // forcing React to repaint 60 times per second on a battery-powered phone.
+  // Sync video playback speed, pause/play, and visibility throttling
   useEffect(() => {
-    if (effectiveMode !== 'photos' || isStill || !playing) return;
-    const frameMs = slow ? 2200 : 1250;
+    const el = expanded ? expandedVideoRef.current : videoRef.current;
+    const other = expanded ? videoRef.current : expandedVideoRef.current;
+    if (other) other.pause();
+    if (!el || effectiveMode !== 'animation') return;
+    el.playbackRate = videoSlow ? 0.5 : 1;
+    if (videoPlaying && document.visibilityState !== 'hidden') {
+      void el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  }, [effectiveMode, videoPlaying, videoSlow, expanded, videoReady]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopImmediatePropagation();
+        setExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [expanded]);
+
+  useEffect(() => {
+    if (effectiveMode !== 'animation') return;
+    const onVisibility = () => {
+      const el = expanded ? expandedVideoRef.current : videoRef.current;
+      if (!el) return;
+      if (document.visibilityState === 'hidden') el.pause();
+      else if (videoPlaying) void el.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [effectiveMode, videoPlaying, expanded]);
+
+  // Step-by-step slideshow timer
+  useEffect(() => {
+    if (effectiveMode !== 'photos' || isStill || !photoPlaying) return;
+    const frameMs = photoSlow ? 2200 : 1250;
     startedAt.current = Date.now() - progress * frameMs;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
@@ -82,76 +139,322 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
       const elapsedFrames = Math.floor(elapsed / frameMs);
       if (elapsedFrames > 0) {
         startedAt.current += elapsedFrames * frameMs;
-        setFrameIndex(previous => nextPhotoFrame(previous, total, elapsedFrames));
+        setFrameIndex((previous) => nextPhotoFrame(previous, total, elapsedFrames));
       }
       setProgress((Date.now() - startedAt.current) / frameMs);
     }, 80);
     return () => window.clearInterval(timer);
-  }, [effectiveMode, isStill, playing, slow, total]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveMode, isStill, photoPlaying, photoSlow, total]);
 
   const chooseFrame = (selected: number) => {
-    setPlaying(false);
+    setPhotoPlaying(false);
     setProgress(1);
     setFrameIndex(selected);
   };
 
-  return (
-    <div className="space-y-2.5" data-testid="visual-stage" data-mode={effectiveMode}>
-      {effectiveMode === 'gif' && gifUrl ? (
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-white border border-stone-200/80 dark:border-zinc-800 flex items-center justify-center" data-testid="gif-stage">
-          {!gifLoaded && !gifFailed && <div className="absolute inset-0 animate-pulse bg-stone-100 dark:bg-zinc-900" aria-hidden="true" />}
-          <img key={`${gifUrl}-${gifReplay}`} src={gifUrl} alt={`Execução animada de ${exercise.name}`} referrerPolicy="no-referrer"
-            onLoad={() => setGifLoaded(true)} onError={() => setGifFailed(true)}
-            className={`h-full w-full object-contain p-2 transition-opacity duration-200 ${gifLoaded ? 'opacity-100' : 'opacity-0'}`} />
-          {gifLoaded && <button type="button" onClick={() => { setGifLoaded(false); setGifReplay(previous => previous + 1); }} aria-label="Reiniciar execução animada"
-            className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-stone-900/75 px-2.5 py-1.5 text-[11px] font-medium text-white">
-            <RotateCcw className="w-3 h-3" /> Repetir
-          </button>}
-        </div>
-      ) : total > 0 ? (
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-stone-100 dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800" data-testid="photo-stage" data-frame={index} data-total-frames={total}>
-          {!loadedPhotos[photos[index]] && <div className="absolute inset-0 animate-pulse bg-stone-200/70 dark:bg-zinc-800/70" aria-hidden="true" />}
-          {photos.map((url, step) => (
-            <img key={url} src={url} referrerPolicy="no-referrer" alt={`${exercise.name} — ${photoStageLabel(step, total)}`}
-              onLoad={() => setLoadedPhotos(prev => ({ ...prev, [url]: true }))}
-              onError={() => setFailedPhotos(prev => ({ ...prev, [url]: true }))}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${index === step ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
-          ))}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-4 pb-3 pt-8 space-y-2">
-            <div className="flex justify-between items-center gap-2">
-              <span className="text-xs font-medium text-white tracking-tight">{isStill ? 'Posição estática' : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}</span>
-              {!isStill && <div className="flex gap-1.5 shrink-0">
-                <button type="button" onClick={() => setSlow(previous => !previous)} aria-label={slow ? 'Velocidade normal' : 'Velocidade lenta'}
-                  className="inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1.5 text-xs text-white"><Gauge className="w-3.5 h-3.5 text-teal-300" /> {slow ? 'Lento' : '1×'}</button>
-                <button type="button" onClick={() => { setPlaying(previous => !previous); setProgress(0); }} aria-label={playing ? 'Pausar fotos' : 'Reproduzir fotos'}
-                  className="inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-1.5 text-xs text-white">{playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}{playing ? 'Pausar' : 'Reproduzir'}</button>
-              </div>}
-            </div>
-            {!isStill && <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }} aria-hidden="true">
-              {photos.map((url, step) => <div key={url} className="h-1 rounded-full bg-white/25 overflow-hidden"><div className="h-full bg-teal-400" style={{ width: `${index > step ? 100 : index === step ? Math.min(100, Math.round(progress * 100)) : 0}%` }} /></div>)}
-            </div>}
+  const replayVideo = () => {
+    const el = expanded ? expandedVideoRef.current : videoRef.current;
+    if (el) {
+      el.currentTime = 0;
+      void el.play().catch(() => {});
+    }
+    setVideoPlaying(true);
+  };
+
+  const renderVideoStage = (isLightbox = false) =>
+    videoAsset ? (
+      <div
+        className={`relative w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-[#303030] ${
+          isLightbox ? 'max-h-[75dvh] aspect-video' : 'aspect-[4/3]'
+        }`}
+        data-testid={isLightbox ? 'video-lightbox' : 'video-stage'}
+      >
+        {!videoReady && !videoFailed && !photoUrls?.[0] && (
+          <div className="absolute inset-0 animate-pulse bg-neutral-100 dark:bg-neutral-900" aria-hidden="true" />
+        )}
+        <video
+          ref={isLightbox ? expandedVideoRef : videoRef}
+          src={videoAsset.url}
+          poster={photoUrls?.[0]}
+          muted
+          loop
+          playsInline
+          autoPlay={!prefersReducedMotion()}
+          preload="metadata"
+          aria-label={`Animação de execução de ${exercise.name}`}
+          onLoadedData={() => setVideoReady(true)}
+          onError={() => {
+            setVideoFailed(true);
+            setMode('photos');
+          }}
+          className="h-full w-full object-contain"
+        />
+        {!videoReady && !videoFailed && (
+          <span className="absolute top-2.5 left-2.5 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white">
+            Carregando animação…
+          </span>
+        )}
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pb-2.5 pt-6 flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-white">Animação contínua</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setVideoSlow((prev) => !prev)}
+              aria-label={videoSlow ? 'Velocidade normal' : 'Velocidade lenta (0,5×)'}
+              className="min-h-8 inline-flex items-center gap-1 rounded-lg bg-black/60 hover:bg-black/80 px-2 py-1 text-xs text-white"
+            >
+              <Gauge className="w-3.5 h-3.5" /> {videoSlow ? '0,5×' : '1×'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setVideoPlaying((prev) => !prev)}
+              aria-label={videoPlaying ? 'Pausar animação' : 'Reproduzir animação'}
+              className="min-h-8 inline-flex items-center gap-1 rounded-lg bg-black/60 hover:bg-black/80 px-2 py-1 text-xs text-white"
+            >
+              {videoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <span>{videoPlaying ? 'Pausar' : 'Reproduzir'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={replayVideo}
+              aria-label="Reiniciar animação"
+              className="min-h-8 inline-flex items-center justify-center rounded-lg bg-black/60 hover:bg-black/80 p-1.5 text-white"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            {!isLightbox && (
+              <button
+                type="button"
+                onClick={() => setExpanded(true)}
+                aria-label="Ampliar animação"
+                className="min-h-8 inline-flex items-center justify-center rounded-lg bg-black/60 hover:bg-black/80 p-1.5 text-white"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
-      ) : (
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-stone-50 dark:bg-zinc-900/80 border border-dashed border-stone-200 dark:border-zinc-800 px-6 flex flex-col items-center justify-center text-center gap-2" data-testid="no-visual-stage">
-          <p className="text-sm font-medium text-stone-700 dark:text-zinc-200">Demonstração não conferida para esta variação</p>
-          <p className="text-xs text-stone-500 dark:text-zinc-400 max-w-xs leading-relaxed">Selecione a variação e o equipamento exatos ao editar, ou confirme a técnica com seu profissional.</p>
+      </div>
+    ) : null;
+
+  const renderPhotoStage = (isLightbox = false) =>
+    total > 0 ? (
+      <div
+        className={`relative w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-[#303030] ${
+          isLightbox ? 'max-h-[75dvh] aspect-[4/3]' : 'aspect-[4/3]'
+        }`}
+        data-testid={isLightbox ? 'photo-lightbox' : 'photo-stage'}
+        data-frame={index}
+        data-total-frames={total}
+      >
+        {!loadedPhotos[photos[index]] && (
+          <div className="absolute inset-0 animate-pulse bg-neutral-200/70 dark:bg-neutral-800/70" aria-hidden="true" />
+        )}
+        {photos.map((url, step) => (
+          <img
+            key={url}
+            src={url}
+            referrerPolicy="no-referrer"
+            alt={`${exercise.name} — ${photoStageLabel(step, total)}`}
+            onLoad={() => setLoadedPhotos((prev) => ({ ...prev, [url]: true }))}
+            onError={() => setFailedPhotos((prev) => ({ ...prev, [url]: true }))}
+            className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${
+              index === step ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          />
+        ))}
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 pb-2.5 pt-7 space-y-2">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-xs font-medium text-white tracking-tight">
+              {isStill ? 'Posição estática' : `${index + 1} / ${total} · ${photoStageLabel(index, total)}`}
+            </span>
+            <div className="flex gap-1.5 shrink-0">
+              {!isStill && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoSlow((previous) => !previous)}
+                    aria-label={photoSlow ? 'Velocidade normal' : 'Velocidade lenta'}
+                    className="min-h-8 inline-flex items-center gap-1 rounded-lg bg-black/60 hover:bg-black/80 px-2 py-1 text-xs text-white"
+                  >
+                    <Gauge className="w-3.5 h-3.5" /> {photoSlow ? 'Lento' : '1×'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoPlaying((previous) => !previous);
+                      setProgress(0);
+                    }}
+                    aria-label={photoPlaying ? 'Pausar passo a passo' : 'Reproduzir passo a passo'}
+                    className="min-h-8 inline-flex items-center gap-1 rounded-lg bg-black/60 hover:bg-black/80 px-2 py-1 text-xs text-white"
+                  >
+                    {photoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    <span>{photoPlaying ? 'Pausar' : 'Reproduzir'}</span>
+                  </button>
+                </>
+              )}
+              {!isLightbox && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded(true)}
+                  aria-label="Ampliar imagem"
+                  className="min-h-8 inline-flex items-center justify-center rounded-lg bg-black/60 hover:bg-black/80 p-1.5 text-white"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+          {!isStill && (
+            <div
+              className="grid gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+              aria-hidden="true"
+            >
+              {photos.map((url, step) => (
+                <div key={url} className="h-1 rounded-full bg-white/25 overflow-hidden">
+                  <div
+                    className="h-full bg-white"
+                    style={{
+                      width: `${index > step ? 100 : index === step ? Math.min(100, Math.round(progress * 100)) : 0}%`,
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    ) : null;
+
+  return (
+    <div className="space-y-2.5" data-testid="visual-stage" data-mode={effectiveMode}>
+      {hasVideo && total > 0 && (
+        <div
+          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030]"
+          role="group"
+          aria-label="Modo de demonstração"
+        >
+          <button
+            type="button"
+            onClick={() => setMode('animation')}
+            aria-pressed={effectiveMode === 'animation'}
+            className={`min-h-10 px-2 rounded-lg text-xs font-medium transition-colors ${
+              effectiveMode === 'animation'
+                ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            Animação
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('photos')}
+            aria-pressed={effectiveMode === 'photos'}
+            className={`min-h-10 px-2 rounded-lg text-xs font-medium transition-colors ${
+              effectiveMode === 'photos'
+                ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            Passo a passo
+          </button>
         </div>
       )}
 
-      {matched && <p className="text-[11px] text-stone-500 dark:text-zinc-400">Material ilustrativo associado a <strong>{matched.name}</strong> ({matched.equipment}). Confira se a máquina, a pegada e o ângulo correspondem à sua ficha.</p>}
-      {hasGif && total > 0 && <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-stone-100 dark:bg-zinc-900 border border-stone-200/70 dark:border-zinc-800">
-        <button type="button" onClick={() => setMode('gif')} aria-pressed={effectiveMode === 'gif'}
-          className={`min-h-[38px] px-2 rounded-lg text-xs font-medium ${effectiveMode === 'gif' ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-zinc-100 shadow-xs' : 'text-stone-600 dark:text-zinc-400'}`}>Execução contínua</button>
-        <button type="button" onClick={() => setMode('photos')} aria-pressed={effectiveMode === 'photos'}
-          className={`min-h-[38px] px-2 rounded-lg text-xs font-medium ${effectiveMode === 'photos' ? 'bg-white dark:bg-zinc-800 text-stone-900 dark:text-zinc-100 shadow-xs' : 'text-stone-600 dark:text-zinc-400'}`}>Fotos passo a passo</button>
-      </div>}
-      {effectiveMode === 'photos' && total > 1 && <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Etapas da demonstração">
-        {photos.map((url, step) => <button key={url} type="button" onClick={() => chooseFrame(step)} aria-pressed={index === step}
-          className={`flex-1 min-w-[80px] min-h-[36px] px-2 py-1 rounded-lg border text-xs font-medium whitespace-nowrap ${index === step ? 'border-teal-600 dark:border-teal-400 bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300' : 'border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-400'}`}>
-          {step + 1}. {photoStageLabel(step, total)}
-        </button>)}
-      </div>}
+      {effectiveMode === 'animation' && hasVideo ? (
+        renderVideoStage(false)
+      ) : total > 0 ? (
+        renderPhotoStage(false)
+      ) : (
+        <div
+          className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-neutral-50 dark:bg-[#202020] border border-dashed border-neutral-300 dark:border-[#303030] px-6 flex flex-col items-center justify-center text-center gap-2"
+          data-testid="no-visual-stage"
+        >
+          <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
+            Demonstração indisponível para esta variação
+          </p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-xs leading-relaxed">
+            Confira as instruções abaixo ou selecione a variação e o equipamento exatos ao editar.
+          </p>
+        </div>
+      )}
+
+      {effectiveMode === 'photos' && total > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Etapas da demonstração">
+          {photos.map((url, step) => (
+            <button
+              key={url}
+              type="button"
+              onClick={() => chooseFrame(step)}
+              aria-pressed={index === step}
+              className={`min-h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors ${
+                index === step
+                  ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-950'
+                  : 'border-neutral-200 dark:border-[#303030] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+              }`}
+            >
+              {photoStageLabel(step, total)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {matched && (
+        <details className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          <summary className="cursor-pointer hover:text-neutral-800 dark:hover:text-neutral-200">
+            Créditos e conferência da variação ({matched.name} · {matched.equipment})
+          </summary>
+          <div className="mt-1.5 space-y-1 pl-2 border-l border-neutral-200 dark:border-[#303030]">
+            <p>Confira se máquina, pegada e ângulo correspondem à sua prescrição.</p>
+            {videoAsset && (
+              <p>
+                Animação: {videoAsset.author} ·{' '}
+                <a
+                  href={videoAsset.licenseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  {videoAsset.license}
+                </a>{' '}
+                ({videoAsset.sourceName})
+              </p>
+            )}
+            {total > 0 && <p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>}
+          </div>
+        </details>
+      )}
+
+      {expanded && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Demonstração ampliada de ${exercise.name}`}
+          className="fixed inset-0 z-[80] bg-black/80 flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setExpanded(false);
+          }}
+        >
+          <div className="w-full max-w-3xl bg-white dark:bg-[#171717] rounded-2xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">
+                {exercise.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                aria-label="Fechar ampliação"
+                className="min-h-10 min-w-10 rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {effectiveMode === 'animation' && hasVideo ? renderVideoStage(true) : renderPhotoStage(true)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

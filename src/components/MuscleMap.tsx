@@ -14,12 +14,12 @@ export function MuscleMap({
 }: MuscleMapProps) {
   const getFill = (group: MuscleGroup): string => {
     if (primary.includes(group)) {
-      return 'fill-teal-600 dark:fill-teal-400';
+      return 'fill-red-600 dark:fill-red-500';
     }
     if (secondary.includes(group)) {
-      return 'fill-teal-600/35 dark:fill-teal-400/35';
+      return 'fill-red-600/35 dark:fill-red-500/35';
     }
-    return 'fill-stone-200/85 dark:fill-zinc-800';
+    return 'fill-neutral-200 dark:fill-neutral-800';
   };
 
   const primaryNames = primary.map((m) => MUSCLE_LABELS_PT[m]).join(', ');
@@ -359,23 +359,23 @@ export function MuscleMap({
       </div>
 
       {/* Unboxed Clean Legend */}
-      <div className="w-full pt-3 border-t border-stone-200/80 dark:border-zinc-800 space-y-1.5 text-xs">
+      <div className="w-full pt-3 border-t border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
         {primaryNames && (
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-stone-500 dark:text-zinc-400 shrink-0">
+            <span className="text-neutral-500 dark:text-neutral-400 shrink-0">
               Principal
             </span>
-            <span className="font-medium text-teal-700 dark:text-teal-300 text-right">
+            <span className="font-medium text-neutral-900 dark:text-neutral-100 text-right">
               {primaryNames}
             </span>
           </div>
         )}
         {secondaryNames && (
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-stone-500 dark:text-zinc-400 shrink-0">
+            <span className="text-neutral-500 dark:text-neutral-400 shrink-0">
               Auxiliares
             </span>
-            <span className="text-stone-700 dark:text-zinc-300 text-right">
+            <span className="text-neutral-700 dark:text-neutral-300 text-right">
               {secondaryNames}
             </span>
           </div>

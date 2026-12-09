@@ -3,6 +3,7 @@ import { FREE_EXERCISE_DB_BASE } from './catalogSources';
 export { FREE_EXERCISE_DB_BASE, FREE_EXERCISE_DB_REVISION } from './catalogSources';
 import { getGifPathForTemplate } from './exerciseGifs';
 import { cachedExtendedCatalog, savedExtendedExercise } from './extendedCatalog';
+import { isEquipmentCompatible } from '../utils/exerciseMediaSafety';
 
 
 export function getExerciseImageUrls(imagePaths?: readonly string[]): string[] | null {
@@ -377,6 +378,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Wide-Grip Lat Pulldown',
     aliases: ['puxada frente', 'puxada aberta', 'pulley frente', 'puxada alta', 'pulley costas', 'lat pulldown'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['lats'],
     secondaryMuscles: ['biceps', 'middle_back', 'forearms'],
     imagePaths: ['Wide-Grip_Lat_Pulldown/0.jpg', 'Wide-Grip_Lat_Pulldown/1.jpg'],
@@ -391,8 +393,9 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'puxada-triangulo',
     name: 'Puxada fechada com triângulo',
     englishName: 'Close-Grip Lat Pulldown',
-    aliases: ['puxada triangulo', 'puxada fechada', 'puxada neutra', 'puxada supinada', 'pulley triangulo'],
+    aliases: ['puxada triangulo', 'puxada fechada', 'puxada fechada na maq', 'puxada fechada maquina', 'puxada fechada na maquina', 'puxada neutra', 'puxada supinada', 'pulley triangulo'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['lats'],
     secondaryMuscles: ['biceps', 'middle_back', 'forearms'],
     imagePaths: ['Close-Grip_Front_Lat_Pulldown/0.jpg', 'Close-Grip_Front_Lat_Pulldown/1.jpg'],
@@ -425,6 +428,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Seated Cable Rows',
     aliases: ['remada baixa', 'remada sentada', 'remada polia', 'remada triangulo', 'remada maquina', 'remada articulada'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['middle_back'],
     secondaryMuscles: ['lats', 'biceps', 'forearms'],
     imagePaths: ['Seated_Cable_Rows/0.jpg', 'Seated_Cable_Rows/1.jpg'],
@@ -473,6 +477,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Straight-Arm Pulldown',
     aliases: ['pulldown', 'pull down', 'pullover polia', 'pullover corda'],
     equipment: 'Polia',
+    compatibleEquipment: ['Máquina'],
     primaryMuscles: ['lats'],
     secondaryMuscles: ['triceps', 'abdominals'],
     imagePaths: ['Straight-Arm_Pulldown/0.jpg', 'Straight-Arm_Pulldown/1.jpg'],
@@ -556,8 +561,9 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'rosca-scott',
     name: 'Rosca Scott',
     englishName: 'Preacher Curl',
-    aliases: ['rosca scott', 'scott', 'scott barra', 'scott halter', 'preacher curl'],
+    aliases: ['rosca scott', 'scott', 'scott barra', 'scott barra w', 'scott hbw', 'preacher curl'],
     equipment: 'Barra W',
+    compatibleEquipment: ['Barra'],
     primaryMuscles: ['biceps'],
     secondaryMuscles: ['forearms'],
     imagePaths: ['Preacher_Curl/0.jpg', 'Preacher_Curl/1.jpg'],
@@ -567,6 +573,21 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
       'Desça devagar sem hiperestender bruscamente o cotovelo no fundo.',
     ],
     tip: 'Como o banco elimina o impulso, use uma carga que permita controle total.',
+  },
+  {
+    id: 'rosca-scott-barra-h',
+    name: 'Rosca Scott com barra H (pegada neutra)',
+    englishName: 'Neutral-Grip Preacher Curl',
+    aliases: ['rosca scott hbh', 'rosca scott barra h', 'scott barra h', 'scott pegada neutra', 'rosca scott neutra'],
+    equipment: 'Barra H',
+    primaryMuscles: ['biceps'],
+    secondaryMuscles: ['forearms'],
+    steps: [
+      'Segure a barra H com pegada neutra (palmas voltadas uma para a outra) e encaixe as axilas no banco Scott.',
+      'Flexione os cotovelos elevando a barra de forma controlada até a contração máxima de bíceps e braquial.',
+      'Desça devagar sem desencostar os braços do estofado e sem hiperestender o cotovelo no fundo.',
+    ],
+    tip: 'A pegada neutra da barra H reduz a tensão nos punhos e aumenta o trabalho no braquial e antebraço.',
   },
   {
     id: 'rosca-concentrada',
@@ -1101,12 +1122,11 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   {
     id: 'abdominal-canoa',
     name: 'Abdominal canoa isométrico (Hollow Hold)',
-    englishName: 'Hollow Hold / Jackknife',
+    englishName: 'Hollow Hold',
     aliases: ['abdominal canoa', 'canoa isometrico', 'hollow hold'],
     equipment: 'Peso corporal',
     primaryMuscles: ['abdominals'],
     secondaryMuscles: ['quadriceps'],
-    imagePaths: ['Jackknife_Sit-Up/0.jpg', 'Jackknife_Sit-Up/1.jpg'],
     steps: [
       'Deite de costas e pressione firmemente toda a região lombar contra o colchonete.',
       'Tire escápulas, braços (esticados atrás) e pernas estendidas alguns centímetros do chão formando uma "canoa".',
@@ -1183,12 +1203,13 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     name: 'Agachamento Goblet (Taça)',
     englishName: 'Goblet Squat',
     aliases: ['goblet', 'agachamento goblet', 'agachamento taca', 'agachamento halter'],
-    equipment: 'Halteres',
+    equipment: 'Kettlebell',
+    compatibleEquipment: ['Halteres'],
     primaryMuscles: ['quadriceps'],
     secondaryMuscles: ['glutes', 'abdominals'],
-    imagePaths: ['Barbell_Squat/0.jpg', 'Barbell_Squat/1.jpg'],
+    imagePaths: ['Goblet_Squat/0.jpg', 'Goblet_Squat/1.jpg'],
     steps: [
-      'Segure um halter verticalmente junto ao peito com cotovelos apontados para baixo.',
+      'Segure um kettlebell ou halter verticalmente junto ao peito com cotovelos apontados para baixo.',
       'Agache mantendo o peito alto e os cotovelos passando por dentro dos joelhos.',
       'Suba empurrando o chão pelos calcanhares e meio do pé mantendo a coluna neutra.',
     ],
@@ -1197,14 +1218,15 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   {
     id: 'remada-cavalinho',
     name: 'Remada cavalinho (Barra T)',
-    englishName: 'T-Bar Row',
+    englishName: 'T-Bar Row with Handle',
     aliases: ['remada cavalinho', 'cavalinho', 'barra t', 't-bar row'],
-    equipment: 'Barra',
+    equipment: 'Barra T',
+    compatibleEquipment: ['Barra'],
     primaryMuscles: ['middle_back'],
     secondaryMuscles: ['lats', 'biceps', 'lower_back'],
-    imagePaths: ['Bent_Over_Barbell_Row/0.jpg', 'Bent_Over_Barbell_Row/1.jpg'],
+    imagePaths: ['T-Bar_Row_with_Handle/0.jpg', 'T-Bar_Row_with_Handle/1.jpg'],
     steps: [
-      'Posicione-se sobre a barra T ou apoio da máquina com coluna neutra e joelhos destravados.',
+      'Posicione-se sobre a barra T com o triângulo/pegador firme, coluna neutra e joelhos destravados.',
       'Puxe a pegada em direção ao abdômen aproximando bem as escápulas no meio das costas.',
       'Retorne controladamente alongando as costas sem perder o alinhamento da lombar.',
     ],
@@ -1218,7 +1240,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Halteres',
     primaryMuscles: ['shoulders'],
     secondaryMuscles: ['triceps'],
-    imagePaths: ['Dumbbell_Shoulder_Press/0.jpg', 'Dumbbell_Shoulder_Press/1.jpg'],
+    imagePaths: ['Arnold_Dumbbell_Press/0.jpg', 'Arnold_Dumbbell_Press/1.jpg'],
     steps: [
       'Comece sentado com os halteres à frente dos ombros e as palmas voltadas para você.',
       'Empurre para cima enquanto gira suavemente os punhos até as palmas ficarem voltadas para frente no topo.',
@@ -1234,7 +1256,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Barra W',
     primaryMuscles: ['biceps'],
     secondaryMuscles: ['forearms'],
-    imagePaths: ['Barbell_Curl/0.jpg', 'Barbell_Curl/1.jpg'],
+    imagePaths: ['EZ-Bar_Curl/0.jpg', 'EZ-Bar_Curl/1.jpg'],
     steps: [
       'Segure a barra W na curvatura ergonômica deixando os punhos confortáveis e cotovelos junto ao tronco.',
       'Flexione os cotovelos subindo a barra até contrair bem o bíceps sem balançar a lombar.',
@@ -1279,14 +1301,14 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   {
     id: 'elevacao-lateral-polia',
     name: 'Elevação lateral na polia',
-    englishName: 'Cable Lateral Raise',
+    englishName: 'Cable Seated Lateral Raise',
     aliases: ['elevacao lateral polia', 'lateral na polia', 'lateral cabo', 'abducao ombro polia'],
     equipment: 'Polia',
     primaryMuscles: ['shoulders'],
     secondaryMuscles: ['traps'],
-    imagePaths: ['Side_Lateral_Raise/0.jpg', 'Side_Lateral_Raise/1.jpg'],
+    imagePaths: ['Cable_Seated_Lateral_Raise/0.jpg', 'Cable_Seated_Lateral_Raise/1.jpg'],
     steps: [
-      'Posicione-se de lado para a polia baixa segurando a alça com a mão oposta à máquina.',
+      'Posicione-se junto à polia baixa segurando a alça com o cabo cruzando à frente ou ao lado do corpo.',
       'Eleve o braço lateralmente até a altura do ombro mantendo tensão contínua no cabo.',
       'Desça devagar controlando o retorno sem deixar as placas baterem.',
     ],
@@ -1300,7 +1322,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Máquina',
     primaryMuscles: ['shoulders'],
     secondaryMuscles: ['middle_back', 'traps'],
-    imagePaths: ['Reverse_Flyes/0.jpg', 'Reverse_Flyes/1.jpg'],
+    imagePaths: ['Reverse_Machine_Flyes/0.jpg', 'Reverse_Machine_Flyes/1.jpg'],
     steps: [
       'Sente voltado para o encosto do peck deck apoiando o peito firmemente e segurando as manoplas.',
       'Abra os braços para trás na linha dos ombros focando no deltoide posterior sem encolher o trapézio.',
@@ -1423,12 +1445,12 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   {
     id: 'rosca-inversa',
     name: 'Rosca inversa (Antebraço e braquial)',
-    englishName: 'Reverse Curl',
+    englishName: 'Reverse Barbell Curl',
     aliases: ['rosca inversa', 'rosca pronada', 'reverse curl', 'rosca invertida'],
     equipment: 'Barra',
     primaryMuscles: ['forearms'],
     secondaryMuscles: ['biceps'],
-    imagePaths: ['Standing_Dumbbell_Reverse_Curl/0.jpg', 'Standing_Dumbbell_Reverse_Curl/1.jpg'],
+    imagePaths: ['Reverse_Barbell_Curl/0.jpg', 'Reverse_Barbell_Curl/1.jpg'],
     steps: [
       'Segure a barra ou halteres com pegada pronada (dorso das mãos voltado para cima) e cotovelos junto ao corpo.',
       'Flexione os cotovelos subindo o peso mantendo os punhos firmes e alinhados.',
@@ -1479,7 +1501,6 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Halteres',
     primaryMuscles: ['glutes'],
     secondaryMuscles: ['quadriceps', 'adductors', 'hamstrings'],
-    imagePaths: ['Sumo_Deadlift/0.jpg', 'Sumo_Deadlift/1.jpg'],
     steps: [
       'Afaste bem os pés com pontas giradas para fora (~45°) segurando o peso entre as pernas ou nas costas.',
       'Agache levando o quadril para baixo e mantendo os joelhos abertos na mesma direção das pontas dos pés.',
@@ -1505,10 +1526,11 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   },
   {
     id: 'gluteo-quatro-apoios',
-    name: 'Glúteo 4 apoios / Coice na máquina',
+    name: 'Glúteo 4 apoios',
     englishName: 'Glute Kickback',
-    aliases: ['gluteo 4 apoios', 'gluteo quatro apoios', 'gluteo caneleira', 'gluteo maquina', 'coice maquina', 'extensao quadril maquina'],
-    equipment: 'Máquina',
+    aliases: ['gluteo 4 apoios', 'gluteo quatro apoios', 'gluteo caneleira', 'coice quatro apoios'],
+    equipment: 'Peso corporal',
+    compatibleEquipment: ['Acessório'],
     primaryMuscles: ['glutes'],
     secondaryMuscles: ['hamstrings'],
     imagePaths: ['Glute_Kickback/0.jpg', 'Glute_Kickback/1.jpg'],
@@ -1589,12 +1611,12 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   {
     id: 'roda-abdominal',
     name: 'Roda abdominal (Ab Wheel)',
-    englishName: 'Ab Roller Rollout',
+    englishName: 'Ab Roller',
     aliases: ['roda abdominal', 'rodinha abdominal', 'ab wheel', 'ab rollout', 'rolinho abdominal'],
     equipment: 'Acessório',
     primaryMuscles: ['abdominals'],
     secondaryMuscles: ['shoulders', 'lats', 'lower_back'],
-    imagePaths: ['Barbell_Ab_Rollout_-_On_Knees/0.jpg', 'Barbell_Ab_Rollout_-_On_Knees/1.jpg'],
+    imagePaths: ['Ab_Roller/0.jpg', 'Ab_Roller/1.jpg'],
     steps: [
       'Ajoelhe em um colchonete segurando a rodinha abaixo dos ombros com abdômen e glúteos travados.',
       'Role para frente estendendo o corpo até o limite em que a lombar continue firme e sem afundar.',
@@ -1626,7 +1648,6 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     equipment: 'Kettlebell',
     primaryMuscles: ['glutes'],
     secondaryMuscles: ['hamstrings', 'lower_back', 'shoulders', 'abdominals'],
-    imagePaths: ['One-Arm_Kettlebell_Swings/0.jpg', 'One-Arm_Kettlebell_Swings/1.jpg'],
     steps: [
       'Afaste os pés um pouco além dos ombros e leve o quadril para trás projetando o kettlebell entre as pernas.',
       'Estenda o quadril de forma explosiva contraindo glúteos e abdômen para lançar o peso até a linha do peito.',
@@ -1715,12 +1736,12 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
   {
     id: 'caminhada-inclinada',
     name: 'Caminhada inclinada na esteira',
-    englishName: 'Incline Treadmill Walk',
+    englishName: 'Walking, Treadmill',
     aliases: ['caminhada inclinada', 'caminhada esteira', 'esteira inclinada', 'aerobico esteira'],
     equipment: 'Esteira',
     primaryMuscles: ['glutes'],
     secondaryMuscles: ['hamstrings', 'calves', 'quadriceps'],
-    imagePaths: ['Running_Treadmill/0.jpg', 'Running_Treadmill/1.jpg'],
+    imagePaths: ['Walking_Treadmill/0.jpg', 'Walking_Treadmill/1.jpg'],
     steps: [
       'Ajuste a inclinação e a velocidade indicadas na ficha mantendo postura ereta.',
       'Caminhe com passadas firmes evitando segurar nos apoios laterais da esteira.',
@@ -1788,10 +1809,32 @@ export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefin
   return EXERCISE_CATALOG.find((item) => item.id === id) ?? cachedExtendedCatalog().find((item)=>item.id===id);
 }
 
+function normalizeIdentityText(value: string): string {
+  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * Resolves the movement's anatomical identity (muscles and safe variant migration)
+ * even when equipment lacks a matching visual photo/video. Never authorizes media.
+ */
+export function resolveCatalogIdentity(
+  exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>
+): ExerciseTemplate | undefined {
+  if (exercise.templateId === 'rosca-scott' && exercise.equipment === 'Barra H') {
+    return findCatalogExerciseById('rosca-scott-barra-h');
+  }
+  const direct = findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
+  if (direct) return direct;
+  const cleanName = normalizeIdentityText(exercise.name);
+  if (!cleanName) return undefined;
+  return EXERCISE_CATALOG.find(
+    (item) => normalizeIdentityText(item.name) === cleanName || item.aliases.some((a) => normalizeIdentityText(a) === cleanName)
+  );
+}
 
 /** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
 export function resolveCatalogVisual(exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>) : ExerciseTemplate | null {
-  const selected=findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
-  if(!selected || (exercise.equipment && selected.equipment!==exercise.equipment)) return null;
+  const selected = findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
+  if (!selected || !isEquipmentCompatible(selected, exercise.equipment)) return null;
   return selected;
 }

@@ -10,19 +10,20 @@ Organize treinos de musculação, registre séries e acompanhe seu progresso sem
 
 ## Para quem treina
 
-- Crie uma ficha manualmente, importe um PDF com texto ou reconheça um PDF escaneado no próprio aparelho.
-- Registre peso, repetições, tempo, descanso e observações por série. Consulte as cargas anteriores sem sair do treino.
-- Consulte histórico, medidas e evolução por exercício; mantenha seus registros ao trocar de ficha.
+- Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo TreinoFicha ou reconheça um PDF escaneado no próprio aparelho.
+- Consulte demonstrações verificadas por fotografias passo a passo em domínio público, com instruções em português e política estrita que bloqueia demonstrações incorretas ou vídeos sem origem anatômica licenciada.
+- Registre rapidamente séries, carga, repetições, tempo, descanso e observações direto na ficha: cada série marcada salva automaticamente a sessão no histórico (sem botão Finalizar), preservando cargas anteriores para a próxima execução e suportando HIIT, Tabata e protocolos intervalados.
+- Acesse a área pessoal **Eu** (`Minha evolução`, `Medidas e fotos`, `Minha ficha`, `Backup e sincronização`, `Instalar aplicativo`, `Preferências` e `Sair da conta`) para acompanhar seu progresso ou baixar sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco, uma divisão por página).
 - Entre com Google, sincronize entre aparelhos e continue registrando localmente quando estiver sem internet.
-- Instale pelo navegador como aplicativo (PWA); exporte seus dados em JSON ou backup protegido por senha.
+- Instale pelo navegador como aplicativo (PWA) a partir de **Eu → Instalar aplicativo**; exporte seus dados em JSON ou backup protegido por senha.
 
 ## Para o personal
 
-Crie fichas separadas por aluno, personalize exercícios e envie convites. O aluno aceita a ficha na própria conta e mantém seu diário. O compartilhamento de dados de evolução é separado, explícito e revogável.
+Crie fichas separadas por aluno, personalize exercícios, duplique treinos/fichas como modelos, edite séries e pausas rapidamente, baixe PDFs profissionais (compactos ou ilustrados) e envie convites por link ou WhatsApp. O aluno aceita a ficha na própria conta e mantém seu diário. O compartilhamento de dados de evolução é separado, explícito e revogável.
 
 ## Instalação no celular
 
-Abra o site no Chrome/Samsung Internet (Android) ou Safari (iOS). Use **Instalar aplicativo** ou **Adicionar à tela de início**. Faça o primeiro login conectado. Mídias remotas e o primeiro carregamento do OCR podem exigir conexão.
+Abra o site no Chrome/Samsung Internet (Android) ou Safari (iOS) e acesse **Eu → Instalar aplicativo** (ou use **Adicionar à tela de início** no menu do navegador). Faça o primeiro login conectado. Mídias remotas e o primeiro carregamento do OCR podem exigir conexão.
 
 ## Desenvolvimento
 
@@ -58,6 +59,7 @@ npm run verify:bundle
 | [Backup administrativo](docs/OPERACAO_BACKUP.md) | Cópia cifrada e ensaio de recuperação |
 | [Exclusão de conta](docs/EXCLUSAO_CONTA.md) | Ativação coordenada e legado |
 | [Catálogo](docs/CATALOGO_E_SUSTENTABILIDADE.md) | Procedência, curadoria e licenças |
+| [Estado do projeto](docs/ESTADO_DO_PROJETO.md) | Progresso das missões, testes e pendências |
 | [AGENTS.md](AGENTS.md) | Orientações para agentes de desenvolvimento |
 
 ## Estado do serviço

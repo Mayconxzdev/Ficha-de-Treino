@@ -41,7 +41,7 @@ export function getPrescription(ex:WorkoutExercise){
  const cardio=(ex.equipment==='Cardio'&&!/burpee|polichinelo|pular corda|escalador|jump rope/.test(movement))||/corrida|caminhada|esteira|bicicleta|ergometrica|\bbike\b|eliptico|escada|stairmaster|spinning|remo ergometrico|ergometro|cardio/.test(movement);
  const assisted=/graviton|assistid[oa]|assistencia/.test(movement);
  const explicitLoad=Boolean(ex.prescribedLoad?.match(/\d\s*kg/i)||ex.weightKg?.trim()||/\b\d+(?:[.,]\d+)?\s*kg\b|\blastro\b|\bcom peso\b/.test(text));
- const resistanceEquipment=['Barra','Halteres','Máquina','Polia','Barra W','Barra H','Smith','Kettlebell'].includes(ex.equipment??'');
+ const resistanceEquipment=['Barra','Halteres','Máquina','Polia','Barra W','Barra H','Barra T','Smith','Kettlebell'].includes(ex.equipment??'');
  const knownNoLoad=!explicitLoad&&(ex.hideWeightInput||['Peso corporal','Bastão','Esteira','Cardio'].includes(ex.equipment??'')||(!resistanceEquipment&&/mobilidade|alongamento|prancha|pendurada|abdominal|flexao de bracos|burpee|polichinelo|pular corda/.test(movement)));
  const work=bounded(p.workSeconds,1)??parseSeconds(ex.reps);
  const protocol:Protocol|undefined=method==='interval'?(p.protocol==='tabata'||p.protocol==='hiit'||p.protocol==='interval'?p.protocol:/\btabata\b/.test(text)?'tabata':/\bhiit\b|tiros?\s+de/.test(text)?'hiit':'interval'):method==='emom'?'emom':method==='amrap'?'amrap':undefined;
