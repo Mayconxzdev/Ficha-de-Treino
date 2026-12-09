@@ -26,6 +26,12 @@ try{
   return results;
  },assets);
  assert.ok(sizes.every(n=>n>1000));
+ // Chromium can keep Service Worker network requests online under page emulation.
+ // Block the actual outbound media fetch as well, without intercepting cached responses.
+ assert.equal(await page.evaluate(async url=>Boolean(await (await caches.open('treinoficha-public-media-v1')).match(url)),photo2),false,'Missing-photo fixture must start uncached');
+ const offlineMediaUrls=[...assets,photo2].map(url=>new URL(url,BASE).href);
+ const blockMedia=route=>route.abort('internetdisconnected');
+ for(const url of offlineMediaUrls)await context.route(url,blockMedia);
  await context.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),{},{timeout:25000});
@@ -66,6 +72,7 @@ try{
  assert.ok(result.current>0.1,'Video did not actually play offline');
  assert.ok(Math.abs(result.seeked-result.target)<0.15,'Offline native video seek failed');
  await context.setOffline(false);
+ for(const url of offlineMediaUrls)await context.unroute(url,blockMedia);
  const recovered=await page.evaluate(async url=>{
   const r=await fetch(url,{credentials:'omit'});if(!r.ok)return false;await r.arrayBuffer();
   return Boolean(await (await caches.open('treinoficha-public-media-v1')).match(url));
