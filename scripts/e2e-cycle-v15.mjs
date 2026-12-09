@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 
-const BASE=process.env.TF_QA_BASE??'http://127.0.0.1:4185';
+const BASE=process.env.TF_QA_BASE??'http://127.0.0.1:4173';
 const ID='00000000-0000-4000-8000-0000000000db';
 const tokenPart=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 const stamp=Math.floor(Date.now()/1000);
