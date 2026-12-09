@@ -735,6 +735,10 @@ export function parseWorkoutText(
 
   for (const line of lines) {
     if (line.length < 3) continue;
+    if (line.startsWith('Conferir: ')) {
+      warnings.push('Não foi possível interpretar esta linha da tabela: '+line.slice('Conferir: '.length,180)+'. Confira e ajuste na prévia antes de aplicar.');
+      continue;
+    }
 
     // Extract student metadata from ANY trainer header format
     const studentHeader = line.match(

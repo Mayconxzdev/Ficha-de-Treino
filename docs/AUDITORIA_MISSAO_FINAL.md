@@ -30,3 +30,11 @@
 | AUD-08 | Atalho manual após bloqueio na triagem (`src/features/guidedCreation/GuidedCreation.tsx`) | Usuário menor de idade ou com restrição via aviso `"Você pode usar o editor manual"` na etapa final, mas sem botão direto na tela | Média | Adicionado botão `"Ir para editor manual"` junto ao alerta de triagem na última pergunta quando `onManual` está disponível | Aprovado | Inspeção visual em `02-triagem-menor-de-idade.png` |
 | AUD-09 | Infraestrutura R2, Netlify badge e alternativa Cloudflare | Necessidade de auditar bucket R2, custos e caminho oficial para remover o selo **Powered by Netlify** sem contornos | Média | Confirmado em `docs/V13_R2.md` e `netlify.toml` que R2 segue privado (`dry-run` com ledger cumulativo), selo do Netlify continua intacto sem CSS/CSP enganoso, e `meutreino.cv` já responde via Cloudflare DNS/proxy sobre o host Netlify | Documentado | `docs/ESTADO_DO_PROJETO.md` + cabeçalhos `https://meutreino.cv/` |
 | AUD-10 | Placeholder em miniaturas durante download (`src/components/ExerciseThumbnail.tsx`) | Enquanto uma miniatura externa era baixada, a caixa ficava vazia (quadrado cinza em branco) antes de `onLoad` | Média | Mantido `<Dumbbell />` visível até `loadedSrc === src`, com transição limpa em `onLoad` | Aprovado | Inspeção visual em `vp-1366-dark.png` |
+
+## Auditoria complementar: importação real de PDFs (09/12/2026)
+
+Após a missão de 20 personas, uma nova auditoria de 62 PDFs locais revelou falhas na interpretação de tabelas, séries e divisões apesar de todas as suítes antigas passarem. A correção introduziu um normalizador conservador de tabelas, novos testes para prescrições convencionais e especiais e uma confirmação explícita nos casos ambíguos. O corpus atualizado abriu 62/62 PDFs; 9/9 jornadas de importação no Edge confirmaram os números mostrados no app. Esses indicadores não provam fidelidade universal: documentos avançados e manuais longos precisam de conferência pelo usuário.
+
+Limites de importação textual: 40 MB, 80 páginas e limite de texto preservado. PGlite e Playwright passaram a ser dependências diretas de desenvolvimento, permitindo executar o teste de RLS e o laboratório no checkout limpo.
+
+**Detalhes, procedimento e riscos:** [QA_IMPORTACAO_PDFS.md](QA_IMPORTACAO_PDFS.md). Os PDFs, resultados JSON, fotos e outros dados de teste locais não fazem parte do Git.
