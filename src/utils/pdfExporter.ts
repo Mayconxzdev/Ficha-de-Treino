@@ -49,7 +49,7 @@ function slugPart(raw: string, maxLen: number): string {
 export function buildPdfFileName(plan: WorkoutPlan, splitCode?: string): string {
   const base = slugPart(plan.studentName || plan.planTitle || 'ficha-treino', 40);
   const splitSlug = splitCode ? slugPart(splitCode, 20) : '';
-  return `treinoficha-${[base || 'ficha', splitSlug].filter(Boolean).join('-')}.pdf`;
+  return `meu-treino-${[base || 'ficha', splitSlug].filter(Boolean).join('-')}.pdf`;
 }
 
 function buildExerciseDetails(ex: WorkoutExercise): string {
@@ -188,7 +188,7 @@ export async function generatePlanPdfResult(
     title: sanitizePdfText(plan.planTitle || 'Ficha de Treino'),
     subject: sanitizePdfText(`Prescrição de treino - ${plan.studentName || 'Aluno'}`),
     author: sanitizePdfText(options.trainerName?.trim() || 'Meu Treino'),
-    keywords: embeddedResult.payload ? `${embeddedResult.payload} treinoficha` : 'treinoficha',
+    keywords: embeddedResult.payload ? `${embeddedResult.payload} meu treino` : 'meu treino',
     creator: 'Meu Treino',
   });
 
