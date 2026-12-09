@@ -12,7 +12,7 @@ const user={id:ID,aud:'authenticated',role:'authenticated',email:'qa-cycle@examp
 const session={access_token:jwt,refresh_token:'qa-dummy',token_type:'bearer',expires_in:36000,expires_at:stamp+36000,user};
 const plan={id:'plan-legacy-user',studentName:'Aluno QA',planTitle:'Minha ficha real',source:'custom',goal:'Hipertrofia',cycle:'Ciclo atual',updatedAt:'2026-12-01T12:00:00Z',splits:[{id:'split-qa',code:'Treino A',title:'Peito e costas',focus:'Superior',exercises:[{id:'ex-qa',templateId:'supino-reto-barra',name:'Supino reto com barra',equipment:'Barra',sets:3,reps:'8-12',restSeconds:90,weightKg:''}]}]};
 const logged={exerciseId:'ex-qa',templateId:'supino-reto-barra',name:'Supino reto com barra',equipment:'Barra',setsPlanned:3,setsCompleted:2,completedSets:[true,true,false],reps:'8-12',weightKg:'42',setEntries:[{completed:true,loadKg:'40',actualReps:'10'},{completed:true,loadKg:'42',actualReps:'9'},{completed:false,loadKg:'',actualReps:''}]};
-const document={schemaVersion:3,plan,progress:{},sessions:[{id:'session-qa',date:'2026-12-01',finishedAt:'2026-12-01T20:00:00Z',planId:plan.id,splitId:'split-qa',splitLabel:'Treino A · Peito e costas',exercises:[logged],completedSets:2,totalSets:3}],measurements:[{id:'measure-qa',date:'2026-12-02',weightKg:68,waistCm:80,photoPaths:[ID+'/qa-before.jpg']},{id:'measure-qa-new',date:'2026-12-08',weightKg:67,waistCm:78,photoPaths:[ID+'/qa-after.jpg']}],archivedPlans:Array.from({length:6},(_,i)=>({id:'legacy-revision-'+i,archivedAt:'2026-12-02T10:00:00Z',plan:structuredClone(plan)})),sessionDates:{},activeSplitId:'split-qa'};
+const document={schemaVersion:3,plan,progress:{},sessions:[{id:'session-qa',date:'2026-12-01',finishedAt:'2026-12-01T20:00:00Z',planId:plan.id,splitId:'split-qa',splitLabel:'Treino A · Peito e costas',exercises:[logged],completedSets:2,totalSets:3}],measurements:[{id:'measure-qa',date:'2026-12-02',weightKg:68,waistCm:80,photoPaths:[ID+'/qa-before.jpg',ID+'/qa-before-side.jpg']},{id:'measure-qa-new',date:'2026-12-08',weightKg:67,waistCm:78,photoPaths:[ID+'/qa-after.jpg',ID+'/qa-after-side.jpg']}],archivedPlans:Array.from({length:6},(_,i)=>({id:'legacy-revision-'+i,archivedAt:'2026-12-02T10:00:00Z',plan:structuredClone(plan)})),sessionDates:{},activeSplitId:'split-qa'};
 await mkdir('artifacts/qa-browser',{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 const pageErrors=[];
@@ -59,9 +59,17 @@ try{
  assert.equal(cloud.diary.measurements.length,2,'Deleting archive must preserve body measurements');
  await eu.getByRole('button',{name:'Voltar para Eu'}).click();
  await eu.getByRole('button',{name:/Medidas e fotos/}).click();
+ await eu.getByRole('heading',{name:/minhas medidas/}).waitFor();
+ assert.ok(await eu.getByText('-2 cm').first().isVisible(),'Waist comparison must use real dates');
+ assert.ok(await eu.getByText('-1 kg').first().isVisible(),'Weight comparison must use real dates');
  await eu.getByText('Comparar fotos (duas datas)').click();
- await eu.getByLabel('Foto anterior').waitFor();
- await eu.getByLabel('Foto posterior').waitFor();
+ await eu.getByLabel('Foto anterior',{exact:true}).waitFor();
+ await eu.getByLabel('Foto posterior',{exact:true}).waitFor();
+ await eu.locator('select[aria-label^="Posi"]').nth(0).selectOption('1');
+ await eu.locator('select[aria-label^="Posi"]').nth(1).selectOption('1');
+ assert.equal(await eu.locator('select[aria-label^="Posi"]').nth(0).inputValue(),'1');
+ assert.equal(await eu.locator('select[aria-label^="Posi"]').nth(1).inputValue(),'1');
+
  await page.screenshot({path:'artifacts/qa-browser/30b-fotos-compare-v15.png'});
  await eu.getByRole('button',{name:'Voltar para Eu'}).click();
  await eu.getByRole('button',{name:/Minha ficha/}).click();

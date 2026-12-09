@@ -2,6 +2,7 @@ import { HistoricalMetricRows } from './HistoricalMetricRows';
 import { hasCompletedStage } from '../utils/metricHistory';
 import { ExerciseEvolution } from './ExerciseEvolution';
 import {ArchivedPlanLibrary} from './ArchivedPlanLibrary';
+import {measurementTrends} from '../utils/measurementTrends';
 import {summarizeTrainingCycle} from '../utils/planLifecycle';
 import { AccountDeletionPanel } from './AccountDeletionPanel';
 import { PrivateBackupPanel } from './PrivateBackupPanel';
@@ -170,6 +171,8 @@ export function DiaryModal({
   const [savingMeasure, setSavingMeasure] = useState(false);
   const [compareLeft,setCompareLeft] = useState('');
   const [compareRight,setCompareRight] = useState('');
+  const [compareLeftIndex,setCompareLeftIndex] = useState(0);
+  const [compareRightIndex,setCompareRightIndex] = useState(0);
 
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -203,6 +206,7 @@ export function DiaryModal({
     [diary.sessions]
   );
   const measures = useMemo(() => sortedMeasurements(diary.measurements), [diary.measurements]);
+  const trends=useMemo(()=>measurementTrends(diary.measurements),[diary.measurements]);
   const latestWeight = measures.find((m) => m.weightKg !== undefined)?.weightKg;
   const firstWeight = [...measures].reverse().find((m) => m.weightKg !== undefined)?.weightKg;
   const weightChange = latestWeight !== undefined && firstWeight !== undefined ? latestWeight - firstWeight : null;
@@ -619,6 +623,19 @@ export function DiaryModal({
                 </div>
               )}
 
+              {trends.length>0 && <section aria-label="Mudança das medidas registradas" className="rounded-xl border border-neutral-200 dark:border-[#303030] p-3 space-y-3">
+                <h3 className="text-sm font-semibold">Mudança das minhas medidas</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {trends.map(t=><div key={t.key} className="rounded-lg bg-neutral-50 dark:bg-[#202020] p-3">
+                  <p className="text-xs font-semibold">{t.label}</p>
+                  <p className="text-base font-bold tabular-nums">{t.delta>0?'+':''}{t.delta.toLocaleString('pt-BR')} {t.unit}</p>
+                  <p className="text-xs text-neutral-500">{t.from.toLocaleString('pt-BR')} → {t.to.toLocaleString('pt-BR')} {t.unit}</p>
+                  <p className="text-[11px] text-neutral-500">{t.fromDate.split('-').reverse().join('/')} até {t.toDate.split('-').reverse().join('/')}</p>
+                </div>)}
+                </div>
+                <p className="text-xs text-neutral-500">Variação numérica, não uma classificação de saúde ou composição corporal. Compare medidas feitas em condições parecidas.</p>
+              </section>}
+
               {photoMeasurements.length>=2&&<details className="rounded-xl border border-neutral-200 dark:border-[#303030] p-3 space-y-3"><summary className="cursor-pointer text-sm font-semibold">Comparar fotos (duas datas)</summary><div className="mt-3 space-y-3">
                 <p className="text-xs text-neutral-500">Use iluminação e pose semelhantes. Fotos não medem gordura ou músculo com precisão.</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -634,8 +651,10 @@ export function DiaryModal({
                   </label>
                 </div>
                 {leftPhoto&&rightPhoto&&<div className="grid grid-cols-2 gap-2">
-                  <figure><MeasurementPhoto photoPath={leftPhoto.photoPaths![0]} date={leftPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{leftPhoto.date.split('-').reverse().join('/')}</figcaption></figure>
-                  <figure><MeasurementPhoto photoPath={rightPhoto.photoPaths![0]} date={rightPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{rightPhoto.date.split('-').reverse().join('/')}</figcaption></figure>
+                  <figure><MeasurementPhoto photoPath={leftPhoto.photoPaths![Math.min(compareLeftIndex,leftPhoto.photoPaths!.length-1)]} date={leftPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{leftPhoto.date.split('-').reverse().join('/')}</figcaption>
+                    {leftPhoto.photoPaths!.length>1&&<label className="block mt-2 text-xs">Ângulo anterior<select aria-label="Posição da foto anterior" className={fieldClass+' mt-1'} value={Math.min(compareLeftIndex,leftPhoto.photoPaths!.length-1)} onChange={e=>setCompareLeftIndex(Number(e.target.value))}>{leftPhoto.photoPaths!.map((_,i)=><option key={i} value={i}>Foto {i+1}</option>)}</select></label>}</figure>
+                  <figure><MeasurementPhoto photoPath={rightPhoto.photoPaths![Math.min(compareRightIndex,rightPhoto.photoPaths!.length-1)]} date={rightPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{rightPhoto.date.split('-').reverse().join('/')}</figcaption>
+                    {rightPhoto.photoPaths!.length>1&&<label className="block mt-2 text-xs">Ângulo posterior<select aria-label="Posição da foto posterior" className={fieldClass+' mt-1'} value={Math.min(compareRightIndex,rightPhoto.photoPaths!.length-1)} onChange={e=>setCompareRightIndex(Number(e.target.value))}>{rightPhoto.photoPaths!.map((_,i)=><option key={i} value={i}>Foto {i+1}</option>)}</select></label>}</figure>
                 </div>}
                 {leftPhoto&&rightPhoto&&leftPhoto.id===rightPhoto.id&&<p className="text-xs text-neutral-500">Escolha duas datas diferentes para comparar a mudança.</p>}
               </div></details>}
