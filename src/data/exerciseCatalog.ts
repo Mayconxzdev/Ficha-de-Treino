@@ -11,6 +11,8 @@ export function getExerciseImageUrls(imagePaths?: readonly string[]): string[] |
   if (!imagePaths?.length) return null;
   // Never construct URLs from untrusted user input; only catalog-validated paths.
   if (imagePaths.some(path => typeof path !== 'string' || !/^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i.test(path) || path.includes('..'))) return null;
+  // A step sequence must come from one capture directory, never combine separate exercises/sessions.
+  if (new Set(imagePaths.map(path=>path.slice(0,path.lastIndexOf('/')))).size!==1) return null;
   return [...new Set(imagePaths)].slice(0, 12).map(path => `${FREE_EXERCISE_DB_BASE}${path}`);
 }
 

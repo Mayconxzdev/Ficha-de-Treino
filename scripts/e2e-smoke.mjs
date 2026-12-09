@@ -56,6 +56,32 @@ try {
   await share.getByText(/expirou|revogado/i).first().waitFor({timeout:16000});
   await snapshot(share,'02-link-expirado');
 
+  let assessmentSubmitted=false;
+  await visitor.route('**/functions/v1/training-assessment',async route=>{
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'};
+    if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return}
+    const body=route.request().postDataJSON();
+    assert.equal(body.token,'c'.repeat(64));
+    if(body.action==='submit'){assert.equal(body.profile.adult,'yes');assert.equal(body.profile.screening,'review');assert.ok(body.consent);assessmentSubmitted=true;}
+    await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({status:assessmentSubmitted?'submitted':'pending'})});
+  });
+  const questionnaire=await visitor.newPage();questionnaire.on('pageerror',logError);
+  await questionnaire.goto(BASE+'/#assessment='+('c'.repeat(64)),{waitUntil:'domcontentloaded'});
+  for(let i=0;i<6;i++)await questionnaire.getByRole('button',{name:'Pular',exact:true}).click();
+  await questionnaire.getByRole('button',{name:'Sim',exact:true}).click();
+  await questionnaire.getByRole('button',{name:'Continuar',exact:true}).click();
+  await questionnaire.getByRole('button',{name:/Sim, preciso de orienta/}).click();
+  await questionnaire.getByRole('button',{name:'Revisar respostas'}).click();
+  assert.ok(await questionnaire.getByRole('button',{name:/Enviar avalia/}).isDisabled());
+  await questionnaire.getByRole('checkbox').check();
+  await questionnaire.getByRole('button',{name:/Enviar avalia/}).click();
+  await questionnaire.getByRole('heading',{name:/Avaliação enviada/}).waitFor();
+  assert.ok(assessmentSubmitted);
+  await questionnaire.reload();
+  await questionnaire.getByRole('heading',{name:/Avaliação enviada/}).waitFor();
+  await snapshot(questionnaire,'02b-avaliacao-enviada');
+  await questionnaire.close();
+
   // Isolated FAKE Google user: no real Supabase project data is fetched or written.
   const logged=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
   await logged.addInitScript(({key,session})=>{localStorage.setItem(key,JSON.stringify(session))},{key:'sb-kdjfabewdldvcrharzzp-auth-token',session});
@@ -80,6 +106,34 @@ try {
   await app.getByRole('heading',{name:'Vamos montar seu treino?'}).waitFor({timeout:16000});
   await snapshot(app,'03-onboarding-vazio');
   await app.getByRole('button',{name:/Criar minha ficha/}).click();
+  await app.getByRole('button',{name:/Criar treino guiado/}).click();
+  for(let i=0;i<6;i++)await app.getByRole('button',{name:'Pular',exact:true}).click();
+  await app.getByRole('button',{name:'Sim',exact:true}).click();
+  await app.getByRole('button',{name:'Continuar',exact:true}).click();
+  await app.getByRole('button',{name:/Não tenho conhecimento/}).click();
+  await app.getByRole('button',{name:/Ver sugestão/}).click();
+  await app.getByRole('heading',{name:/Revise sua sugestão/}).waitFor();
+  assert.ok(await app.getByRole('button',{name:'Abrir ficha para editar'}).isDisabled());
+  await app.getByRole('checkbox').check();
+  assert.ok(await app.getByRole('button',{name:'Abrir ficha para editar'}).isEnabled());
+  await snapshot(app,'03b-sugestao-guiada');
+  await app.getByRole('button',{name:'Abrir ficha para editar'}).click();
+  await app.getByRole('dialog',{name:'Criar ficha'}).waitFor({state:'hidden'});
+  await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
+  await app.waitForFunction(id=>{
+    const row=JSON.parse(localStorage.getItem('ficha_user_'+id+'_ficha_diary_snapshot_v10')||'null');
+    return row?.diary?.plan?.splits?.length===3&&row.diary.plan.splits.every(s=>s.exercises.length>=3);
+  },ID);
+  await snapshot(app,'03c-ficha-guiada-gravada');
+  await app.reload({waitUntil:'domcontentloaded'});
+  await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
+  await app.getByText('Mais',{exact:true}).first().click();
+  await app.getByRole('button',{name:'Criar nova ficha'}).click();
+  app.once('dialog',d=>void d.dismiss());
+  await app.getByRole('button',{name:/Criar manualmente/}).click();
+  await app.getByRole('dialog',{name:'Criar ficha'}).waitFor();
+  app.once('dialog',d=>void d.accept());
+  await app.getByRole('button',{name:/Criar manualmente/}).click();
   await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
   await snapshot(app,'04-treino-em-branco');
 

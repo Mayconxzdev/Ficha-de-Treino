@@ -49,6 +49,10 @@ create policy tf_account_active on public.trainer_plans as restrictive for all t
 drop policy if exists tf_account_active on public.trainer_plan_offers;
 create policy tf_account_active on public.trainer_plan_offers as restrictive for all to authenticated
   using ((select treinoficha_private.account_active())) with check ((select treinoficha_private.account_active()));
+-- V13 assessment records are coach-owned and must not remain writable while deleting.
+drop policy if exists tf_account_active on public.trainer_assessment_requests;
+create policy tf_account_active on public.trainer_assessment_requests as restrictive for all to authenticated
+  using ((select treinoficha_private.account_active())) with check ((select treinoficha_private.account_active()));
 drop policy if exists tf_account_active on storage.objects;
 create policy tf_account_active on storage.objects as restrictive for all to authenticated
   using ((select treinoficha_private.account_active())) with check ((select treinoficha_private.account_active()));
@@ -65,6 +69,9 @@ begin
   if not found or not exists(select 1 from auth.sessions s where s.id=p_session_id and s.user_id=p_user_id) then return false; end if;
   insert into treinoficha_private.account_deletions(user_id) values(p_user_id) on conflict(user_id) do nothing;
 
+  -- Remove the deleting coach's assessments before public capability handlers can submit again.
+  -- This is within the same transaction as the tombstone; other coaches are untouched.
+  delete from public.trainer_assessment_requests where coach_id=p_user_id;
   -- Revoke capability links immediately, including invitations explicitly addressed
   -- to the deleted account. Other people's workout histories remain untouched.
   delete from public.training_shares where owner_id=p_user_id
