@@ -1,6 +1,6 @@
-# Segurança — TreinoFicha
+# Segurança — Meu Treino
 
-O TreinoFicha guarda dados pessoais, fotografias opcionais e históricos de
+O Meu Treino guarda dados pessoais, fotografias opcionais e históricos de
 treinamento. Trate qualquer acesso cruzado a contas como vulnerabilidade grave.
 
 ## Relatar com segurança

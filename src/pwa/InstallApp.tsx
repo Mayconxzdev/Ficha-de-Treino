@@ -68,7 +68,7 @@ export function InstallApp({compact=false}: {compact?:boolean}) {
           <CheckCircle2 size={15}/> Aplicativo instalado neste dispositivo
         </span>
       ) : (
-        <button type="button" title="Instalar TreinoFicha neste dispositivo" aria-label="Instalar aplicativo" onClick={()=>void startInstall()} disabled={status==='requesting'}
+        <button type="button" title="Instalar Meu Treino neste dispositivo" aria-label="Instalar aplicativo" onClick={()=>void startInstall()} disabled={status==='requesting'}
           className="min-h-10 min-w-10 rounded-xl inline-flex items-center justify-center gap-1.5 border border-neutral-300 dark:border-[#303030] bg-neutral-100 dark:bg-[#202020] text-neutral-900 dark:text-neutral-100 px-3 text-xs font-semibold hover:bg-neutral-200 dark:hover:bg-[#2A2A2A] disabled:opacity-50">
           <ArrowDownToLine size={15}/>{compact?<span className="hidden sm:inline">Instalar</span>:<span>Instalar aplicativo</span>}
         </button>
@@ -79,7 +79,7 @@ export function InstallApp({compact=false}: {compact?:boolean}) {
     {showHelp && !info.installed && createPortal(<div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/55 p-3 sm:p-5" onMouseDown={e=>{if(e.target===e.currentTarget)setShowHelp(false);}}>
       <section role="dialog" aria-modal="true" aria-labelledby="pwa-install-title" className="w-full max-w-md rounded-3xl bg-white dark:bg-zinc-900 text-stone-900 dark:text-zinc-100 border border-stone-200 dark:border-zinc-700 p-5 sm:p-6 shadow-2xl">
         <div className="flex justify-between items-start gap-3"><img src="/brand.svg" width="48" height="48" alt=""/><button type="button" onClick={()=>setShowHelp(false)} aria-label="Fechar instruções" className="min-h-10 min-w-10 rounded-xl border border-stone-200 dark:border-zinc-800 grid place-content-center"><X size={17}/></button></div>
-        <h2 id="pwa-install-title" className="font-bold text-xl mt-4">Instale TreinoFicha</h2>
+        <h2 id="pwa-install-title" className="font-bold text-xl mt-4">Instale Meu Treino</h2>
         <p className="text-sm text-stone-600 dark:text-zinc-300 mt-2">Um ícone na tela inicial e uma janela própria, sem precisar de loja de aplicativos. Entre com a mesma conta para sincronizar seus registros.</p>
         {status==='declined'&&<p className="text-xs text-amber-700 dark:text-amber-300 mt-2">A solicitação foi dispensada. Você ainda pode instalar pelo menu do navegador.</p>}
         <ol className="space-y-3 mt-5">{steps.map((step,i)=><li key={step} className="flex items-start gap-3 text-sm"><span className="w-7 h-7 rounded-full bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-950 flex items-center justify-center font-bold shrink-0">{i+1}</span><span className="pt-1">{step}</span></li>)}</ol>

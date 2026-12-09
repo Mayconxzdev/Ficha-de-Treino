@@ -3,11 +3,12 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.120.0';
 const url=Deno.env.get('SUPABASE_URL')??'';
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
-const origin=Deno.env.get('APP_ORIGIN')??'https://treinoficha.netlify.app';
+const origin=Deno.env.get('APP_ORIGIN')??'https://meutreino.cv';
+const allowedOrigins=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','http://localhost:3000']);
 const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
 function headers(req:Request):Record<string,string>{
  const from=req.headers.get('Origin')||'';
- return {'Content-Type':'application/json','Access-Control-Allow-Origin':from===origin||from==='http://localhost:3000'?from:origin,
+ return {'Content-Type':'application/json','Access-Control-Allow-Origin':allowedOrigins.has(from)?from:origin,
   'Access-Control-Allow-Methods':'POST,OPTIONS','Access-Control-Allow-Headers':'content-type,apikey,authorization,x-client-info',
   'Cache-Control':'no-store','Vary':'Origin','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
 }
@@ -22,7 +23,7 @@ Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:headers(req)});
  if(req.method!=='POST')return json(req,{error:'Método não permitido.'},405);
  if(!url||!secret)return json(req,{error:'Serviço não configurado.'},503);
- const from=req.headers.get('Origin');if(from&&from!==origin&&from!=='http://localhost:3000')return json(req,{error:'Origem não permitida.'},403);
+ const from=req.headers.get('Origin');if(from&&!allowedOrigins.has(from))return json(req,{error:'Origem não permitida.'},403);
  if(Number(req.headers.get('Content-Length')||0)>4000)return json(req,{error:'Pedido acima do limite.'},413);
  let body:{action?:unknown;token?:unknown}={};try{body=await req.json();}catch{return json(req,{error:'JSON inválido.'},400);}
  if((body.action!=='read'&&body.action!=='accept')||typeof body.token!=='string'||!/^[a-f0-9]{64}$/.test(body.token))return json(req,{error:'Convite inválido.'},400);

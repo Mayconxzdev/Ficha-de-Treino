@@ -82,7 +82,7 @@ export function ImportModal({
       if (embedded) {
         setFileName(file.name);
         setEmbeddedPlan(embedded);
-        setRawText(extracted || `Ficha TreinoFicha: ${embedded.planTitle}`);
+        setRawText(extracted || `Ficha Meu Treino: ${embedded.planTitle}`);
       } else if (!extracted.trim()) {
         setError(
           'Este PDF parece escaneado. Reconheça o texto neste aparelho ou cole o conteúdo da ficha. O texto anterior não foi alterado.'
@@ -245,7 +245,7 @@ export function ImportModal({
             <div className="rounded-xl bg-neutral-100/80 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-4 py-3 space-y-1">
               {embeddedPlan && (
                 <p className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
-                  Ficha gerada pelo TreinoFicha reconhecida com preservação completa de técnicas e parâmetros.
+                  Ficha gerada pelo Meu Treino reconhecida com preservação completa de técnicas e parâmetros.
                 </p>
               )}
               <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">

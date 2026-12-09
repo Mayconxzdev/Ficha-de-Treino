@@ -71,7 +71,7 @@ const SECTION_TITLES: Record<Exclude<Section, 'menu'>, { title: string; subtitle
   medidas: { title: 'Medidas e fotos', subtitle: 'Acompanhamento corporal.' },
   ficha: { title: 'Minha ficha', subtitle: 'Visualizar, compartilhar e baixar PDF.' },
   backup: { title: 'Backup e sincronização', subtitle: 'Proteção dos seus registros.' },
-  instalar: { title: 'Instalar aplicativo', subtitle: 'Usar o TreinoFicha como app.' },
+  instalar: { title: 'Instalar aplicativo', subtitle: 'Usar o Meu Treino como app.' },
   preferencias: { title: 'Preferências', subtitle: 'Tema e configurações.' },
 };
 
@@ -323,7 +323,7 @@ export function DiaryModal({
       icon: Cloud,
       badge: cloud.status === 'pendente' || cloud.status === 'conflito' || cloud.status === 'offline' ? syncStatusShort : undefined,
     },
-    { id: 'instalar', title: 'Instalar aplicativo', subtitle: 'Usar o TreinoFicha como app.', icon: ArrowDownToLine },
+    { id: 'instalar', title: 'Instalar aplicativo', subtitle: 'Usar o Meu Treino como app.', icon: ArrowDownToLine },
     { id: 'preferencias', title: 'Preferências', subtitle: 'Tema e configurações.', icon: SlidersHorizontal },
   ];
 
@@ -958,12 +958,12 @@ export function DiaryModal({
             <div className="space-y-4">
               <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
                 <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
-                  Instale o TreinoFicha na tela inicial para abrir em janela própria e registrar treinos rapidamente, inclusive quando a conexão oscilar na academia.
+                  Instale o Meu Treino na tela inicial para abrir em janela própria e registrar treinos rapidamente, inclusive quando a conexão oscilar na academia.
                 </p>
                 <InstallApp />
               </div>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Antes de atualizar o aplicativo, o TreinoFicha mantém todas as alterações gravadas localmente neste dispositivo.
+                Antes de atualizar o aplicativo, o Meu Treino mantém todas as alterações gravadas localmente neste dispositivo.
               </p>
             </div>
           )}

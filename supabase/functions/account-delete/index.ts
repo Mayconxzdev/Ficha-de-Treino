@@ -3,10 +3,11 @@ import { recentDeletionSession, validDeletionBody } from './policy.ts';
 
 const url=Deno.env.get('SUPABASE_URL')??'';
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
-const origin=Deno.env.get('APP_ORIGIN')??'https://treinoficha.netlify.app';
+const origin=Deno.env.get('APP_ORIGIN')??'https://meutreino.cv';
+const allowedOrigins=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','http://localhost:3000']);
 function headers(req:Request){
  const from=req.headers.get('origin')??'';
- return {'content-type':'application/json; charset=utf-8','access-control-allow-origin':from===origin||from==='http://localhost:3000'?from:origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-client-info','cache-control':'no-store','vary':'Origin','x-content-type-options':'nosniff'};
+ return {'content-type':'application/json; charset=utf-8','access-control-allow-origin':allowedOrigins.has(from)?from:origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-client-info','cache-control':'no-store','vary':'Origin','x-content-type-options':'nosniff'};
 }
 function json(req:Request,body:unknown,status=200){return new Response(JSON.stringify(body),{status,headers:headers(req)});}
 Deno.serve(async req=>{
@@ -14,7 +15,7 @@ Deno.serve(async req=>{
  if(req.method!=='POST')return json(req,{code:'method'},405);
  if(!url||!secret)return json(req,{code:'unavailable'},503);
  const from=req.headers.get('origin');
- if(from&&from!==origin&&from!=='http://localhost:3000')return json(req,{code:'origin'},403);
+ if(from&&!allowedOrigins.has(from))return json(req,{code:'origin'},403);
  const jwt=req.headers.get('authorization')?.match(/^Bearer\s+([^\s]+)$/i)?.[1];
  if(!jwt)return json(req,{code:'auth'},401);
  let body:unknown;

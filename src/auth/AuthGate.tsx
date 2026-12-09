@@ -127,7 +127,7 @@ export default function AuthGate() {
   return <main className="min-h-dvh bg-white dark:bg-[#0A0A0A] flex items-center justify-center px-5 py-12 text-[#171717] dark:text-[#FAFAFA]">
     <div className="w-full max-w-md">
       <img src="/brand.svg" width="72" height="72" alt="" className="mx-auto rounded-2xl"/>
-      <h1 className="text-center text-3xl font-bold tracking-tight mt-6">TreinoFicha</h1>
+      <h1 className="text-center text-3xl font-bold tracking-tight mt-6">Meu Treino</h1>
       <p className="text-center text-sm text-stone-500 dark:text-zinc-400 mt-3">Sua ficha de treino, suas cargas e seu histórico.</p>
       <div className="flex justify-center mt-5"><InstallApp/></div>
       <section className="bg-white dark:bg-zinc-900 mt-8 rounded-2xl border border-stone-200 dark:border-zinc-800 p-6 sm:p-8">
@@ -140,7 +140,7 @@ export default function AuthGate() {
         </button>
         {message && <p role="alert" className="text-xs mt-4 text-red-700 dark:text-red-300 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0"/>{message}</p>}
         {!supabase && <p className="text-xs mt-3 text-amber-800 dark:text-amber-300">A sincronização na nuvem não está configurada neste endereço.</p>}
-        <div className="mt-7 pt-5 border-t border-neutral-100 dark:border-[#262626] flex items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400"><ShieldCheck className="w-5 h-5 text-neutral-900 dark:text-neutral-100 shrink-0"/> Seus registros são separados por conta. Você não precisa informar sua senha Google ao TreinoFicha.</div>
+        <div className="mt-7 pt-5 border-t border-neutral-100 dark:border-[#262626] flex items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400"><ShieldCheck className="w-5 h-5 text-neutral-900 dark:text-neutral-100 shrink-0"/> Seus registros são separados por conta. Você não precisa informar sua senha Google ao Meu Treino.</div>
       </section>
       <p className="text-xs text-center text-neutral-500 mt-5 flex items-center gap-2 justify-center"><Cloud className="w-4 h-4"/> Gratuito · Sem anúncios · Instalável</p>
       <p className="text-xs text-center mt-3 text-neutral-500"><a className="underline hover:text-neutral-900 dark:hover:text-neutral-100" href="/privacidade.html">Privacidade</a> · <a className="underline hover:text-neutral-900 dark:hover:text-neutral-100" href="/termos.html">Termos de uso</a></p>

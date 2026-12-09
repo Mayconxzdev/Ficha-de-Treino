@@ -1,6 +1,6 @@
 {
-  "name": "TreinoFicha",
-  "short_name": "TreinoFicha",
+  "name": "Meu Treino",
+  "short_name": "Meu Treino",
   "description": "Organize sua ficha, registre cargas e acompanhe seus treinos.",
   "id": "/",
   "start_url": "/",

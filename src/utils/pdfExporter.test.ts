@@ -36,7 +36,7 @@ test('generatePlanPdfBytes creates valid A4 PDF with Portuguese text, strips per
 
   assert.equal(new TextDecoder().decode(bytes.subarray(0, 5)), '%PDF-');
   const text = await extractTextFromPdfBytes(bytes);
-  assert.match(text, /TreinoFicha/);
+  assert.match(text, /Meu Treino/);
   assert.match(text, /Maria Concei/);
   assert.match(text, /Prof\. Carlos Eduardo/);
   assert.match(text, /Treino A - Push/);

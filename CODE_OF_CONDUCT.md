@@ -1,6 +1,6 @@
-# Código de conduta — TreinoFicha
+# Código de conduta — Meu Treino
 
-O TreinoFicha é um projeto comunitário gratuito. Quem utiliza o aplicativo não
+O Meu Treino é um projeto comunitário gratuito. Quem utiliza o aplicativo não
 precisa contribuir com código. Quem decide contribuir deve manter o ambiente
 acolhedor, respeitoso e seguro.
 

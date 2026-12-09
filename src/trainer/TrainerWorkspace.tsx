@@ -234,11 +234,11 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
   const usePersonal=()=>{if(!draft)return;if(onUseInMyAccount(draft))onClose();};
 
   const whatsappInviteUrl=generatedLink
-    ? `https://wa.me/?text=${encodeURIComponent(`Olá ${draft?.studentName||''}! Segue sua ficha no TreinoFicha (${draft?.planTitle||''}): ${generatedLink}`)}`
+    ? `https://wa.me/?text=${encodeURIComponent(`Olá ${draft?.studentName||''}! Segue sua ficha no Meu Treino (${draft?.planTitle||''}): ${generatedLink}`)}`
     : '';
   const nativeInviteShare=async()=>{
     if(!generatedLink||typeof navigator==='undefined'||typeof navigator.share!=='function')return;
-    try{await navigator.share({title:draft?.planTitle||'Ficha TreinoFicha',text:`Ficha de treino — ${draft?.studentName||''}`,url:generatedLink});}
+    try{await navigator.share({title:draft?.planTitle||'Ficha Meu Treino',text:`Ficha de treino — ${draft?.studentName||''}`,url:generatedLink});}
     catch{ /* ignore cancel */ }
   };
 

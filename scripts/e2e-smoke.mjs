@@ -67,7 +67,7 @@ try {
   });
   const questionnaire=await visitor.newPage();questionnaire.on('pageerror',logError);
   await questionnaire.goto(BASE+'/#assessment='+('c'.repeat(64)),{waitUntil:'domcontentloaded'});
-  for(let i=0;i<6;i++)await questionnaire.getByRole('button',{name:'Pular',exact:true}).click();
+  for(let i=0;i<7;i++)await questionnaire.getByRole('button',{name:'Pular',exact:true}).click();
   await questionnaire.getByRole('button',{name:'Sim',exact:true}).click();
   await questionnaire.getByRole('button',{name:'Continuar',exact:true}).click();
   await questionnaire.getByRole('button',{name:/Sim, preciso de orienta/}).click();
@@ -104,25 +104,36 @@ try {
   const app=await logged.newPage();app.on('pageerror',logError);
   await app.goto(BASE,{waitUntil:'domcontentloaded'});
   await app.getByRole('heading',{name:'Vamos montar seu treino?'}).waitFor({timeout:16000});
+  assert.equal(writes.length,0,'Fresh account must not autosave the maintainer sample workout');
   await snapshot(app,'03-onboarding-vazio');
   await app.getByRole('button',{name:/Criar minha ficha/}).click();
   await app.getByRole('button',{name:/Criar treino guiado/}).click();
-  for(let i=0;i<6;i++)await app.getByRole('button',{name:'Pular',exact:true}).click();
-  await app.getByRole('button',{name:'Sim',exact:true}).click();
-  await app.getByRole('button',{name:'Continuar',exact:true}).click();
-  await app.getByRole('button',{name:/Não tenho conhecimento/}).click();
-  await app.getByRole('button',{name:/Ver sugestão/}).click();
-  await app.getByRole('heading',{name:/Revise sua sugestão/}).waitFor();
-  assert.ok(await app.getByRole('button',{name:'Abrir ficha para editar'}).isDisabled());
-  await app.getByRole('checkbox').check();
-  assert.ok(await app.getByRole('button',{name:'Abrir ficha para editar'}).isEnabled());
+  // Real choices: two goals, five days, longer duration, three equipment categories and two focus areas.
+  const wizard=app.getByRole('dialog',{name:'Criar ficha'});
+  const answer=async(...indices)=>{const items=wizard.locator('[role="group"] button');for(const i of indices)await items.nth(i).click();await wizard.getByRole('button',{name:'Continuar',exact:true}).click();};
+  await answer(0,2); // Muscle + cardio
+  await answer(2); // Regular gym-goer
+  await answer(4); // Five days
+  await answer(6); // 120 minutes
+  await answer(0); // Gym
+  await answer(0,1,3); // Machine, cable and dumbbells
+  await answer(1,2); // Back and shoulders
+  await answer(2); // Conditioning
+  await answer(0); // Adult
+  await wizard.locator('[role="group"] button').first().click(); // No reported screening restrictions
+  await wizard.getByRole('button',{name:/Ver sugest/}).click();
+  await wizard.getByRole('heading',{name:/Sua sugest/}).waitFor();
+  assert.ok(await wizard.getByRole('button',{name:'Usar e ajustar ficha'}).isDisabled());
+  assert.ok(await wizard.locator('details').count()>=5);
+  await wizard.getByRole('checkbox').check();
+  assert.ok(await wizard.getByRole('button',{name:'Usar e ajustar ficha'}).isEnabled());
   await snapshot(app,'03b-sugestao-guiada');
-  await app.getByRole('button',{name:'Abrir ficha para editar'}).click();
+  await wizard.getByRole('button',{name:'Usar e ajustar ficha'}).click();
   await app.getByRole('dialog',{name:'Criar ficha'}).waitFor({state:'hidden'});
   await app.getByRole('heading',{name:/Treino A/}).waitFor({timeout:12000});
   await app.waitForFunction(id=>{
     const row=JSON.parse(localStorage.getItem('ficha_user_'+id+'_ficha_diary_snapshot_v10')||'null');
-    return row?.diary?.plan?.splits?.length===3&&row.diary.plan.splits.every(s=>s.exercises.length>=3);
+    return row?.diary?.plan?.splits?.length===5&&row.diary.plan.splits.every(s=>s.exercises.length>=2);
   },ID);
   await snapshot(app,'03c-ficha-guiada-gravada');
   await app.reload({waitUntil:'domcontentloaded'});
