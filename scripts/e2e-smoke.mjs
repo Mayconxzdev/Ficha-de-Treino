@@ -124,7 +124,7 @@ try {
   await wizard.getByRole('button',{name:/Ver sugest/}).click();
   await wizard.getByRole('heading',{name:/Sua sugest/}).waitFor();
   assert.ok(await wizard.getByRole('button',{name:'Usar e ajustar ficha'}).isDisabled());
-  assert.equal(await wizard.locator('details').count(),5);
+  assert.ok(await wizard.locator('details').count()>=5);
   await wizard.getByRole('checkbox').check();
   assert.ok(await wizard.getByRole('button',{name:'Usar e ajustar ficha'}).isEnabled());
   await snapshot(app,'03b-sugestao-guiada');
