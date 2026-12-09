@@ -1,3 +1,4 @@
+import {useCatalogReady} from './useCatalogReady';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import { resolveCatalogVisual } from '../data/exerciseCatalog';
@@ -39,6 +40,7 @@ export function ImportModal({
   const ocrAbort=useRef<AbortController|null>(null);
   useEffect(()=>{if(!isOpen){ocrAbort.current?.abort();setEmbeddedPlan(null);}},[isOpen]);
 
+  const catalogVersion=useCatalogReady(undefined,isOpen);
   const preview = useMemo(() => {
     if (embeddedPlan) {
       const allExercises = embeddedPlan.splits.flatMap((s) => s.exercises);
@@ -54,7 +56,7 @@ export function ImportModal({
       source: fileName ? 'pdf' : 'text',
       sourceFileName: fileName,
     });
-  }, [rawText, fileName, embeddedPlan]);
+  }, [rawText, fileName, embeddedPlan, catalogVersion]);
 
   if (!isOpen) return null;
 

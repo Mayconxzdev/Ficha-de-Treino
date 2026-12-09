@@ -1,20 +1,38 @@
-import { useEffect, useState } from 'react';
-import { Maximize2, Play, Pause } from 'lucide-react';
-interface Props { url:string; name:string; onUnavailable:()=>void; onExpand?:()=>void; }
-export function GymGifStage({url,name,onUnavailable,onExpand}:Props){
-  const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [ready,setReady]=useState(false);
-  const [visible,setVisible]=useState(!document.hidden);
-  useEffect(()=>{const update=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',update);return()=>document.removeEventListener('visibilitychange',update)},[]);
-  useEffect(()=>{if(!playing||!visible||ready)return;const timer=window.setTimeout(onUnavailable,20000);return()=>clearTimeout(timer)},[url,playing,visible,ready,onUnavailable]);
-  return <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white border border-neutral-200 dark:border-neutral-700" data-testid="gym-gif-stage" data-ready={ready}>
-    {playing&&visible?<img src={url} alt={`Demonstração anatômica de ${name}`} referrerPolicy="no-referrer" draggable={false} onLoad={()=>setReady(true)} onError={onUnavailable} className="w-full h-full object-contain pb-9"/>:<button type="button" onClick={()=>setPlaying(true)} className="absolute inset-0 grid place-items-center bg-neutral-100 text-neutral-700"><span className="inline-flex gap-2 items-center"><Play size={18}/>Reproduzir animação</span></button>}
-    {playing&&visible&&!ready&&<p className="absolute top-3 left-3 rounded bg-black/70 text-white text-xs px-2 py-1">Carregando animação…</p>}
-    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/75 px-3 py-2 text-white text-xs">
-      <span>Animação contínua</span><div className="flex items-center gap-2">
-      <button type="button" onClick={()=>{setReady(false);setPlaying(v=>!v)}} aria-label={playing?'Pausar animação':'Reproduzir animação'} className="p-1">{playing?<Pause size={16}/>:<Play size={16}/>}</button>
-      {onExpand&&<button type="button" onClick={onExpand} aria-label="Ampliar animação" className="p-1"><Maximize2 size={16}/></button>}
-      </div>
-    </div>
-  </div>;
+import {useEffect,useRef,useState} from 'react';
+import {Maximize2,Play,Pause,ChevronLeft,ChevronRight} from 'lucide-react';
+
+interface Props {url:string;name:string;onUnavailable:()=>void;onExpand?:()=>void;framesMode?:boolean}
+export function GymGifStage({url,name,onUnavailable,onExpand,framesMode=false}:Props){
+ const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [ready,setReady]=useState(false);
+ const [visible,setVisible]=useState(!document.hidden);
+ const [frames,setFrames]=useState<string[]>([]);
+ const [frame,setFrame]=useState(0);
+ const [framesError,setFramesError]=useState(false);
+ const fail=useRef(onUnavailable);fail.current=onUnavailable;
+ useEffect(()=>{const update=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',update);return()=>document.removeEventListener('visibilitychange',update)},[]);
+ useEffect(()=>{
+   if((!framesMode&&playing)||frames.length)return;
+   const controller=new AbortController();let live=true;
+   setFramesError(false);
+   void import('../utils/gymGifFrames').then(m=>m.decodeGymGif(url,framesMode?6:1,AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]))).then(result=>{if(live){setFrames(result);setFrame(0);setReady(true)}}).catch(()=>{if(live)setFramesError(true)});
+   return()=>{live=false;controller.abort()};
+ },[url,framesMode,playing,frames.length]);
+ useEffect(()=>{if(!framesMode||!playing||!visible||frames.length<2)return;const t=setInterval(()=>setFrame(i=>(i+1)%frames.length),1000);return()=>clearInterval(t)},[framesMode,playing,visible,frames]);
+ useEffect(()=>{if(ready||framesMode||!playing||!visible)return;const t=setTimeout(()=>fail.current(),20000);return()=>clearTimeout(t)},[ready,framesMode,playing,visible,url]);
+ const native=!framesMode&&playing&&visible;
+ const src=native?url:frames[frame%Math.max(1,frames.length)];
+ const move=(step:number)=>{setPlaying(false);setFrame(i=>(i+step+frames.length)%frames.length)};
+ return <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white border border-neutral-200 dark:border-neutral-700" data-testid="gym-gif-stage" data-ready={ready} data-frames={framesMode?frames.length:undefined}>
+ {src?<img src={src} alt={`Demonstração de ${name}`} referrerPolicy="no-referrer" draggable={false} onLoad={()=>setReady(true)} onError={()=>native?fail.current():setFramesError(true)} className="w-full h-full object-contain pb-12"/>:<div className="absolute inset-0 grid place-items-center text-center px-4 text-sm text-neutral-600">{framesError?'Não foi possível carregar as posições.':playing?'Carregando demonstração…':'Animação pausada'}</div>}
+ {!ready&&native&&<div role="status" className="absolute inset-0 bottom-12 grid place-items-center bg-white text-xs text-neutral-600">Carregando demonstração…</div>}
+ {framesMode&&framesError&&<button type="button" onClick={()=>fail.current()} className="absolute top-2 right-2 rounded-lg border bg-white text-neutral-800 p-2 text-xs">Voltar à demonstração</button>}
+ <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/80 px-3 py-1 text-white text-xs">
+ <span>{framesMode?(frames.length? `Posição ${frame+1} de ${frames.length}`:'Posições ilustradas'):'Animação'}</span>
+ <div className="flex items-center gap-1">
+ {framesMode&&frames.length>1&&<button type="button" onClick={()=>move(-1)} aria-label="Posição anterior" className="min-w-10 min-h-10 grid place-items-center"><ChevronLeft size={17}/></button>}
+ <button type="button" onClick={()=>setPlaying(v=>!v)} aria-label={playing?'Pausar animação':'Reproduzir animação'} className="min-w-10 min-h-10 grid place-items-center">{playing?<Pause size={16}/>:<Play size={16}/>}</button>
+ {framesMode&&frames.length>1&&<button type="button" onClick={()=>move(1)} aria-label="Próxima posição" className="min-w-10 min-h-10 grid place-items-center"><ChevronRight size={17}/></button>}
+ {onExpand&&<button type="button" onClick={onExpand} aria-label="Ampliar animação" className="min-w-10 min-h-10 grid place-items-center"><Maximize2 size={16}/></button>}
+ </div></div></div>;
 }

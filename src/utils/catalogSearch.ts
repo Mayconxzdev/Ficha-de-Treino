@@ -240,9 +240,9 @@ export function buildDraftFromTemplate(
   steps: string[];
   tip: string;
 } {
-  const norm = normalizeText(tpl.name);
-  const isCardio = tpl.equipment === 'Esteira' || tpl.equipment === 'Cardio';
-  const isIsometric = /\b(?:prancha|isometr|hollow)\b/.test(norm);
+  const norm = normalizeText(tpl.name+' '+tpl.englishName);
+  const isCardio = (tpl.equipment === 'Esteira' || tpl.equipment === 'Cardio' || /\b(run|treadmill|elliptical)\b/.test(norm)) && !/burpee|polichinelo|pular corda|escalador|jump rope|jumping jack|jack jump|mountain climber|air bike|abdominal bicicleta/.test(norm);
+  const isIsometric = /\b(?:prancha|isometr|hollow|plank|dead hang)\b/.test(norm);
 
   return {
     id: existingId ?? `custom-${tpl.id}-${crypto.randomUUID()}`,

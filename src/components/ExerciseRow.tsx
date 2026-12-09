@@ -1,3 +1,6 @@
+import {useCatalogReady} from './useCatalogReady';
+import {ExerciseThumbnail} from './ExerciseThumbnail';
+import {gymGifUrl} from '../data/gymGifCatalog';
 import {MetricRows} from './MetricRows';
 import { Eye, Pencil } from 'lucide-react';
 import {
@@ -43,6 +46,7 @@ export function ExerciseRow({
   const isAllDone =
     progress.completedSets.length > 0 &&
     completedCount === progress.completedSets.length;
+  useCatalogReady(exercise.templateId);
   const matched = resolveCatalogVisual(exercise);
   const liveImagePaths = matched?.imagePaths;
   const thumbUrls = getExerciseImageUrls(liveImagePaths);
@@ -69,27 +73,7 @@ export function ExerciseRow({
           >
             {/* Compact visual thumbnail */}
             <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200/80 dark:border-zinc-800 shrink-0 flex items-center justify-center bg-stone-100 dark:bg-zinc-900">
-              {thumbUrls ? (
-                <img
-                  src={thumbUrls[0]}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : svgThumbUrl ? (
-                <img
-                  src={svgThumbUrl}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-1.5 invert dark:invert-0"
-                />
-              ) : (
-                <span className="font-mono text-xs font-medium text-stone-500 dark:text-zinc-400 tabular-nums">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-              )}
+              <ExerciseThumbnail photo={thumbUrls?.[0]} gif={gymGifUrl(matched,exercise.equipment)} illustration={svgThumbUrl}/>
             </div>
 
             <div className="min-w-0 flex-1 pt-0.5">

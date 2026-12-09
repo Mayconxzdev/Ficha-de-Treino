@@ -3,6 +3,8 @@ import {measurementGoals,mergeSelections} from './measurementInference';
 import {getPrescription,parseSeconds} from './trainingPrescription';
 import {inferTrainingMethod} from './setTracking';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
+import {cachedExtendedCatalog} from '../data/extendedCatalog';
+import {cachedGymGifCatalog} from '../data/gymGifCatalog';
 import type {
   ExercisePhase,
   ExerciseTemplate,
@@ -283,6 +285,8 @@ export function matchCatalogExercise(rawName: string): ExerciseTemplate | undefi
     }
   }
 
+  const exactExtended=[...cachedGymGifCatalog(),...cachedExtendedCatalog()].filter(t=>(!equipment||isEquipmentCompatible(t,equipment))&&[t.name,t.englishName,...t.aliases].some(n=>normalizeText(n)===norm));
+  if(exactExtended.length===1)return exactExtended[0];
   return bestScore >= 46 ? bestMatch : undefined;
 }
 

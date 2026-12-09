@@ -1,3 +1,4 @@
+import {portugueseGymName} from './gymNamesPt';
 import type { EquipmentType, ExerciseTemplate, MuscleGroup } from '../types/workout';
 
 export const GYM_GIF_BASE = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0';
@@ -12,17 +13,22 @@ export const CURATED_GYM_LINKS: Readonly<Record<string,string>> = {
   'supino-inclinado-barra':'pectorals/barbell-incline-bench-press',
   'supino-reto-halteres':'pectorals/dumbbell-bench-press',
   'supino-inclinado-halteres':'pectorals/dumbbell-incline-bench-press',
+  'paralelas-peito':'pectorals/chest-dip',
+  'remada-baixa':'upper-back/cable-seated-row',
+  'afundo-passada':'glutes/dumbbell-lunge',
+  'pullover-banco':'pectorals/dumbbell-straight-arm-pullover',
+  'manguito-externo':'delts/cable-standing-shoulder-external-rotation',
+  'triceps-coice':'triceps/dumbbell-kickback',
+  'abdominal-polia':'abs/cable-kneeling-crunch',
   'supino-declinado':'pectorals/barbell-decline-bench-press',
-  'supino-maquina':'pectorals/lever-chest-press',
+  'supino-maquina':'pectorals/lever-chest-press-0577',
   'crucifixo-maquina':'pectorals/lever-seated-fly',
   'crucifixo-halteres':'pectorals/dumbbell-fly',
   'flexao-bracos':'pectorals/push-up',
   'desenvolvimento-halteres':'delts/dumbbell-seated-shoulder-press',
-  'desenvolvimento-maquina':'delts/lever-shoulder-press',
+  'desenvolvimento-maquina':'delts/lever-shoulder-press-v-2',
   'desenvolvimento-arnold':'delts/dumbbell-arnold-press',
   'elevacao-lateral':'delts/dumbbell-lateral-raise',
-  'elevacao-frontal':'delts/dumbbell-front-raise',
-  'elevacao-lateral-polia':'delts/cable-lateral-raise',
   'voador-inverso':'delts/lever-seated-reverse-fly',
   'puxada-triangulo':'lats/cable-lateral-pulldown-with-v-bar',
   'puxada-aberta':'lats/cable-bar-lateral-pulldown',
@@ -82,14 +88,14 @@ let byTemplate = new Map<string, ExerciseTemplate>();
 let pending: Promise<ExerciseTemplate[]> | null = null;
 const normalized = (value:string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const equipment = (r:Row) => r.e as EquipmentType;
-const toTemplate = (r:Row):ExerciseTemplate => ({
-  id: GYM_GIF_PREFIX+r.id, name:r.p || r.n, englishName:r.n,
-  aliases:[...new Set([r.n,r.s??'',r.id.split('/')[1].replace(/-/g,' ')].filter(Boolean))],
+const toTemplate = (r:Row):ExerciseTemplate => {const localized=portugueseGymName(r.s,r.n);return ({
+  id: GYM_GIF_PREFIX+r.id, name:r.p || localized.display, englishName:r.n,
+  aliases:[...new Set([r.n,r.s??'',localized.alias,r.id.split('/')[1].replace(/-/g,' ')].filter(Boolean))],
   equipment:equipment(r),primaryMuscles:r.m?[r.m as MuscleGroup]:[],secondaryMuscles:[],
   ...(r.f && r.f.length>=2?{imagePaths:r.f as [string,string,...string[]]}:{}),
-  steps:['Ajuste a posição e o equipamento conforme a demonstração.','Execute o movimento de forma controlada e dentro da amplitude confortável.','Retorne com controle, seguindo as orientações do seu treinador.'],
-  tip:'Demonstração do catálogo ExerciseGymGifsDB. Confira a variação, a pegada e o equipamento.',
-});
+  steps:[],
+  tip:'',
+});};
 export async function loadGymGifCatalog():Promise<ExerciseTemplate[]> {
   if(templates.length)return templates;
   if(pending)return pending;
@@ -102,6 +108,7 @@ export async function loadGymGifCatalog():Promise<ExerciseTemplate[]> {
   }).finally(()=>{pending=null});
   return pending;
 }
+export function cachedGymGifCatalog():readonly ExerciseTemplate[]{return templates;}
 export function cachedGymGifTemplate(id?:string):ExerciseTemplate|undefined {return id?byTemplate.get(id):undefined}
 export function gymGifSourceId(template:ExerciseTemplate, actualEquipment?:EquipmentType):string|null {
   const eq=actualEquipment??template.equipment;

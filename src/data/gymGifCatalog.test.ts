@@ -44,3 +44,13 @@ test('curated crosswalk only links to existing source identities; exact close-gr
   assert.equal(gymGifUrl(resolveCatalogVisual(custom)),null);
   assert.equal(gymGifUrl(resolveCatalogVisual({...custom,templateId:'gymgif:abs/../../fake',equipment:'Peso corporal'})),null);
 });
+
+test('machine shoulder press uses seated machine and dumbbell goblet never shows kettlebell photos',async()=>{
+ await loadGymGifCatalog();
+ const base={id:'qa',name:'QA',sets:3,reps:'10',restSeconds:60};
+ const shoulder=resolveCatalogVisual({...base,templateId:'desenvolvimento-maquina',equipment:'Máquina'});
+ assert.match(gymGifUrl(shoulder,'Máquina')!,/lever-shoulder-press-v-2\.gif$/);
+ const goblet=resolveCatalogVisual({...base,templateId:'agachamento-goblet',equipment:'Halteres'});
+ assert.equal(goblet?.imagePaths,undefined);
+ assert.match(gymGifUrl(goblet,'Halteres')!,/dumbbell-goblet-squat\.gif$/);
+});

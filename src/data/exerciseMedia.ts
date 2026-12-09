@@ -120,7 +120,6 @@ const CURATED_WORKOUT_GUIDE_SLUGS: ReadonlyArray<[string, string, EquipmentType]
   ['desenvolvimento-arnold', 'arnold-press', 'Halteres'],
   ['rosca-direta-w', 'ez-bar-curl', 'Barra W'],
   ['supino-declinado', 'decline-bench-press', 'Barra'],
-  ['elevacao-lateral-polia', 'cable-lateral-raise', 'Polia'],
   ['voador-inverso', 'reverse-pec-deck', 'Máquina'],
   ['triceps-coice', 'tricep-kickback', 'Halteres'],
   ['triceps-banco', 'bench-dip', 'Peso corporal'],
@@ -232,14 +231,14 @@ export function resolveExerciseAnimation(
     if (asset && asset.kind === 'anatomical' && asset.equipment === (exercise.equipment ?? matched.equipment)) return asset;
   }
 
-  if (dynamicIndex && exercise.equipment && matched?.id.startsWith(EXTENDED_PREFIX)) {
+  if (dynamicIndex && exercise.equipment && (matched?.id.startsWith(EXTENDED_PREFIX)||matched?.id.startsWith('gymgif:'))) {
     const extendedMatch = exercise.templateId
       ? cachedExtendedCatalog().find((item) => item.id === exercise.templateId)
       : undefined;
     const idFallback = exercise.templateId?.startsWith(EXTENDED_PREFIX)
       ? exercise.templateId.slice(EXTENDED_PREFIX.length).replace(/[_-]+/g, ' ')
       : undefined;
-    const candidateNames = [extendedMatch?.englishName, idFallback].filter(
+    const candidateNames = [matched?.englishName, extendedMatch?.englishName, idFallback].filter(
       (value): value is string => typeof value === 'string' && value.trim().length > 0
     );
     for (const candidate of candidateNames) {

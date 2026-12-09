@@ -37,10 +37,11 @@ export function parseSeconds(raw:string):number|undefined{
 export function getPrescription(ex:WorkoutExercise){
  const p=validPrescription(ex.prescription)?ex.prescription??{}:{},method=inferTrainingMethod(ex);
  const text=normalize([ex.name,ex.templateId,ex.reps,ex.prescriptionLabel,ex.plainSubtitle,ex.notes,ex.restLabel,ex.methodNotes].join(' '));
- const movement=normalize([ex.name,ex.templateId,ex.equipment==='Esteira'?'esteira':''].join(' '));
- const cardio=(ex.equipment==='Cardio'&&!/burpee|polichinelo|pular corda|escalador|jump rope/.test(movement))||/corrida|caminhada|esteira|bicicleta|ergometrica|\bbike\b|eliptico|escada|stairmaster|spinning|remo ergometrico|ergometro|cardio/.test(movement);
+ const movement=normalize([ex.name,ex.templateId?.startsWith('gymgif:')?ex.templateId.split('/').at(-1):ex.templateId,ex.equipment==='Esteira'?'esteira':''].join(' ')).replace(/[-_]/g,' ');
+ const isRepConditioning=/burpee|polichinelo|pular corda|escalador|jump rope|jumping jack|jack jump|mountain climber|air bike|abdominal bicicleta/.test(movement);
+ const cardio=!isRepConditioning&&(ex.equipment==='Cardio'||ex.equipment==='Esteira'||/corrida|caminhada|esteira|bicicleta|ergometrica|\bbike\b|eliptico|escada|stairmaster|spinning|remo ergometrico|ergometro|\bcardio\b|\brun\b|treadmill|elliptical/.test(movement));
  const assisted=/graviton|assistid[oa]|assistencia/.test(movement);
- const explicitLoad=Boolean(ex.prescribedLoad?.match(/\d\s*kg/i)||ex.weightKg?.trim()||/\b\d+(?:[.,]\d+)?\s*kg\b|\blastro\b|\bcom peso\b/.test(text));
+ const explicitLoad=Boolean(ex.prescribedLoad?.match(/\d\s*kg/i)||ex.weightKg?.trim()||/\bweighted\b|\blastread[oa]\b/.test(movement)||/\b\d+(?:[.,]\d+)?\s*kg\b|\blastro\b|\bcom peso\b/.test(text));
  const resistanceEquipment=['Barra','Halteres','Máquina','Polia','Barra W','Barra H','Barra T','Smith','Kettlebell'].includes(ex.equipment??'');
  const knownNoLoad=!explicitLoad&&(ex.hideWeightInput||['Peso corporal','Bastão','Esteira','Cardio'].includes(ex.equipment??'')||(!resistanceEquipment&&/mobilidade|alongamento|prancha|pendurada|abdominal|flexao de bracos|burpee|polichinelo|pular corda/.test(movement)));
  const work=bounded(p.workSeconds,1)??parseSeconds(ex.reps);

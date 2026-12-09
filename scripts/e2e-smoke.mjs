@@ -324,6 +324,56 @@ try {
   await delay(200);
   await snapshot(app,'19-desktop-dark');
 
+  // Audit every personal-area menu and exact movement media in actual browser UI.
+  await app.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
+  const eu=app.getByRole('dialog',{name:'Área pessoal Eu'});
+  for(const [i,name] of ['Medidas e fotos','Minha ficha','Instalar aplicativo','Preferências'].entries()){
+    await eu.getByRole('button',{name:new RegExp(name)}).click();
+    await eu.getByRole('button',{name:'Voltar para Eu'}).waitFor();
+    await snapshot(app,'20-eu-'+i);
+    await eu.getByRole('button',{name:'Voltar para Eu'}).click();
+  }
+  await eu.getByRole('button',{name:'Fechar área pessoal'}).click();
+  // Optional inputs remain collapsible even after a value was entered.
+  await hiit.getByRole('button',{name:'Ocultar métricas opcionais'}).click();
+  assert.equal(await hiit.getByRole('textbox',{name:/distância em km/}).count(),0);
+  await hiit.getByRole('button',{name:/Registrar métricas opcionais/}).click();
+  assert.equal(await hiit.getByRole('textbox',{name:/1ª série, distância em km/}).inputValue(),'0.14');
+  async function addCatalog(query,id){
+    await app.getByRole('button',{name:'Exercício',exact:true}).click();
+    const dialog=app.getByRole('dialog',{name:/Adicionar ao/});
+    await dialog.getByRole('combobox',{name:/Buscar exercício/}).fill(query);
+    await dialog.locator('[id="picker-opt-'+id+'"]').click();
+    await dialog.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
+  }
+  await addCatalog('desenvolvimento máquina','desenvolvimento-maquina');
+  await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click();
+  let stage=app.getByTestId('visual-stage').last();
+  await stage.getByTestId('gym-gif-stage').locator('img').waitFor({timeout:25000});
+  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/lever-shoulder-press-v-2\.gif$/);
+  await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
+  await stage.getByTestId('photo-stage').waitFor();
+  await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="photo-stage"] img')).every(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
+  await snapshot(app,'21-fotos-exatas-desktop');
+  await addCatalog('burpee','burpee');
+  await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
+  stage=app.getByTestId('visual-stage').last();
+  await stage.getByRole('button',{name:'Posições ilustradas',exact:true}).click();
+  await stage.locator('[data-testid="gym-gif-stage"][data-ready="true"]').waitFor({timeout:30000});
+  const frameCount=Number(await stage.getByTestId('gym-gif-stage').getAttribute('data-frames'));
+  assert.ok(frameCount>=2);
+  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/^data:image\/jpeg/);
+  await stage.getByRole('button',{name:'Próxima posição'}).click();
+  await snapshot(app,'22-posicoes-ilustradas-desktop');
+  await app.setViewportSize({width:390,height:844});
+  await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
+  await app.getByRole('button',{name:'Fechar detalhes do exercício'}).waitFor();
+  await app.getByTestId('gym-gif-stage').last().locator('img').waitFor({timeout:25000});
+  await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="gym-gif-stage"] img')).some(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
+  await snapshot(app,'23-demonstracao-mobile');
+  await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
+  assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=392);
+  console.log('QA ampliado: menu Eu, campos opcionais, GIF exato, foto, posições e detalhes móveis.');
   if(errors.length)throw new Error(`Erros de página: ${errors.slice(0,4).join(' | ')}`);
   console.log('QA OK: login, viewer revogado, onboarding, ficha manual, série finalizada, carga anterior, IndexedDB e reload offline, exportação cifrada, OCR local, convite preservando histórico, HIIT simplificado, Tabata, pirâmide, edição de técnica, PDF A4 e responsividade claro/escuro.');
 }finally{await browser.close();}

@@ -19,7 +19,7 @@ interface Props {
 const inputClass = metricInputClass;
 export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}: Props) {
   const [expanded, setExpanded] = useState(false);
-  const [showOptionalMetrics, setShowOptionalMetrics] = useState(false);
+  const [showOptionalMetrics, setShowOptionalMetrics] = useState<boolean|null>(null);
   const method = inferTrainingMethod(exercise);
   const prescription=getPrescription(exercise);
   const entries=useMemo(()=>getSetEntries(progress,exercise),[progress,exercise]);
@@ -91,16 +91,16 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
         </div>
         <button
           type="button"
-          onClick={()=>setShowOptionalMetrics(v=>!v)}
-          aria-expanded={showOptionalMetrics || hasEnteredOptionalMetrics}
+          onClick={()=>setShowOptionalMetrics(v=>!(v ?? hasEnteredOptionalMetrics))}
+          aria-expanded={(showOptionalMetrics ?? hasEnteredOptionalMetrics)}
           className="inline-flex items-center gap-1 text-xs font-medium text-neutral-800 dark:text-neutral-200 min-h-9"
         >
-          {(showOptionalMetrics || hasEnteredOptionalMetrics)?<ChevronUp size={14}/>:<ChevronDown size={14}/>}
-          {(showOptionalMetrics || hasEnteredOptionalMetrics)
+          {((showOptionalMetrics ?? hasEnteredOptionalMetrics))?<ChevronUp size={14}/>:<ChevronDown size={14}/>}
+          {((showOptionalMetrics ?? hasEnteredOptionalMetrics))
             ? 'Ocultar métricas opcionais'
             : `Registrar métricas opcionais (${resolveFields(exercise,0).map(f=>f.label.toLowerCase()).join(', ')})`}
         </button>
-        {(showOptionalMetrics || hasEnteredOptionalMetrics) && (
+        {((showOptionalMetrics ?? hasEnteredOptionalMetrics)) && (
           <MetricRows exercise={exercise} entries={entries} previous={previous} onSetChange={onSetChange} onToggleSet={onToggleSet}/>
         )}
       </div>

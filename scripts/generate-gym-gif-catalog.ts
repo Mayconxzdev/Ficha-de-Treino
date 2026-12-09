@@ -39,6 +39,7 @@ for(const x of en.exercises){
 assert.equal(seen.size,paths.size);
 await mkdir('src/data/generated',{recursive:true});
 await writeFile('src/data/generated/gymGifCatalog.json',JSON.stringify(rows)+'\n');
+await writeFile('src/data/generated/photoCatalog.json',JSON.stringify(photos)+'\n');
 const matches=rows.filter(x=>x.f);console.log(JSON.stringify({entries:rows.length,uniqueFiles:seen.size,exactPhotoPairs:matches.length,translated:rows.filter(x=>x.p).length,groups:new Set(en.exercises.map((x:any)=>x.muscle)).size,tree:tree.sha}));
 console.log('curated exact links:',JSON.stringify(rows.filter(x=>x.k&&!x.k.startsWith('open:')).map(x=>[x.k,x.id])));
 console.log('photo sources',photos.length);

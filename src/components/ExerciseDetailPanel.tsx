@@ -1,3 +1,4 @@
+import {useCatalogReady} from './useCatalogReady';
 import { useMemo, useState } from 'react';
 import { Timer, Trash2, X, Pencil, ArrowUp, ArrowDown } from 'lucide-react';
 import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
@@ -41,6 +42,7 @@ export function ExerciseDetailPanel({
 }: ExerciseDetailPanelProps) {
   const [viewMode, setViewMode] = useState<'execution' | 'anatomy'>('execution');
 
+  useCatalogReady(exercise.templateId);
   const verifiedTemplate = resolveCatalogVisual(exercise);
   const identityTemplate = verifiedTemplate ?? resolveCatalogIdentity(exercise);
   // Media remains locked to exact/compatible equipment, while known anatomical muscles persist honestly.
@@ -49,10 +51,9 @@ export function ExerciseDetailPanel({
   );
   const primaryMuscles = verifiedTemplate?.primaryMuscles ?? (exercise.primaryMuscles?.length ? exercise.primaryMuscles : identityTemplate?.primaryMuscles);
   const secondaryMuscles = verifiedTemplate?.secondaryMuscles ?? (exercise.secondaryMuscles?.length ? exercise.secondaryMuscles : identityTemplate?.secondaryMuscles);
-  const steps = !allowsInstructions
-    ? (exercise.steps?.filter(Boolean).length ? exercise.steps : undefined)
-    : (exercise.steps?.filter(Boolean).length ? exercise.steps : (verifiedTemplate ?? identityTemplate)?.steps);
-  const attentionTip = allowsInstructions ? (exercise.tip || (verifiedTemplate ?? identityTemplate)?.tip) : exercise.tip;
+  const steps = allowsInstructions ? (verifiedTemplate?.steps.length ? verifiedTemplate.steps : exercise.steps?.filter(Boolean).length ? exercise.steps : identityTemplate?.steps) : undefined;
+  const rawTip = allowsInstructions ? ((verifiedTemplate ?? identityTemplate)?.tip || exercise.tip) : undefined;
+  const attentionTip = rawTip && !/^(Fonte:|Demonstração do catálogo)/i.test(rawTip) ? rawTip : undefined;
   const primaryLabel = primaryMuscles?.map((m) => MUSCLE_LABELS_PT[m]).join(', ');
 
   const prescriptionDisplay =
@@ -227,21 +228,21 @@ export function ExerciseDetailPanel({
           </details>
         )}
 
-        <div className={`grid gap-3 pt-1 ${exercise.prescribedLoad ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {(viewMode==='execution'||exercise.prescribedLoad)&&<div className={`grid gap-3 pt-1 ${exercise.prescribedLoad && viewMode==='execution' ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {exercise.prescribedLoad && <div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3.5 py-2.5">
             <span className="block text-xs text-neutral-500 dark:text-neutral-400">Orientação de carga/ritmo</span>
             <p className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">{exercise.prescribedLoad}</p>
           </div>}
 
-          <div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3.5 py-2.5">
+          {viewMode==='execution'&&primaryLabel&&<div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3.5 py-2.5">
             <span className="block text-xs text-neutral-500 dark:text-neutral-400">
               Alvo principal
             </span>
             <p className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
               {primaryLabel || 'Não informado'}
             </p>
-          </div>
-        </div>
+          </div>}
+        </div>}
 
         {/* Execution Steps */}
         {steps && steps.length > 0 ? (
@@ -262,12 +263,12 @@ export function ExerciseDetailPanel({
           </div>
         ) : (
           <p className="text-xs text-neutral-500 dark:text-neutral-400 border-t border-neutral-200 dark:border-[#303030] pt-3">
-            Esta variação ainda não possui instruções de execução verificadas. Confirme o movimento com quem prescreveu sua ficha.
+            Confira a demonstração e siga a orientação da sua ficha.
           </p>
         )}
 
         {/* Rhythm, Personal Trainer Note & Execution Tip */}
-        {(exercise.notes || attentionTip || practicalGuide.rhythmCue) && (
+        {(exercise.notes || attentionTip || (exercise.prescription?.tempo && practicalGuide.rhythmCue)) && (
           <div className="space-y-2 pt-3 border-t border-neutral-200 dark:border-[#303030] text-sm">
             {exercise.notes && (
               <p className="text-neutral-800 dark:text-neutral-200">
@@ -285,7 +286,7 @@ export function ExerciseDetailPanel({
                 {attentionTip}
               </p>
             )}
-            {practicalGuide.rhythmCue && (
+            {exercise.prescription?.tempo && practicalGuide.rhythmCue && (
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 {practicalGuide.rhythmCue}
               </p>

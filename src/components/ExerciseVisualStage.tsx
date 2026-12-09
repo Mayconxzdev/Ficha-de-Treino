@@ -1,3 +1,4 @@
+import {useCatalogReady} from './useCatalogReady';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveContinuousMotion } from '../data/exerciseMotion';
 import { gymGifUrl,loadGymGifCatalog,GYM_GIF_SOURCE } from '../data/gymGifCatalog';
@@ -24,7 +25,7 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Unified visual stage supporting rights-cleared anatomical animations ("Animação")
+/** Unified visual stage supporting source-attributed anatomical animations ("Animação")
  * and verified step-by-step photographs ("Passo a passo").
  */
 export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
@@ -32,6 +33,7 @@ export function ExerciseVisualStage({ exercise }: ExerciseVisualStageProps) {
 }
 
 function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
+  useCatalogReady(exercise.templateId);
   const [, refreshGymCatalog] = useState(0);
   const [gifFailed,setGifFailed] = useState(false);
   const matched = resolveCatalogVisual(exercise);
@@ -48,7 +50,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const photoUrls = getExerciseImageUrls(matched?.imagePaths);
   const photosKey = photoUrls?.join('|') ?? '';
 
-  const [mode, setMode] = useState<'animation' | 'photos' | 'motion' | 'gif'>(gif ? 'gif' : motionId ? 'motion' : 'animation');
+  const [mode, setMode] = useState<'animation' | 'photos' | 'motion' | 'gif' | 'frames'>(gif ? 'gif' : motionId ? 'motion' : 'animation');
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(() => !prefersReducedMotion());
@@ -76,7 +78,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const isStill = total <= 1;
   const index = total ? frameIndex % total : 0;
   const hasVideo = Boolean(videoAsset && !videoFailed);
-  const effectiveMode = mode === 'photos' && total ? 'photos' : hasGif ? 'gif' : hasMotion ? 'motion' : mode === 'animation' && hasVideo ? 'animation' : total ? 'photos' : hasVideo ? 'animation' : 'photos';
+  const effectiveMode = mode === 'frames' && hasGif ? 'frames' : mode === 'photos' && total ? 'photos' : hasGif ? 'gif' : hasMotion ? 'motion' : mode === 'animation' && hasVideo ? 'animation' : total ? 'photos' : hasVideo ? 'animation' : 'photos';
 
   useEffect(() => {
     setDynamicAnimation(null);
@@ -431,7 +433,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
       </div>
     ) : null;
 
-  const renderGif = (lightbox = false) => gif ? <GymGifStage url={gif} name={exercise.name} onUnavailable={()=>{setGifFailed(true);setMode(motionId?'motion':'animation')}} onExpand={lightbox?undefined:()=>setExpanded(true)} /> : null;
+  const renderGif = (lightbox = false) => gif ? <GymGifStage key={effectiveMode} framesMode={effectiveMode==='frames'} url={gif} name={exercise.name} onUnavailable={()=>{if(effectiveMode==='frames'){setMode('gif');return;}setGifFailed(true);setMode(motionId?'motion':'animation')}} onExpand={lightbox?undefined:()=>setExpanded(true)} /> : null;
 
   const renderMotion = (lightbox = false) => motionId ? (
     <Suspense fallback={<div className="aspect-[4/3] rounded-xl bg-neutral-100 dark:bg-neutral-900 grid place-items-center text-xs">Carregando demonstração 3D…</div>}>
@@ -441,7 +443,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
 
   return (
     <div className="space-y-2.5" data-testid="visual-stage" data-mode={effectiveMode}>
-      {(hasGif || hasMotion || hasVideo) && total > 0 && (
+      {((hasGif || hasMotion || hasVideo) && total > 0 || hasGif) && (
         <div
           className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030]"
           role="group"
@@ -450,9 +452,9 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           <button
             type="button"
             onClick={() => setMode(hasGif?'gif':hasMotion ? 'motion' : 'animation')}
-            aria-pressed={effectiveMode !== 'photos'}
+            aria-pressed={effectiveMode !== 'photos' && effectiveMode !== 'frames'}
             className={`min-h-10 px-2 rounded-lg text-xs font-medium transition-colors ${
-              effectiveMode !== 'photos'
+              effectiveMode !== 'photos' && effectiveMode !== 'frames'
                 ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950'
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
             }`}
@@ -461,20 +463,20 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           </button>
           <button
             type="button"
-            onClick={() => setMode('photos')}
-            aria-pressed={effectiveMode === 'photos'}
+            onClick={() => setMode(total?'photos':'frames')}
+            aria-pressed={effectiveMode === 'photos' || effectiveMode === 'frames'}
             className={`min-h-10 px-2 rounded-lg text-xs font-medium transition-colors ${
-              effectiveMode === 'photos'
+              effectiveMode === 'photos' || effectiveMode === 'frames'
                 ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950'
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
             }`}
           >
-            Passo a passo
+            {total?'Passo a passo':'Posições ilustradas'}
           </button>
         </div>
       )}
 
-      {effectiveMode === 'gif' && hasGif ? (expanded?<div className="aspect-[4/3]"/>:renderGif()) : effectiveMode === 'motion' && hasMotion ? (
+      {(effectiveMode === 'gif' || effectiveMode === 'frames') && hasGif ? (expanded?<div className="aspect-[4/3]"/>:renderGif()) : effectiveMode === 'motion' && hasMotion ? (
         expanded ? <div className="aspect-[4/3]" /> : renderMotion()
       ) : effectiveMode === 'animation' && hasVideo ? (
         renderVideoStage(false)
@@ -517,8 +519,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
       {(matched || videoAsset || hasMotion || hasGif) && (
         <details className="text-[11px] text-neutral-500 dark:text-neutral-400">
           <summary className="cursor-pointer hover:text-neutral-800 dark:hover:text-neutral-200">
-            Créditos e conferência da variação ({matched?.name ?? exercise.name} ·{' '}
-            {matched?.equipment ?? exercise.equipment ?? 'Livre'})
+            Créditos das demonstrações
           </summary>
           <div className="mt-1.5 space-y-1 pl-2 border-l border-neutral-200 dark:border-[#303030]">
             <p>Confira se máquina, pegada e ângulo correspondem à sua prescrição.</p>
@@ -567,7 +568,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {effectiveMode === 'gif' && hasGif ? renderGif(true) : effectiveMode === 'motion' && hasMotion ? renderMotion(true) : effectiveMode === 'animation' && hasVideo ? renderVideoStage(true) : renderPhotoStage(true)}
+            {(effectiveMode === 'gif' || effectiveMode === 'frames') && hasGif ? renderGif(true) : effectiveMode === 'motion' && hasMotion ? renderMotion(true) : effectiveMode === 'animation' && hasVideo ? renderVideoStage(true) : renderPhotoStage(true)}
           </div>
         </div>
       )}

@@ -102,3 +102,8 @@ test('ficha de referência: HIIT e Tabata habilitam execução guiada com etapas
  assert.equal(intervalSchedule(tabata).filter(s=>s.kind==='work').length,8);
  assert.equal(intervalSchedule(tabata).filter(s=>s.kind==='recovery').length,8);
 });
+
+test('catalog conditioning exercises do not get endurance inputs merely from their source category',()=>{
+ assert.equal(getPrescription(make({name:'Burpee',templateId:'gymgif:cardio/burpee',equipment:'Peso corporal'})).metric,'reps');
+ assert.equal(getPrescription(make({name:'Air Bike',templateId:'gymgif:abs/air-bike',equipment:'Peso corporal'})).metric,'reps');
+});

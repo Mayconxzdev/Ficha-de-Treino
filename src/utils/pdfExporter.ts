@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { WorkoutExercise, WorkoutPlan, WorkoutSplit } from '../types/workout';
+import {loadExtendedCatalog} from '../data/extendedCatalog';
 import { getExerciseImageUrls, resolveCatalogVisual } from '../data/exerciseCatalog';
 import { fieldCaption, goalText, resolveFields } from './exerciseMetrics';
 import { durationLabel, getPrescription, prescriptionHeadline, recoveryHeadline } from './trainingPrescription';
@@ -131,6 +132,7 @@ async function fetchImageDataUrl(url: string): Promise<LoadedThumb | null> {
 }
 
 async function preloadThumbnails(plan: WorkoutPlan): Promise<Map<string, LoadedThumb>> {
+  await loadExtendedCatalog().catch(()=>{});
   const entries = new Map<string, LoadedThumb>();
   const urls = new Map<string, string>();
   for (const split of plan.splits) {
@@ -140,12 +142,10 @@ async function preloadThumbnails(plan: WorkoutPlan): Promise<Map<string, LoadedT
       if (url && !urls.has(url)) urls.set(url, url);
     }
   }
-  const results = await Promise.all(
-    [...urls.keys()].slice(0, 40).map(async (url) => [url, await fetchImageDataUrl(url)] as const)
-  );
-  for (const [url, thumb] of results) {
-    if (thumb) entries.set(url, thumb);
-  }
+  const pending=[...urls.keys()];
+  let cursor=0;
+  async function worker(){while(cursor<pending.length){const url=pending[cursor++];const thumb=await fetchImageDataUrl(url);if(thumb)entries.set(url,thumb);}}
+  await Promise.all(Array.from({length:Math.min(6,pending.length)},worker));
   return entries;
 }
 

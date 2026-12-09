@@ -236,7 +236,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'elevacao-frontal',
     name: 'Elevação frontal',
     englishName: 'Front Dumbbell Raise',
-    aliases: ['elevacao frontal', 'frontal halter', 'frontal anilha', 'frontal polia'],
+    aliases: ['elevacao frontal', 'frontal halter', 'elevacao frontal com halteres'],
     equipment: 'Halteres',
     primaryMuscles: ['shoulders'],
     secondaryMuscles: ['chest'],
@@ -427,7 +427,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'remada-baixa',
     name: 'Remada baixa (Triângulo)',
     englishName: 'Seated Cable Rows',
-    aliases: ['remada baixa', 'remada sentada', 'remada polia', 'remada triangulo', 'remada maquina', 'remada articulada'],
+    aliases: ['remada baixa', 'remada sentada', 'remada polia', 'remada triangulo', 'remada baixa maquina'],
     equipment: 'Polia',
     compatibleEquipment: ['Máquina'],
     primaryMuscles: ['middle_back'],
@@ -564,7 +564,6 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     englishName: 'Preacher Curl',
     aliases: ['rosca scott', 'scott', 'scott barra', 'scott barra w', 'scott hbw', 'preacher curl'],
     equipment: 'Barra W',
-    compatibleEquipment: ['Barra'],
     primaryMuscles: ['biceps'],
     secondaryMuscles: ['forearms'],
     imagePaths: ['Preacher_Curl/0.jpg', 'Preacher_Curl/1.jpg'],
@@ -1835,7 +1834,9 @@ export function resolveCatalogIdentity(
 
 /** Restrict visual media to the exercise selected from the verified, equipment-specific catalog. */
 export function resolveCatalogVisual(exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>) : ExerciseTemplate | null {
-  const selected = findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
+  const selected = (exercise.templateId==='rosca-scott'&&exercise.equipment==='Barra H'?findCatalogExerciseById('rosca-scott-barra-h'):findCatalogExerciseById(exercise.templateId)) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
   if (!selected || !isEquipmentCompatible(selected, exercise.equipment)) return null;
+  // The original goblet photographs show a kettlebell, not a dumbbell.
+  if (selected.id==='agachamento-goblet' && exercise.equipment==='Halteres') return {...selected,imagePaths:undefined};
   return selected;
 }

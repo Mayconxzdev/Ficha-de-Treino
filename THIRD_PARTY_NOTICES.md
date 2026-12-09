@@ -37,3 +37,8 @@ novas demonstrações depois de revisão da variação e da procedência.
 - Modelo por.traineddata: distribuído por @tesseract.js-data/por; consulte a licença do pacote e origem dos modelos Tesseract. https://github.com/naptha/tessdata — https://github.com/tesseract-ocr/tessdata_best
 - PDF.js: Apache-2.0. https://github.com/mozilla/pdf.js
 - Os assets OCR são gerados de pacotes fixados no lockfile; as licenças do motor acompanham a distribuição. O processamento não envia o PDF a serviços externos.
+
+## Decodificação sob demanda
+
+- gifuct-js 2.1.2: MIT, decodificador de GIF. https://github.com/matt-way/gifuct-js
+- Extrair um quadro para miniatura ou posições ilustradas não altera os direitos da mídia de origem.
