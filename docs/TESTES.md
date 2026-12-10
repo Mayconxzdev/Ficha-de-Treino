@@ -67,3 +67,26 @@ npm run qa:lab
 ```
 
 O smoke testa, além da criação/uso da ficha: fotografias autênticas, duas imagens locais do mesmo exercício, pausa/recarregamento offline com mídia armazenada, posição mantida verdadeira, movimento dinâmico com apenas uma pose nítida e versões de 390px. Nenhuma fixture usa usuários reais ou o Supabase de produção. Os resultados ficam em `artifacts/` e não devem ser commitados. Consulte [o inventário V18](CATALOGO_VISUAL_V18.md).
+
+## V18.1 — Verificação integral de cada demonstração (10/12/2026)
+
+O [relatório de QA visual](QA_INTEGRAL_DEMONSTRACOES_V18_1.md) cobre **2.227 entradas** e impede que um exercício fique vazio quando a fonte exata oferece imagens. Uma mesma modalidade pode estar presente em dois catálogos e, portanto, ser contada duas vezes no inventário de entradas.
+
+Além dos testes normais, executar:
+
+```powershell
+python scripts/qa-stage-media.py
+python scripts/qa-gif-posters.py
+python scripts/qa-photo-media.py
+python scripts/qa-anatomical-media.py
+node scripts/audit-gif-decode.mjs
+npm run dev -- --host 127.0.0.1 --port 4179
+# Em outro terminal, navegador Edge instalado:
+$env:TF_QA_BASE='http://127.0.0.1:4179'
+$env:PLAYWRIGHT_CHANNEL='msedge'
+npm run qa:browser-catalog
+```
+
+Os inventários locais usam SHA-256, decodificação real e caminhos fechados. `src/data/exhaustiveDemonstration.test.ts` verifica os 2.227 IDs por identidade/equipamento, os 1.596 links fotográficos fixados, os dois novos esquemas e os três casos com pares originais fotográficos idênticos. A CI rejeita arquivos ausentes/orfãos no catálogo. O teste de navegador exige `img.decode()` de cada exercício. As imagens anatômicas e fotográficas só entram no cache conforme a pessoa as abre (não são pré-baixadas integralmente).
+
+`qa-catalog.html` e `src/qa/CatalogAuditHarness.tsx` são harness de desenvolvimento; o build de produção padrão publica apenas o aplicativo, não a página de QA.

@@ -76,7 +76,8 @@ test('local poster paths are constrained to the known GIF host and source paths'
 test('PT-BR source names distinguish exact equipment and neutral-grip variants',async()=>{
  const {default:names}=await import('./generated/gymNamesPt.json');
  const dictionary=names as Record<string,string>;
- assert.equal(new Set(Object.values(dictionary)).size,Object.keys(dictionary).length,'No two independent GIF IDs should be indistinguishable in the exercise picker');
+ const normalize=(name:string)=>name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ assert.equal(new Set(Object.values(dictionary).map(normalize)).size,Object.keys(dictionary).length,'No two exercise variants should have identical PT-BR search names, ignoring case and accents');
  const incline='pectorals/dumbbell-incline-one-arm-press-on-exercise-ball';
  const neutral='triceps/dumbbell-incline-one-arm-hammer-press-on-exercise-ball';
  assert.notEqual(dictionary[incline],dictionary[neutral]);

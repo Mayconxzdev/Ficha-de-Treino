@@ -4,6 +4,7 @@ import { ArrowLeftRight, ChevronDown, ChevronUp } from 'lucide-react';
 import {ExerciseThumbnail} from './ExerciseThumbnail';
 import {gymGifUrl} from '../data/gymGifCatalog';
 import { resolveCatalogVisual, getExerciseImageUrls } from '../data/exerciseCatalog';
+import {manualSchematicFrames} from '../data/manualIllustrations';
 import type { EquipmentType, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { getPrescription } from '../utils/trainingPrescription';
@@ -114,7 +115,7 @@ export function ExerciseConfigForm({
       <div className="rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#1C1C1C] p-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-12 h-12 rounded-xl overflow-hidden border border-neutral-200 dark:border-[#303030] bg-white dark:bg-neutral-900 shrink-0 flex items-center justify-center">
-            <ExerciseThumbnail photo={thumb} gif={gymGifUrl(matched,draft.equipment)}/>
+            <ExerciseThumbnail photo={thumb} gif={gymGifUrl(matched,draft.equipment)} illustration={manualSchematicFrames(matched?.id,draft.equipment)[0]}/>
           </div>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">

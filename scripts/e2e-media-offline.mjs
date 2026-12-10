@@ -5,8 +5,8 @@ const BASE=process.env.TF_QA_BASE??'http://127.0.0.1:4173';
 const clip='/demonstracoes/secondary-v2/ez-bar-skullcrusher.mp4';
 const frame='/demonstracoes/secondary-v2/ez-bar-skullcrusher-0.jpg';
 const animation='/demonstracoes/animation-v1/cardio/run-equipment.webp';
-const photo='https://raw.githubusercontent.com/yuhonas/free-exercise-db/1932bd844ae839ec2d9bcdc95be43f49636ee0d4/exercises/Barbell_Bench_Press_-_Medium_Grip/0.jpg';
-const photo2=photo.replace('/0.jpg','/1.jpg');
+const photo='/demonstracoes/photo-v1/Barbell_Bench_Press_-_Medium_Grip/0.webp';
+const photo2=photo.replace('/0.webp','/1.webp');
 const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});

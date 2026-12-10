@@ -62,6 +62,7 @@ npm run verify:bundle
 | [Exclusão de conta](docs/EXCLUSAO_CONTA.md) | Ativação coordenada e legado |
 | [Catálogo](docs/CATALOGO_E_SUSTENTABILIDADE.md) | Procedência, curadoria e licenças |
 | [Cobertura visual V18](docs/CATALOGO_VISUAL_V18.md) | Imagens locais, exceções, geração reproduzível, auditoria e qualidade visual |
+| [Auditoria completa de demonstrações V18.1](docs/QA_INTEGRAL_DEMONSTRACOES_V18_1.md) | 2.227 entradas auditadas no navegador; 1.596 fotos e 906 imagens anatômicas locais; casos especiais e limites |
 | [Lançamento V18](docs/LANCAMENTO_V18.md) | Publicação confirmada, verificações pós-deploy, rollback e riscos operacionais conhecidos |
 | [Estado do projeto](docs/ESTADO_DO_PROJETO.md) | Progresso das missões, testes e pendências |
 | [Ciclos e evolução](docs/CICLOS_E_EVOLUCAO.md) | Troca de ficha, arquivos anteriores, cargas, fotos, personalização e limites |

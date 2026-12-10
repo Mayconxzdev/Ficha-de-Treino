@@ -462,10 +462,28 @@ try {
   await addCatalog('Rosca Scott barra H','rosca-scott-barra-h');
   await app.getByRole('button',{name:/Abrir execução de Rosca Scott.*barra H/i}).last().click();
   const scott=app.getByTestId('visual-stage').last();
-  await scott.getByTestId('no-visual-stage').waitFor();
-  assert.equal(await scott.getByTestId('photo-stage').count(),0);
+  const scottFrames=scott.getByTestId('photo-stage');
+  await scottFrames.waitFor();
+  assert.equal(await scottFrames.getAttribute('data-total-frames'),'2');
+  assert.deepEqual(await scottFrames.locator('img').evaluateAll(nodes=>nodes.map(img=>img.getAttribute('src'))),[
+    '/demonstracoes/manual-v1/rosca-scott-barra-h-0.svg',
+    '/demonstracoes/manual-v1/rosca-scott-barra-h-1.svg'
+  ]);
+  await app.waitForFunction(()=>[...document.querySelectorAll('[data-testid="photo-stage"] img')].every(img=>img.complete&&img.naturalWidth>0),{},{timeout:15000});
   await scott.getByRole('link',{name:'Ver execução real com barra H'}).waitFor();
   await snapshot(app,'24-scott-h-exato');
+  await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
+  // Correct three position shoulder mobility with a real dowel, not a cable or dumbbell.
+  await addCatalog('Mobilidade de ombro com bastão','mobilidade-ombro-bastao');
+  await app.getByRole('button',{name:/Abrir execução de Mobilidade de ombro com bastão/i}).last().click();
+  const dowel=app.getByTestId('visual-stage').last();
+  await dowel.getByTestId('photo-stage').waitFor();
+  assert.equal(await dowel.getByTestId('photo-stage').getAttribute('data-total-frames'),'3');
+  assert.deepEqual(await dowel.getByTestId('photo-stage').locator('img').evaluateAll(nodes=>nodes.map(img=>img.getAttribute('src'))),[
+    '/demonstracoes/manual-v1/mobilidade-ombro-bastao-0.svg',
+    '/demonstracoes/manual-v1/mobilidade-ombro-bastao-1.svg',
+    '/demonstracoes/manual-v1/mobilidade-ombro-bastao-2.svg'
+  ]);
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   // New GIF/photo crosswalk and local poster, available independent of remote GIF requests.
   await addCatalog('Barbell Drag Curl','gymgif:biceps/barbell-drag-curl');
@@ -473,7 +491,7 @@ try {
   const newPair=app.getByTestId('visual-stage').last();
   await newPair.getByRole('button',{name:'Passo a passo',exact:true}).click();
   await newPair.getByTestId('photo-stage').locator('img').first().waitFor();
-  assert.match(await newPair.getByTestId('photo-stage').locator('img').first().getAttribute('src'),/Drag_Curl\/0\.jpg$/);
+  assert.match(await newPair.getByTestId('photo-stage').locator('img').first().getAttribute('src'),/Drag_Curl\/0\.webp$/);
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   // V18: real browser must display two SAME-exercise local positions, not photos from a surrogate.
   await addCatalog('Cable Curl','gymgif:biceps/cable-curl');

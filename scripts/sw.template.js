@@ -14,7 +14,7 @@ const mediaHosts = [
 ];
 function publicMedia(url) {
  if(url.search||url.hash||url.pathname.includes('..'))return false;
- if(url.origin===self.location.origin)return /^\/demonstracoes\/(?:animation-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-still)?\.webp|gif-v1\/[a-z0-9-]+\/[a-z0-9-]+\.webp|stages-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-[01]|-still)\.webp|secondary-v2\/[a-z0-9-]+\.(?:mp4|jpg))$/.test(url.pathname);
+ if(url.origin===self.location.origin)return /^\/demonstracoes\/(?:animation-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-still)?\.webp|gif-v1\/[a-z0-9-]+\/[a-z0-9-]+\.webp|stages-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-[01]|-still)\.webp|photo-v1\/[A-Za-z0-9_-]+\/[0-9]+\.webp|anatomical-v1\/(?:manifest\.json|assets\/[a-z0-9-]+\/frame-[123]\.svg)|manual-v1\/[a-z0-9-]+-[012]\.svg|secondary-v2\/[a-z0-9-]+\.(?:mp4|jpg))$/.test(url.pathname);
  return mediaHosts.some(([origin,prefix,pattern])=>url.origin===origin&&url.pathname.startsWith(prefix)&&pattern.test(url.pathname.slice(prefix.length)));
 }
 const MAX_MEDIA_BYTES=12*1024*1024;

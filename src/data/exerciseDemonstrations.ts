@@ -7,6 +7,7 @@ import {loadWorkoutGuideIndex,resolveExerciseAnimation} from './exerciseMedia';
 import {WORKOUT_GUIDE_MANIFEST_URL} from './catalogSources';
 import optimized from './generated/optimizedAnimations.json';
 import {illustratedFramesForGif,illustratedStillForGif} from './illustratedStagePairs';
+import {manualSchematicFrames} from './manualIllustrations';
 const optimizedSet=new Set<string>(optimized);
 const base='https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/';
 const second:Readonly<Record<string,string>>={'triceps-testa-w':'ez-bar-skullcrusher','triceps-testa':'ez-bar-skullcrusher','desenvolvimento-militar':'military-press','elevacao-pelvica':'barbell-hip-thrust'};
@@ -28,9 +29,10 @@ export function resolveDemonstration(ex:Pick<WorkoutExercise,'name'>&Partial<Wor
  // Only the matched GIF ID supplies illustrated frames; never borrow another exercise.
  const illustrations=photos.length>=2?[]:illustratedFramesForGif(gif);
  const singleIllustration=photos.length>=2?null:illustratedStillForGif(gif);
+ const manualFrames=photos.length>=2?[]:manualSchematicFrames(match?.id,ex.equipment??match?.equipment);
  const videoFrames=video?[video.replace(/\.mp4$/,'-0.jpg'),video.replace(/\.mp4$/,'-1.jpg')]:[];
  const local=optimizedAnimation(gif);
- return {match,gif,local,video,videoFrames,photos,illustrations,singleIllustration,poster:gymGifPosterUrl(gif),source:gif?'primary':video?'secondary':null};
+ return {match,gif,local,video,videoFrames,photos,illustrations,singleIllustration,manualFrames,poster:gymGifPosterUrl(gif),source:gif?'primary':video?'secondary':manualFrames.length?'manual':null};
 }
 export async function mediaUrlsForExercises(exercises:readonly WorkoutExercise[]):Promise<string[]>{
  await Promise.all([loadGymGifCatalog(),loadExtendedCatalog()]);
@@ -45,6 +47,7 @@ export async function mediaUrlsForExercises(exercises:readonly WorkoutExercise[]
   if(!m.video)for(const p of m.photos)urls.add(p);
   for(const frame of m.illustrations)urls.add(frame);
   if(m.singleIllustration)urls.add(m.singleIllustration);
+  for(const frame of m.manualFrames)urls.add(frame);
   if(!m.gif&&!m.video&&m.match&&!['pendurada-passiva','rosca-scott-barra-h','mobilidade-ombro-bastao'].includes(m.match.id)){
    let illustration=resolveExerciseAnimation(ex);
    if(!illustration&&(m.match.id.startsWith('open:')||m.match.id.startsWith('gymgif:'))){

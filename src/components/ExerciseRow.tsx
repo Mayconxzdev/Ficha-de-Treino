@@ -1,6 +1,7 @@
 import {useCatalogReady} from './useCatalogReady';
 import {ExerciseThumbnail} from './ExerciseThumbnail';
 import {gymGifUrl} from '../data/gymGifCatalog';
+import {manualSchematicFrames} from '../data/manualIllustrations';
 import {MetricRows} from './MetricRows';
 import { Eye, Pencil } from 'lucide-react';
 import {
@@ -52,7 +53,7 @@ export function ExerciseRow({
   const matched = resolveCatalogVisual(exercise);
   const liveImagePaths = matched?.imagePaths;
   const thumbUrls = getExerciseImageUrls(liveImagePaths);
-  const svgThumbUrl = matched && !thumbUrls ? resolveExerciseAnimation(exercise)?.url : null;
+  const svgThumbUrl = matched && !thumbUrls ? (manualSchematicFrames(matched.id, exercise.equipment??matched.equipment)[0]??resolveExerciseAnimation(exercise)?.url) : null;
 
   return (
     <article

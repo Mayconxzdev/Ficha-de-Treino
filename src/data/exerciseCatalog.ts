@@ -1,5 +1,21 @@
 import type { ExerciseTemplate } from '../types/workout';
 import { FREE_EXERCISE_DB_BASE } from './catalogSources';
+import photoSourcePaths from './generated/photoSourcePaths.json';
+const PHOTO_LOCAL_ROOT='/demonstracoes/photo-v1/';
+const pinnedPhotoPaths=new Set<string>(photoSourcePaths);
+/** Three source directories have literally identical 0/1 photographs; do not claim two distinct steps. */
+export const SINGLE_CAPTURE_PHOTO_DIRS=new Set(['Brachialis-SMR','Reverse_Grip_Bent-Over_Rows','Standing_Hamstring_and_Calf_Stretch']);
+/** Only the 1:1 curated photograph at this revision is served from the local mirror. */
+export function localPhotoForPath(path:string):string|null{
+  if(!pinnedPhotoPaths.has(path))return null;
+  return PHOTO_LOCAL_ROOT+path.replace(/\.(?:jpe?g|png)$/i,'.webp');
+}
+/** Recovery only when a local public photo fails, never substituted by another exercise. */
+export function remoteFallbackForLocalPhoto(url:string):string|null{
+  if(!url.startsWith(PHOTO_LOCAL_ROOT)||!url.endsWith('.webp'))return null;
+  const path=url.slice(PHOTO_LOCAL_ROOT.length).replace(/\.webp$/,'.jpg');
+  return pinnedPhotoPaths.has(path)?FREE_EXERCISE_DB_BASE+path:null;
+}
 export { FREE_EXERCISE_DB_BASE, FREE_EXERCISE_DB_REVISION } from './catalogSources';
 import { getGifPathForTemplate } from './exerciseGifs';
 import { cachedGymGifTemplate } from './gymGifCatalog';
@@ -13,7 +29,10 @@ export function getExerciseImageUrls(imagePaths?: readonly string[]): string[] |
   if (imagePaths.some(path => typeof path !== 'string' || !/^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i.test(path) || path.includes('..'))) return null;
   // A step sequence must come from one capture directory, never combine separate exercises/sessions.
   if (new Set(imagePaths.map(path=>path.slice(0,path.lastIndexOf('/')))).size!==1) return null;
-  return [...new Set(imagePaths)].slice(0, 12).map(path => `${FREE_EXERCISE_DB_BASE}${path}`);
+  const distinct=[...new Set(imagePaths)];
+  const directory=distinct[0].slice(0,distinct[0].lastIndexOf('/'));
+  const actualSteps=SINGLE_CAPTURE_PHOTO_DIRS.has(directory)?distinct.slice(0,1):distinct.slice(0,12);
+  return actualSteps.map(path => localPhotoForPath(path)??`${FREE_EXERCISE_DB_BASE}${path}`);
 }
 
 const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [

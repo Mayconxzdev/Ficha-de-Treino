@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+<rect width="512" height="512" fill="#f8fafc"/>
+<rect x="16" y="16" width="480" height="480" rx="25" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+<g stroke-linecap="round" stroke-linejoin="round">
+<text x="256" y="50" text-anchor="middle" font-size="20" font-family="Arial,sans-serif" font-weight="700" fill="#172554">Passe para trás</text><text x="256" y="473" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" fill="#334155">3. Desça atrás somente se confortável</text>
+<text x="397" y="112" text-anchor="middle" font-size="12" fill="#64748b">VISTA LATERAL</text>
+<circle cx="210" cy="126" r="34" fill="#e4c9ae" stroke="#986d50" stroke-width="3"/>
+<path d="M203 162 L265 162 L288 286 L218 286 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="4"/>
+<path d="M234 290 L223 402 M275 289 L290 402" stroke="#334155" stroke-width="24"/>
+<path d="M218 406 L191 413 M296 405 L319 413" stroke="#1e293b" stroke-width="11"/>
+<path d="M237 178 L290 258 L368 334" stroke="#e4bea0" stroke-width="20"/>
+<path d="M253 178 L310 254 L393 335" stroke="#e4bea0" stroke-width="17" opacity=".8"/>
+<path d="M332 321 L462 361" stroke="#64748b" stroke-width="12"/>
+<circle cx="368" cy="334" r="12" fill="#e4c9ae" stroke="#986d50" stroke-width="2"/>
+<circle cx="393" cy="340" r="10" fill="#e4c9ae" stroke="#986d50" stroke-width="2"/>
+<path d="M170 300 C115 234 141 93 252 74 C331 63 421 137 417 247" fill="none" stroke="#a78bfa" stroke-width="5" stroke-dasharray="10 9" opacity=".7"/>
+<path d="M405 238 L417 252 L428 235" fill="none" stroke="#a78bfa" stroke-width="5"/>
+</g></svg>
