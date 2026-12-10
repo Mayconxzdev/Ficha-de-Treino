@@ -112,7 +112,7 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 - **Evidências recentes:** `npm run lint`, `npm test` (`188/188`), `npm run build`, `npm run verify:pwa` (`29` assets, `20` arquivos em assets), `npm run verify:bundle` (`Entrada JS 583.5 KiB / 167.4 KiB gzip`, `CSS 58.8 KiB`), `catalog-health.mjs`, `check-curated-media.ts` (`203` fotos, `97` animações, `873` traduções PT-BR, `0` ausentes), `npm audit --omit=dev` (`0` vulnerabilidades) e `scripts/e2e-smoke.mjs` (`QA OK`) + inspeção visual em Edge (`Supino reto com barra` animado e busca `"Abdominal 3/4"` no acervo de `834` exercícios).
 
 ## Missão Final — Auditoria Integral, Laboratório de QA e Consolidação (`feat/missao-final-meu-treino`)
-- **Estado:** `Validada localmente e pronta para PR/merge em main`
+- **Estado:** `Integrada à main via merge V17 (da4ef5f) em 09/12/2026`
 - **Entregas realizadas:**
   - **Laboratório reutilizável de QA (`scripts/qa-lab/`):** `20` personas distintas (iniciante a histórico extenso, casa/halteres/academia, 20–150 min, menor de idade, limitações, aluno com personal, personais com 3 e 50 alunos) com estado persistente/resetável, CAS PostgREST/Storage/Edge simulados, `run-exploratory.mjs`, `open-persona.mjs`, `check-production.mjs` e comandos `qa:*` no `package.json`.
   - **Gerador guiado e qualidade científica (`src/features/guidedCreation/engine.ts`, `GuidedCreation.tsx`, `src/utils/guidedPlanVerifier.ts`):** cobertura real de costas, ombros, tríceps e cardio em casa/halteres dentro do orçamento de tempo, atalho `"Ir para editor manual"` quando barrado na triagem e verificador objetivo da matriz de perfis (`guidedPlanVerifier.test.ts`).
@@ -122,7 +122,7 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 
 ## V18 — Cobertura integral do catálogo visual (branch `feat/catalog-visual-review-v18`)
 
-- **Estado:** implementado e validado localmente, **não integrado à `main` nem publicado em produção** nesta etapa.
+- **Estado:** **integrado à `main` e publicado em produção em 10/12/2026**, pelo PR #20, commit de merge `f3c7084`. Site principal `https://meutreino.cv/`, espelho Netlify `https://treinoficha.netlify.app/`. Release detalhada em [LANCAMENTO_V18.md](LANCAMENTO_V18.md).
 - **Inventário fixo:** 1.323 fontes `ExerciseGymGifsDB@v1.1.0`, com 228 pares de fotografias reais, 1.069 pares ilustrados exatos e 26 posições únicas explicadas na interface. Há 2.164 WebP locais (18,07 MiB), 19 grupos, nenhuma mídia órfã nem par duplicado ou vazio. O gerador de quadros aplica filtro de clareza, armazena checksum e proveniência, preserva manifestos em falhas e removeu 41 arquivos gerados obsoletos.
 - **Regressões evitadas:** substituição por outra variação ou equipamento, dupla foto inventada em isometria e em movimento dinâmico com quadro único, fantasmas translúcidos, mídia local sem cache, gramática ou nome de variante ambíguos em PT-BR (oito rótulos corrigidos).
 - **Provas locais nesta revisão:** `npm run qa:all` (255/255 testes, lint, build, PWA, orçamento de bundle, RLS, catálogo), `python scripts/qa-stage-media.py` (0 duplicatas/0 quadros de baixo movimento/0 baixa clareza), `scripts/e2e-smoke.mjs` (Edge, 390px, fotos, animações, imagens locais, offline e casos estáticos/dinâmicos), `scripts/e2e-media-offline.mjs`, `scripts/e2e-cycle-v15.mjs` e laboratório `npm run qa:lab` (26/26). Inspeção visual de 38 pares amostrados dos 19 grupos, sem indícios óbvios de mistura de poses na amostra.
