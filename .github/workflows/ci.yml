@@ -14,3 +14,10 @@ jobs:
       - run: npm run build
       - run: npm run verify:pwa
       - run: npm run verify:bundle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: scripts/requirements-media.txt
+      - run: python -m pip install -r scripts/requirements-media.txt
+      - run: python scripts/qa-stage-media.py

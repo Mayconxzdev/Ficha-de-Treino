@@ -8,6 +8,8 @@ on:
       - 'scripts/e2e-cycle-v15.mjs'
       - 'scripts/e2e-media-offline.mjs'
       - 'scripts/sw.template.js'
+      - 'scripts/generate-illustrated-stages.py'
+      - 'public/demonstracoes/stages-v1/**'
       - 'src/**'
 jobs:
   browser:
@@ -33,10 +35,13 @@ jobs:
           node scripts/e2e-smoke.mjs
           node scripts/e2e-cycle-v15.mjs
           node scripts/e2e-media-offline.mjs
+          PLAYWRIGHT_CHANNEL= npm run qa:lab
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: QA-screenshots-fictitious
-          path: artifacts/qa-browser/*.png
+          path: |
+            artifacts/qa-browser/*.png
+            artifacts/qa-lab/screenshots/*.png
           if-no-files-found: ignore
           retention-days: 3

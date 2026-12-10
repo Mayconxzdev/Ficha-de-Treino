@@ -41,3 +41,29 @@ Não confunda navegador simulado/SQL descartável com a homologação de produç
 ## Técnicas e prescrição
 
 A suíte `trainingPrescription.test.ts` cobre os três exemplos de referência, métricas independentes, agrupamento e recuperação, importação, cópia/compartilhamento, evolução e validação. O smoke de navegador verifica os campos dinâmicos, cronômetro, alvos individuais e criação/edição pelo personal, com conta fictícia e REST simulado. A homologação em aparelhos físicos continua necessária.
+
+## V18 — Qualidade de demonstrações e identidade do catálogo
+
+O teste de tipo `src/data/illustratedStagePairs.test.ts` verifica as identidades exatas, o equipamento, os pares de posições e o pré-carregamento seletivo. `src/data/illustratedExceptions.test.ts` garante que movimentos sem duas poses úteis tenham uma única ilustração e nunca sejam trocados por movimentos semelhantes. `src/data/gymGifCatalog.test.ts` verifica a diferenciação das variantes em PT-BR.
+
+Além de `npm run qa:all`, execute a auditoria **real dos arquivos WebP** (Python 3.11+, Pillow e NumPy). Ela não faz chamadas de rede nem lê dados de pessoas:
+
+```powershell
+python -m pip install -r scripts/requirements-media.txt
+python scripts/qa-stage-media.py
+```
+
+A auditoria rejeita inventário incompleto, quadros idênticos, arquivo órfão, fonte/estratégia de geração incorreta, imagem vazia, arquivo inválido e divergência entre JSON, proveniência e arquivos físicos. Esse teste também faz parte da CI.
+
+Para testes no **Edge no Windows**, após `npm run build` e `npm run preview -- --host 127.0.0.1 --port 4173`, configure:
+
+```powershell
+$env:TF_QA_BASE='http://127.0.0.1:4173'
+$env:PLAYWRIGHT_CHANNEL='msedge'
+node scripts/e2e-smoke.mjs
+node scripts/e2e-media-offline.mjs
+node scripts/e2e-cycle-v15.mjs
+npm run qa:lab
+```
+
+O smoke testa, além da criação/uso da ficha: fotografias autênticas, duas imagens locais do mesmo exercício, pausa/recarregamento offline com mídia armazenada, posição mantida verdadeira, movimento dinâmico com apenas uma pose nítida e versões de 390px. Nenhuma fixture usa usuários reais ou o Supabase de produção. Os resultados ficam em `artifacts/` e não devem ser commitados. Consulte [o inventário V18](CATALOGO_VISUAL_V18.md).

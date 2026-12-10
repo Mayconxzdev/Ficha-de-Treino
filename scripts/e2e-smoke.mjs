@@ -436,12 +436,19 @@ try {
   await addCatalog('burpee','burpee');
   await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
   stage=app.getByTestId('visual-stage').last();
-  await stage.getByRole('button',{name:'Posições ilustradas',exact:true}).click();
-  await stage.locator('[data-testid="gym-gif-stage"][data-ready="true"]').waitFor({timeout:30000});
-  const frameCount=Number(await stage.getByTestId('gym-gif-stage').getAttribute('data-frames'));
-  assert.ok(frameCount>=2);
-  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/^data:image\/jpeg/);
-  await stage.getByRole('button',{name:'Próxima posição'}).click();
+  // Local frames replace expensive on-device GIF decoding when the source is known.
+  await stage.getByRole('button',{name:'Quadros ilustrados',exact:true}).click();
+  const burpeePair=stage.getByTestId('photo-stage');
+  await burpeePair.waitFor({timeout:30000});
+  assert.equal(await burpeePair.getAttribute('data-total-frames'),'2');
+  const burpeeFrames=await burpeePair.locator('img').evaluateAll(nodes=>nodes.map(img=>img.getAttribute('src')));
+  assert.deepEqual(burpeeFrames,[
+    '/demonstracoes/stages-v1/cardio/burpee-0.webp',
+    '/demonstracoes/stages-v1/cardio/burpee-1.webp'
+  ]);
+  await app.waitForFunction(()=>[...document.querySelectorAll('[data-testid="photo-stage"] img')].every(img=>img.complete&&img.naturalWidth>0),{},{timeout:30000});
+  await stage.getByRole('group',{name:'Etapas da demonstração'}).getByRole('button').nth(1).click();
+  assert.equal(await burpeePair.getAttribute('data-frame'),'1');
   await snapshot(app,'22-posicoes-ilustradas-desktop');
   await app.setViewportSize({width:390,height:844});
   await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
@@ -468,6 +475,70 @@ try {
   await newPair.getByTestId('photo-stage').locator('img').first().waitFor();
   assert.match(await newPair.getByTestId('photo-stage').locator('img').first().getAttribute('src'),/Drag_Curl\/0\.jpg$/);
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
+  // V18: real browser must display two SAME-exercise local positions, not photos from a surrogate.
+  await addCatalog('Cable Curl','gymgif:biceps/cable-curl');
+  await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+  const illustrated=app.getByTestId('visual-stage').last();
+  await illustrated.getByRole('group').first().getByRole('button').nth(1).click();
+  const two=illustrated.getByTestId('photo-stage');
+  await two.waitFor({timeout:10000});
+  assert.equal(await two.getAttribute('data-total-frames'),'2');
+  const sources=await two.locator('img').evaluateAll(items=>items.map(x=>x.getAttribute('src')));
+  assert.deepEqual(sources,[
+    '/demonstracoes/stages-v1/biceps/cable-curl-0.webp',
+    '/demonstracoes/stages-v1/biceps/cable-curl-1.webp'
+  ]);
+  for(const src of sources){
+    const res=await app.request.get(BASE+src);
+    assert.equal(res.status(),200,src);
+    assert.match(res.headers()['content-type']??'',/image\/webp/,src);
+  }
+  // Stage images must remain legible after a true network cut and reload.
+  await app.waitForFunction(async()=>{
+    const images=[...document.querySelectorAll('[data-testid="photo-stage"] img')];
+    if(images.length!==2||images.some(img=>!img.complete||img.naturalWidth===0))return false;
+    const media=await caches.open('treinoficha-public-media-v1');
+    return (await Promise.all(images.map(img=>media.match(img.src)))).every(Boolean);
+  },{},{timeout:30000});
+  await logged.setOffline(true);
+  try{
+    await app.reload({waitUntil:'domcontentloaded'});
+    await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+    const offlineStage=app.getByTestId('visual-stage').last();
+    await offlineStage.getByRole('button',{name:'Quadros ilustrados'}).click();
+    await offlineStage.getByTestId('photo-stage').waitFor();
+    await app.waitForFunction(()=>[...document.querySelectorAll('[data-testid="photo-stage"] img')].every(img=>img.complete&&img.naturalWidth>0),{},{timeout:20000});
+    assert.equal(await offlineStage.getByTestId('photo-stage').getAttribute('data-total-frames'),'2');
+  }finally{await logged.setOffline(false)}
+  await snapshot(app,'25-v18-two-illustrated-poses');
+  await app.getByRole('button',{name:/Fechar detalhes do exerc/i}).click();
+
+  // V18: a low-motion hold has ONE high-resolution frame, not two invented poses.
+  await addCatalog('Front Lever','gymgif:abs/front-lever');
+  await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+  const held=app.getByTestId('visual-stage').last();
+  await held.getByRole('group').first().getByRole('button').nth(1).click();
+  const still=held.getByTestId('photo-stage');
+  await still.waitFor({timeout:10000});
+  assert.equal(await still.getAttribute('data-total-frames'),'1');
+  assert.match(await still.locator('img').first().getAttribute('src'),/\/stages-v1\/abs\/front-lever-still\.webp$/);
+  assert.equal((await app.request.get(BASE+'/demonstracoes/stages-v1/abs/front-lever-still.webp')).status(),200);
+  await snapshot(app,'26-v18-static-still');
+  await app.getByRole('button',{name:/Fechar detalhes do exerc/i}).click();
+
+  // A dynamic movement with insufficient distinct source frames is NOT an isometric hold.
+  await addCatalog('Skin the Cat','gymgif:upper-back/skin-the-cat');
+  await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+  const dynamicStill=app.getByTestId('visual-stage').last();
+  await dynamicStill.getByRole('group').first().getByRole('button').nth(1).click();
+  const oneFrame=dynamicStill.getByTestId('photo-stage');
+  await oneFrame.waitFor({timeout:10000});
+  assert.equal(await oneFrame.getAttribute('data-total-frames'),'1');
+  await dynamicStill.getByText('Uma posição ilustrada',{exact:true}).waitFor();
+  await dynamicStill.getByText(/fonte original oferece apenas uma posição nítida/i).waitFor();
+  assert.equal((await app.request.get(BASE+'/demonstracoes/stages-v1/upper-back/skin-the-cat-still.webp')).status(),200);
+  await app.getByRole('button',{name:/Fechar detalhes do exerc/i}).click();
+
   const poster=await app.request.get(BASE+'/demonstracoes/gif-v1/cardio/burpee.webp');
   assert.equal(poster.status(),200);
   assert.match(poster.headers()['content-type']??'',/image\/webp/);
