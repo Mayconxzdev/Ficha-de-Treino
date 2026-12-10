@@ -11,7 +11,7 @@ Organize treinos de musculação, registre séries e acompanhe seu progresso sem
 ## Para quem treina
 
 - Crie uma ficha manualmente, importe um PDF com texto, reimporte PDFs gerados pelo Meu Treino ou reconheça um PDF escaneado no próprio aparelho.
-- Consulte animações contínuas no acervo ExerciseGymGifsDB v1.1.0 (1.323 IDs, GIFs remotos) e fotografias passo a passo quando há correspondência confirmada. O catálogo usa renderização 3D MIT e ilustrações SVG CC BY-SA como alternativas, com carregamento sob demanda. Consulte os avisos de direitos de mídia antes de publicar.
+- Consulte demonstrações contínuas do **ExerciseGymGifsDB v1.1.0** (1.323 exercícios identificados) e compare posições ilustradas locais em WebP de **cada movimento exato** quando não existe um par fotográfico revisado. Exercícios estáticos ou GIFs sem duas poses nítidas mostram uma imagem única, sem inventar etapas. Fotografias verdadeiras da base `free-exercise-db` continuam diferenciadas dos quadros extraídos de animações; mídias carregam sob demanda e as posições locais do treino preparado podem ser consultadas offline. Consulte [o inventário visual V18](docs/CATALOGO_VISUAL_V18.md) e os avisos de direitos de mídia antes de publicar.
 - Registre rapidamente séries, carga, repetições, tempo, descanso e observações direto na ficha: cada série marcada salva automaticamente a sessão no histórico (sem botão Finalizar), preservando cargas anteriores para a próxima execução e suportando HIIT, Tabata e protocolos intervalados.
 - Acesse a área pessoal **Eu** (`Minha evolução`, `Medidas e fotos`, `Minha ficha`, `Backup e sincronização`, `Instalar aplicativo`, `Preferências` e `Sair da conta`) para acompanhar seu progresso ou baixar sua ficha completa ou por divisão em PDF A4 limpo (identidade monocromática preto e branco, uma divisão por página).
 - Em **Eu → Minha ficha**, crie um próximo ciclo guiado, por modelo ou manualmente; consulte fichas anteriores, compare exercícios e cargas registradas, reutilize uma cópia, ou exclua somente a ficha arquivada sem apagar as séries realizadas.
@@ -61,6 +61,7 @@ npm run verify:bundle
 | [Backup administrativo](docs/OPERACAO_BACKUP.md) | Cópia cifrada e ensaio de recuperação |
 | [Exclusão de conta](docs/EXCLUSAO_CONTA.md) | Ativação coordenada e legado |
 | [Catálogo](docs/CATALOGO_E_SUSTENTABILIDADE.md) | Procedência, curadoria e licenças |
+| [Cobertura visual V18](docs/CATALOGO_VISUAL_V18.md) | Imagens locais, exceções, geração reproduzível, auditoria e qualidade visual |
 | [Estado do projeto](docs/ESTADO_DO_PROJETO.md) | Progresso das missões, testes e pendências |
 | [Ciclos e evolução](docs/CICLOS_E_EVOLUCAO.md) | Troca de ficha, arquivos anteriores, cargas, fotos, personalização e limites |
 | [AGENTS.md](AGENTS.md) | Orientações para agentes de desenvolvimento |

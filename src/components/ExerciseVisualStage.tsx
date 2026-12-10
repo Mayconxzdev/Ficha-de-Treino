@@ -19,6 +19,16 @@ import { photoStageLabel, nextPhotoFrame } from '../utils/photoSequence';
 
 function originalBlocked(id?:string){return id==='rosca-scott-barra-h'||id==='mobilidade-ombro-bastao'}
 
+// Manual movement semantics: a one-frame source alone does not imply an isometric hold.
+const VERIFIED_STATIC_HOLDS = new Set([
+  'gymgif:abs/bodyweight-incline-side-plank','gymgif:abs/flag',
+  'gymgif:abs/frog-planche','gymgif:abs/front-lever',
+  'gymgif:abs/full-maltese','gymgif:abs/full-planche',
+  'gymgif:abs/lean-planche','gymgif:abs/straddle-maltese',
+  'gymgif:abs/straddle-planche','gymgif:abs/weighted-front-plank',
+  'gymgif:upper-back/back-lever',
+]);
+
 interface ExerciseVisualStageProps {
   exercise: WorkoutExercise;
 }
@@ -59,8 +69,13 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const isSvgSequence = videoAsset?.format === 'svg-sequence';
   const original=resolveOriginalDemonstration(exercise);
   const fromVideo=demo.videoFrames.length>0;
-  const photoUrls=fromVideo?demo.videoFrames:demo.photos;
+  const isIllustrated=!fromVideo&&demo.photos.length<2&&(demo.illustrations.length>0||Boolean(demo.singleIllustration));
+  const photoUrls=fromVideo?demo.videoFrames:isIllustrated?(demo.illustrations.length?demo.illustrations:demo.singleIllustration?[demo.singleIllustration]:[]):demo.photos;
+  const isStillOnly=Boolean(demo.singleIllustration);
+  // A failed two-frame extraction does NOT mean the exercise itself is an isometric hold.
+  const isStaticHold=isStillOnly&&VERIFIED_STATIC_HOLDS.has(matched?.id??'');
   const photosKey = photoUrls?.join('|') ?? '';
+  const positionLabel=(step:number,total:number)=>isIllustrated?(total<=1?'Posição ilustrada':'Quadro '+(step+1)):fromVideo?'Quadro '+(step+1):photoStageLabel(step,total);
 
   const [mode, setMode] = useState<'animation' | 'photos'>('animation');
   const [videoReady, setVideoReady] = useState(false);
@@ -377,7 +392,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
             src={url}
             crossOrigin="anonymous"
             referrerPolicy="no-referrer"
-            alt={`${exercise.name} — ${(fromVideo ? 'Quadro '+(step+1) : photoStageLabel(step, total))}`}
+            alt={`${exercise.name} — ${positionLabel(step,total)}`}
             onLoad={() => setLoadedPhotos((prev) => ({ ...prev, [url]: true }))}
             onError={() => setFailedPhotos((prev) => ({ ...prev, [url]: true }))}
             className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${
@@ -388,7 +403,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 pb-2.5 pt-7 space-y-2">
           <div className="flex justify-between items-center gap-2">
             <span className="text-xs font-medium text-white tracking-tight">
-              {isStill ? (photoUrls.length>1?'Única posição disponível':'Posição estática') : `${index + 1} / ${total} · ${(fromVideo ? 'Quadro '+(index+1) : photoStageLabel(index, total))}`}
+              {isStill ? (isStaticHold?'Posição mantida':'Uma posição ilustrada') : `${index + 1} / ${total} · ${positionLabel(index,total)}`}
             </span>
             <div className="flex gap-1.5 shrink-0">
               {!isStill && (
@@ -487,7 +502,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
             }`}
           >
-            {total?(fromVideo?'Quadros do vídeo':'Passo a passo'):hasGif?'Posições ilustradas':'Passo a passo'}
+            {total?(isIllustrated?(isStillOnly?'Posição ilustrada':'Quadros ilustrados'):fromVideo?'Quadros do vídeo':'Passo a passo'):hasGif?'Posições ilustradas':'Passo a passo'}
           </button>
         </div>
       )}
@@ -515,6 +530,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
       )}
 
       {fromVideo&&effectiveMode==='photos'&&<p className="text-xs text-neutral-500">Posições extraídas do vídeo correspondente.</p>}
+      {effectiveMode==='photos'&&isIllustrated&&<p className="text-xs text-neutral-500">{isStillOnly?'A fonte original oferece apenas uma posição nítida para este movimento.':'Dois quadros do mesmo exercício extraídos da animação principal.'} São ilustrações, não fotografias reais.</p>}
       {effectiveMode==='frames' && <p className="text-xs text-neutral-500">Posições retiradas da animação. Não são fotografias reais.</p>}
       {matched?.id==='mobilidade-ombro-bastao'&&<a className="block text-xs font-medium underline underline-offset-2" href="https://www.youtube.com/watch?v=TKBO0oFQfak" target="_blank" rel="noopener noreferrer">Ver mobilidade com bastão (vídeo externo)</a>}
       {isStatic&&<p className="text-xs text-neutral-500">Sustente a posição pelo tempo da ficha; não faça repetições de barra fixa.</p>}
@@ -533,7 +549,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                   : 'border-neutral-200 dark:border-[#303030] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
-              {(fromVideo ? 'Quadro '+(step+1) : photoStageLabel(step, total))}
+              {positionLabel(step,total)}
             </button>
           ))}
         </div>
@@ -564,7 +580,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 ({videoAsset.sourceName})
               </p>
             )}
-            {total > 0 && (fromVideo?<p>Quadros extraídos do vídeo correspondente (Workout Free Videos, CC0); não são um ensaio fotográfico independente.</p>:<p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>)}
+            {total > 0 && (isIllustrated?<p>Quadros da animação original. Não são fotografias nem revisão biomecânica individual.</p>:fromVideo?<p>Quadros extraídos do vídeo correspondente (Workout Free Videos, CC0); não são um ensaio fotográfico independente.</p>:<p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>)}
             {original && <p>Não há demonstração interna exata autorizada para esta variação. <a href={original.external} target="_blank" rel="noopener noreferrer" className="underline">Ver demonstração externa da barra H</a>.</p>}
           </div>
         </details>

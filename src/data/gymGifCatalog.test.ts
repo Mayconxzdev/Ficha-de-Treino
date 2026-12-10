@@ -72,3 +72,15 @@ test('local poster paths are constrained to the known GIF host and source paths'
  assert.equal(gymGifPosterUrl('https://example.org/a.gif'),null);
  assert.equal(gymGifPosterUrl(GYM_GIF_BASE+'/abs/../bad.gif'),null);
 });
+
+test('PT-BR source names distinguish exact equipment and neutral-grip variants',async()=>{
+ const {default:names}=await import('./generated/gymNamesPt.json');
+ const dictionary=names as Record<string,string>;
+ assert.equal(new Set(Object.values(dictionary)).size,Object.keys(dictionary).length,'No two independent GIF IDs should be indistinguishable in the exercise picker');
+ const incline='pectorals/dumbbell-incline-one-arm-press-on-exercise-ball';
+ const neutral='triceps/dumbbell-incline-one-arm-hammer-press-on-exercise-ball';
+ assert.notEqual(dictionary[incline],dictionary[neutral]);
+ assert.match(dictionary[neutral],/pegada neutra/i);
+ assert.match(dictionary[incline],/na bola suíça/i);
+ assert.match(dictionary['delts/dumbbell-upright-row-back-pov'],/vista posterior/i);
+});
