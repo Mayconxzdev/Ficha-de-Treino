@@ -14,3 +14,9 @@ Acompanhar GitHub Actions, erro de sincronização, estado do deploy, disponibil
 
 ## Pendências de produção
 Configurar destino de backup e credenciais num ambiente pessoal autorizado, restaurar cópia, homologar duas contas Google e celulares reais; coordenar [exclusão de conta](EXCLUSAO_CONTA.md), migrar o registro legado e revogar RPC somente após aceite. Manter canal privado de privacidade e política de retenção. A interface não garante, por si só, conformidade jurídica integral.
+
+## Monitoramento automático de produção (V18.0.1)
+
+O workflow `.github/workflows/production-health.yml` é executado uma vez ao dia (09h10 BRT, horário UTC-3) e também por acionamento manual em **Actions → Meu Treino - saúde pública diária**. Não precisa de senha e não toca em contas reais: `npm run qa:production` verifica nos dois domínios HTTP 200, JavaScript versionado, manifest PWA, Service Worker, cabeçalhos de segurança e WebP de exercícios exatos. Falhas aparecem no GitHub Actions; não significa vigilância em tempo real nem garante SLA de hospedagem. Após mudança de domínio/estrutura de mídias, atualizar os testes para refletir a nova release sem remover proteções. O teste diário não substitui backup do banco, auditoria RLS ou teste com duas contas Google reais.
+
+**Hardening de 10/12/2026:** migração `20261210140029` revogou acesso público ao RPC legado e removeu `pg_graphql` sem uso; nenhuma tabela foi removida. Os avisos correspondentes desapareceram do Supabase Advisor, restando somente proteção de senha vazada no Auth, não usada pela experiência OAuth Google. Ative a proteção no Dashboard caso passe a aceitar senha por e-mail. O único registro legado não foi apagado e precisa de recuperação assistida para seu titular, sem reabrir RPC público.

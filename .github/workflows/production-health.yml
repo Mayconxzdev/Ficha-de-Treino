@@ -1,0 +1,26 @@
+name: Meu Treino - saúde pública diária
+
+on:
+  schedule:
+    # 09:10 em Brasília (UTC-3), sem dependências pagas.
+    - cron: '10 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-release-health
+  cancel-in-progress: false
+
+jobs:
+  public-health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testar domínio, PWA, recursos e cabeçalhos sem dados reais
+        run: node scripts/production-health.mjs

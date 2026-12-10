@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build && node scripts/generate-sw.mjs",
-    "test": "tsx --test src/utils/*.test.ts src/cloud/*.test.ts src/data/*.test.ts src/pwa/*.test.ts src/trainer/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/cloud/*.test.ts src/data/*.test.ts src/pwa/*.test.ts src/trainer/*.test.ts scripts/backup-cli.test.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
@@ -22,7 +22,9 @@
     "qa:lab": "node scripts/qa-lab/run-exploratory.mjs",
     "qa:all": "npm run lint && npm test && npm run build && npm run verify:pwa && npm run verify:bundle && npm run qa:catalog && npm run qa:rls",
     "qa:pdf-corpus": "tsx scripts/qa-local-pdf-corpus.ts",
-    "qa:pdf-browser": "node scripts/qa-local-pdf-browser.mjs"
+    "qa:pdf-browser": "node scripts/qa-local-pdf-browser.mjs",
+    "qa:production": "node scripts/production-health.mjs",
+    "backup:doctor": "node scripts/backup-project.mjs doctor"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
