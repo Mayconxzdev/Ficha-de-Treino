@@ -130,3 +130,11 @@ Estados permitidos: `Não iniciada` | `Em implementação` | `Implementada, agua
 - **Direitos:** o responsável informou autorização de uso do acervo, sem declaração jurídica automatizada de direitos sobre todas as imagens. Preservar comprovantes e créditos conforme `docs/CATALOGO_VISUAL_V18.md`.
 
 O detalhamento do algoritmo, contrato de mídia, limites e execução dos testes está em [CATALOGO_VISUAL_V18.md](CATALOGO_VISUAL_V18.md).
+
+## V18.0.1 — Hardening e operação contínua (10/12/2026)
+
+- **Supabase real:** migração `20261210140029_lockdown_legacy_rpc_and_unused_graphql_v18` aplicada; verificado `has_function_privilege('anon'/'authenticated') = false`, `service_role = true`, extensão `pg_graphql` ausente e RLS preservada. **Zero avisos** dos Advisors de performance e saúde; security advisor reporta apenas `auth_leaked_password_protection`. Não houve perda de registros (cinco diários, um legado) nem alteração dos sete cadastros Google.
+- **Operação:** novo teste de disponibilidade de produção (`npm run qa:production`), agendado diariamente em GitHub Actions e acionável manualmente. Testa ambos os domínios, PWA e mídias exatas, sem acessar contas ou escrever dados.
+- **Backup:** corrigido endereço explícito da CLI v3 `--remote=<URL>`, preservada compatibilidade v2, exigida integridade do dump de Auth/Storage/dados de negócios/legado e incluído `backup:doctor` (somente diagnóstico). A cópia e recuperação de produção **não foram homologadas** por ausência de credenciais e de armazenamento pessoal cifrado configurados. Não armazenar dados privados no SERVIDOR corporativo.
+- **Operação sensível:** exclusão autônoma da conta permanece desabilitada até a migração específica e o ensaio real de restauração. Solicitações de privacidade devem seguir procedimento privado documentado; não reiniciar o RPC antigo anonimamente.
+- **Acompanhamento:** [Operação](OPERACAO.md), [Backup](OPERACAO_BACKUP.md), [Exclusão](EXCLUSAO_CONTA.md), [Lançamento V18](LANCAMENTO_V18.md).

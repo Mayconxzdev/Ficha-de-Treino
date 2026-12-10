@@ -55,3 +55,22 @@ Backup diário quando houver atividade, antes de qualquer migração e antes de 
 - https://rclone.org/s3/
 
 O CI usa PostgreSQL 17 local e uma foto fictícia, não restaura produção. Sua aprovação não prova que as credenciais, objetos privados ou destino remoto do operador estejam configurados.
+
+## Revisão de integridade do backup — V18.0.1 (10/12/2026)
+
+O utilitário de backup foi atualizado para as diferenças reais entre Supabase CLI v2 e v3:
+
+- v3: `--remote=postgresql://...`, apontando **explicitamente** para o banco indicado e não para o projeto vinculado por acidente; v2: `--db-url postgresql://...`. Os testes rejeitam URLs incompletas e flags incompatíveis.
+- Após `--data-only --use-copy`, a rotina confere sem ler dados em logs a presença dos comandos `COPY` de `auth.users`, `auth.identities`, `storage.buckets`, `storage.objects`, cinco tabelas públicas e `treino_internal.site_diary`. **Se qualquer tabela essencial faltar, o processo falha fechado e não publica um snapshot incompleto.**
+- O `restic` criptografa os dados, e a validação existente restaura os **bytes** do snapshot e confere hashes antes de aprová-lo. Ainda é indispensável restaurar a base em outro ambiente para testar semântica e relacionamentos, além de reconfigurar OAuth, API keys, Storage e Edge Functions quando necessário. Não confundir restauração de arquivos com recuperação validada do serviço.
+- Novo diagnóstico pré-execução (não exporta dados nem imprime segredos):
+
+```powershell
+npm run backup:doctor
+```
+
+Só depois do diagnóstico aprovado em **computador pessoal autorizado** e com destino privado realmente cifrado é permitido executar `node scripts/backup-project.mjs backup`. Não usar o computador corporativo SERVIDOR, pasta compartilhada de trabalho, repositório Git, Actions público ou artefatos de CI para cópias de informações de usuários.
+
+**Estado operacional observado em 10/12/2026:** o equipamento SERVIDOR acessível não tem configurados `SUPABASE_DB_URL`, `TF_BACKUP_STAGE_DIR`, `TF_BACKUP_STAGE_ENCRYPTED`, `TF_STORAGE_REMOTE`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` nem os utilitários `supabase`, `rclone` e `restic`. Portanto, **não existe evidência de backup administrativo completo e restauração real** nesta data; o usuário deve fornecer o destino cifrado e as credenciais no computador pessoal de confiança. Não os envie pelo chat nem coloque em arquivos do repositório.
+
+Referências: https://supabase.com/docs/reference/cli/global-flags e https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore.

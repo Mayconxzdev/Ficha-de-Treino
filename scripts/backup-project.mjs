@@ -6,6 +6,7 @@ import {resolve,join,relative,isAbsolute,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {writeManifest,verifyManifest,findManifest} from './backup-integrity.mjs';
+import {dumpTargetArgs,assertCriticalBackupTables} from './backup-cli.mjs';
 
 process.umask(0o077);
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -42,10 +43,9 @@ async function verifySnapshot(id,stage){
   }finally{await rm(target,{recursive:true,force:true});}
 }
 function dumpOptions(){
+  const version=run('supabase',['--version']);
   const help=run('supabase',['db','dump','--help']);
-  const remoteFlag=/--remote\b/.test(help)?'--remote':/--db-url\b/.test(help)?'--db-url':null;
-  if(!remoteFlag)fail('Atualize o Supabase CLI: flag de conexão não encontrada.');
-  return [remoteFlag,required('SUPABASE_DB_URL')];
+  return dumpTargetArgs(version,help,required('SUPABASE_DB_URL'));
 }
 async function backup(stage){
   const work=await mkdtemp(join(stage,'backup-'));
@@ -60,6 +60,7 @@ async function backup(stage){
     run('supabase',['db','dump',...db,'-f',join(sql,'roles.sql'),'--role-only']);
     run('supabase',['db','dump',...db,'-f',join(sql,'schema.sql')]);
     run('supabase',['db','dump',...db,'-f',join(sql,'data.sql'),'--data-only','--use-copy','-x','storage.buckets_vectors','-x','storage.vector_indexes']);
+    await assertCriticalBackupTables(join(sql,'data.sql')); // abort rather than silently lose auth/legacy rows
     run('supabase',['db','dump',...db,'-f',join(sql,'history_schema.sql'),'--schema','supabase_migrations']);
     run('supabase',['db','dump',...db,'-f',join(sql,'history_data.sql'),'--schema','supabase_migrations','--data-only','--use-copy']);
     // Preserve the versioned managed-schema policies and Edge Functions separately.
@@ -86,10 +87,36 @@ async function backup(stage){
     console.log('Ainda é necessário restaurar o banco em ambiente isolado e testar as permissões; consulte docs/OPERACAO_BACKUP.md.');
   }finally{await rm(work,{recursive:true,force:true});}
 }
+async function doctor() {
+  // No secrets, personal data or DB queries are printed or exported.
+  const requiredEnv=['TF_BACKUP_STAGE_DIR','TF_BACKUP_STAGE_ENCRYPTED',
+    'SUPABASE_DB_URL','TF_STORAGE_REMOTE','RESTIC_REPOSITORY','RESTIC_PASSWORD_FILE'];
+  const absent=requiredEnv.filter(name=>!env[name]);
+  const tools=['supabase','restic','rclone'].filter(name=>{
+    const result=spawnSync(name,['--version'],{encoding:'utf8',windowsHide:true,env});
+    return result.error||result.status!==0;
+  });
+  if(absent.length||tools.length)fail('Pré-requisitos ausentes: '+
+    [...absent.map(x=>'ambiente '+x),...tools.map(x=>'ferramenta '+x)].join(', ')+
+    '. Configure apenas no equipamento pessoal autorizado.');
+  await privateStage();
+  dumpOptions();
+  run('restic',['snapshots','--json']);
+  const buckets=run('rclone',['lsf',required('TF_STORAGE_REMOTE'),'--dirs-only']);
+  const available=new Set(buckets.split(String.fromCharCode(10)).map(y=>y.trim().replaceAll('/','')));
+  if(!['body-photos','body-progress-private'].every(x=>available.has(x)))
+    fail('Conexão S3 não confirmou os buckets privados esperados.');
+  console.log('Preflight operacional aprovado: ferramentas, ambiente, estágio e destinos presentes.');
+  console.log('NÃO é uma cópia nem comprova recuperação de dados.');
+}
 try{
  const [cmd,id]=process.argv.slice(2);
- if(!['backup','verify'].includes(cmd))fail('Uso: node scripts/backup-project.mjs backup | verify <snapshot-id>');
- const stage=await privateStage();
- if(cmd==='backup')await backup(stage);
- else console.log('Snapshot restaurado e hashes conferidos:',await verifySnapshot(id??'',stage));
+ if(!['backup','verify','doctor'].includes(cmd))
+   fail('Uso: node scripts/backup-project.mjs doctor | backup | verify <snapshot-id>');
+ if(cmd==='doctor')await doctor();
+ else {
+   const stage=await privateStage();
+   if(cmd==='backup')await backup(stage);
+   else console.log('Snapshot restaurado e hashes conferidos:',await verifySnapshot(id??'',stage));
+ }
 }catch(error){console.error(error instanceof Error?error.message:'Falha na operação.');process.exitCode=1;}
