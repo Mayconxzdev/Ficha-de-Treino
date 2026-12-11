@@ -414,8 +414,9 @@ try {
   await addCatalog('desenvolvimento máquina','desenvolvimento-maquina');
   await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click();
   let stage=app.getByTestId('visual-stage').last();
-  await stage.getByTestId('gym-gif-stage').locator('img').waitFor({timeout:25000});
-  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/lever-shoulder-press-v-2\.(?:gif|webp)$/);
+  const activeGif=stage.getByTestId('gym-gif-stage').locator('img[alt^="Demonstração de "]');
+  await activeGif.waitFor({timeout:25000});
+  assert.match(await activeGif.getAttribute('src'),/lever-shoulder-press-v-2\.(?:gif|webp)$/);
   assert.equal(await stage.getByTestId('gym-gif-stage').getAttribute('data-playing'),'true');
   await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
   await stage.getByTestId('photo-stage').waitFor();
