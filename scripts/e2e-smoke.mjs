@@ -454,7 +454,7 @@ try {
   await app.setViewportSize({width:390,height:844});
   await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).waitFor();
-  await app.getByTestId('gym-gif-stage').last().locator('img').waitFor({timeout:25000});
+  await app.getByTestId('gym-gif-stage').last().locator('img[alt^="Demonstração de "]').waitFor({timeout:25000});
   await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="gym-gif-stage"] img')).some(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
   await snapshot(app,'23-demonstracao-mobile');
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
