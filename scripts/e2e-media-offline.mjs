@@ -11,8 +11,11 @@ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CH
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const page=await context.newPage();
- await page.goto(BASE,{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),{},{timeout:25000});
+ await page.goto(BASE,{waitUntil:'load'});
+ await page.evaluate(async()=>{if(!('serviceWorker' in navigator))throw Error('Service Worker indisponível');await navigator.serviceWorker.ready;});
+ // First visit installs and activates the worker; reload obtains its controller.
+ await page.reload({waitUntil:'load'});
+ await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),{},{timeout:45000});
  const assets=[clip,frame,animation,photo];
  const sizes=await page.evaluate(async urls=>{
   const results=[];

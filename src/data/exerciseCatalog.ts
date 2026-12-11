@@ -842,7 +842,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'abdominal-supra',
     name: 'Abdominal supra',
     englishName: 'Crunches',
-    aliases: ['abdominal', 'abdominal supra', 'abdominal solo', 'abdominal maquina', 'crunch'],
+    aliases: ['abdominal', 'abdominal supra', 'abdominal solo', 'abdominal maquina', 'abd supra curto', 'crunch'],
     equipment: 'Peso corporal',
     primaryMuscles: ['abdominals'],
     secondaryMuscles: [],
