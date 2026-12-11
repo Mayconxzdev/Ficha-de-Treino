@@ -414,8 +414,9 @@ try {
   await addCatalog('desenvolvimento máquina','desenvolvimento-maquina');
   await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click();
   let stage=app.getByTestId('visual-stage').last();
-  await stage.getByTestId('gym-gif-stage').locator('img').waitFor({timeout:25000});
-  assert.match(await stage.getByTestId('gym-gif-stage').locator('img').getAttribute('src'),/lever-shoulder-press-v-2\.(?:gif|webp)$/);
+  const activeGif=stage.getByTestId('gym-gif-stage').locator('img[alt^="Demonstração de "]');
+  await activeGif.waitFor({timeout:25000});
+  assert.match(await activeGif.getAttribute('src'),/lever-shoulder-press-v-2\.(?:gif|webp)$/);
   assert.equal(await stage.getByTestId('gym-gif-stage').getAttribute('data-playing'),'true');
   await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
   await stage.getByTestId('photo-stage').waitFor();
@@ -453,7 +454,7 @@ try {
   await app.setViewportSize({width:390,height:844});
   await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).waitFor();
-  await app.getByTestId('gym-gif-stage').last().locator('img').waitFor({timeout:25000});
+  await app.getByTestId('gym-gif-stage').last().locator('img[alt^="Demonstração de "]').waitFor({timeout:25000});
   await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="gym-gif-stage"] img')).some(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
   await snapshot(app,'23-demonstracao-mobile');
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
