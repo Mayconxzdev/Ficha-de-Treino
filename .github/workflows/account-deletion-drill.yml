@@ -26,7 +26,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Apply staged SQL to synthetic disposable schema
         env:
           CONTAINER: ${{ job.services.postgres.id }}
