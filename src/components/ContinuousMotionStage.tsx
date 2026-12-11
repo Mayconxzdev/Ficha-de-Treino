@@ -22,7 +22,15 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
     let disposed = false;
     let instance: GymViewer | undefined;
     setReady(false);
-    const timeout = window.setTimeout(() => { if (!disposed) fail.current(); }, 25000);
+    // Bound 3D initialization and always release the fallback timer on every failure path.
+    // If WebGL is unavailable, the parent switches to the verified local photo sequence.
+    let timeout: number | undefined;
+    const markUnavailable = () => {
+      if (disposed) return;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      fail.current();
+    };
+    timeout = window.setTimeout(markUnavailable, 8000);
     try {
       const spec = MOTIONS[motionId];
       if (!host.current || !spec) throw new Error('Unknown explicit motion');
@@ -34,8 +42,8 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
       void instance.ready.then(() => {
         window.clearTimeout(timeout);
         if (!disposed) setReady(true);
-      }).catch(() => { if (!disposed) fail.current(); });
-    } catch { fail.current(); }
+      }).catch(markUnavailable);
+    } catch { markUnavailable(); }
     return () => {
       disposed = true;
       window.clearTimeout(timeout);

@@ -21,6 +21,7 @@
     "qa:rls": "node scripts/qa-assessment-rls.mjs",
     "qa:lab": "node scripts/qa-lab/run-exploratory.mjs",
     "qa:browser-catalog": "node scripts/qa-browser-entire-catalog.mjs",
+    "qa:browser-modes": "node scripts/qa-browser-exercise-modes.mjs 2227",
     "qa:preview-media": "node scripts/qa-preview-media.mjs",
     "qa:all": "npm run lint && npm test && npm run build && npm run verify:pwa && npm run verify:bundle && npm run qa:catalog && npm run qa:rls",
     "qa:pdf-corpus": "tsx scripts/qa-local-pdf-corpus.ts",
