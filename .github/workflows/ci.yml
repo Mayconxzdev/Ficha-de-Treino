@@ -21,3 +21,6 @@ jobs:
           cache-dependency-path: scripts/requirements-media.txt
       - run: python -m pip install -r scripts/requirements-media.txt
       - run: python scripts/qa-stage-media.py
+      - run: python scripts/qa-photo-media.py
+      - run: python scripts/qa-anatomical-media.py
+      - run: python scripts/qa-gif-posters.py

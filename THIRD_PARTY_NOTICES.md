@@ -6,10 +6,10 @@ conteúdo de terceiros hospedados fora deste repositório.
 
 | Fonte | Como é usada | Estado da licença |
 |---|---|---|
-| yuhonas/free-exercise-db | Fotos e catálogo ampliado sob demanda (`1932bd844`) | Unlicense (domínio público) |
+| yuhonas/free-exercise-db | 1.596 fotos verificadas e convertidas para WebP local (`photo-v1`), revisão fixa `1932bd844`; fallback remoto apenas para a mesma foto | Unlicense (domínio público) |
 | gugeldev/exercicios-bd-ptbr | Nomes e instruções em PT-BR pareados 1:1 com `free-exercise-db` (`6bb9118`) | CC0-1.0 (domínio público) |
-| bryllim/workout-guide (Everkinetic) | Sequências anatômicas monocromáticas em 3 quadros SVG (`aac5992`, atribuição na interface) | MIT (código) · CC BY-SA 4.0 (SVGs anatômicos Everkinetic / Bryl Lim) |
-| JahelCuadrado/ExerciseGymGifsDB | Fonte principal de GIFs remotos na integração em revisão (`v1.1.0`, 1.323 IDs); nenhum GIF é copiado ao repositório | Autor declara não possuir direitos sobre os GIFs. Permissão de exibição pública/redistribuição não confirmada; obter autorização dos titulares antes de lançamento público. |
+| bryllim/workout-guide (Everkinetic) | 302 exercícios anatômicos com 906 quadros SVG locais, manifesto fixado (`aac5992`, crédito na interface) | MIT (código) · CC BY-SA 4.0 (SVGs Everkinetic / Bryl Lim; manter atribuição e compartilhar adaptações conforme licença) |
+| JahelCuadrado/ExerciseGymGifsDB | 1.323 animações GIF no tag `v1.1.0`, pôsteres WebP e posições exatas locais; os GIFs originais continuam remotos (não copiados integralmente) | O responsável informou autorização direta de uso no projeto comunitário. Respeitar os créditos e guardar o escopo e os comprovantes da autorização; a licença de código não comprova direitos de cada GIF por si só. |
 | hamedafzali/PixelWizardsGymMotion + Three.js | Renderizador alternativo, carregado sob demanda, com seleção explícita de movimento | MIT (código) |
 | wger (`wger.de`) | Não renderizada; vídeos com pessoas reais excluídos por política anatômica | CC-BY-SA 4.0 nos vídeos humanos; substituída por SVGs anatômicos licenciados |
 | kinetic-place/exercises-db | Fonte candidata de instruções, NÃO importada automaticamente | Texto e guias MIT; vídeos possuem direitos/licenças separados |

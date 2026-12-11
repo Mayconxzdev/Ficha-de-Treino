@@ -2,6 +2,7 @@
  * No authentication, user data or database access. Never changes plans or photos.
  */
 import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog';
+import {readFile} from 'node:fs/promises';
 import { VERIFIED_ANATOMICAL_ANIMATIONS } from '../src/data/exerciseMedia';
 import {
   EXTENDED_CATALOG_URL,
@@ -9,19 +10,18 @@ import {
   WORKOUT_GUIDE_MANIFEST_URL,
 } from '../src/data/catalogSources';
 
-const [extRes, ptRes, wgRes] = await Promise.all([
+const [extRes, ptRes] = await Promise.all([
   fetch(EXTENDED_CATALOG_URL, { signal: AbortSignal.timeout(30000) }),
   fetch(PTBR_CATALOG_URL, { signal: AbortSignal.timeout(30000) }),
-  fetch(WORKOUT_GUIDE_MANIFEST_URL, { signal: AbortSignal.timeout(30000) }),
 ]);
 
 if (!extRes.ok) throw new Error('Não foi possível carregar free-exercise-db');
 if (!ptRes.ok) throw new Error('Não foi possível carregar exercicios-bd-ptbr');
-if (!wgRes.ok) throw new Error('Não foi possível carregar workout-guide manifest');
+if(!WORKOUT_GUIDE_MANIFEST_URL.startsWith('/demonstracoes/anatomical-v1/'))throw new Error('Manifest anatômico não está no espelho local fixado');
 
 const extData: unknown = await extRes.json();
 const ptData: unknown = await ptRes.json();
-const wgData: unknown = await wgRes.json();
+const wgData: unknown = JSON.parse(await readFile('public'+WORKOUT_GUIDE_MANIFEST_URL,'utf8'));
 
 if (!Array.isArray(extData)) throw new Error('Formato inválido de free-exercise-db');
 if (!Array.isArray(ptData) || ptData.length < 800) {

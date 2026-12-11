@@ -10,6 +10,7 @@ const assets=[];
 const posterAssets=[];
 for(const file of all){const normalized='/'+relative(output,file).split(sep).join('/');
  if (normalized.startsWith('/demonstracoes/gif-v1/') && normalized.endsWith('.webp')) posterAssets.push(normalized);
+ else if (normalized.startsWith('/demonstracoes/anatomical-v1/')) continue; // 906 SVGs are cached only when used, never as the app shell.
  else if (normalized.startsWith('/demonstracoes/') && normalized.endsWith('.svg')) assets.push(normalized);
  else if (/\/(?:assets\/.*\.(?:js|css|mjs)|icon-[^/]*\.png|apple-touch-icon\.png|brand\.svg|manifest\.webmanifest)$/.test(normalized) && !normalized.includes('service-worker')) assets.push(normalized);
 }

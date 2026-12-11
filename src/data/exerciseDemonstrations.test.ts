@@ -8,7 +8,7 @@ import type {WorkoutExercise} from '../types/workout';
 import optimized from './generated/optimizedAnimations.json';
 function exercise(id:string):WorkoutExercise{const t=EXERCISE_CATALOG.find(x=>x.id===id)!;assert.ok(t,id);return {id:'qa',templateId:t.id,name:t.name,equipment:t.equipment,sets:3,reps:'10',restSeconds:60}}
 test('exact primary animation is selected for treadmill and concentration curl',async()=>{await loadGymGifCatalog();const a=resolveDemonstration(exercise('corrida-hiit'));const b=resolveDemonstration(exercise('corrida-continua'));assert.equal(a.source,'primary');assert.equal(a.gif,b.gif);assert.match(a.gif!,/cardio\/run-equipment\.gif$/);assert.ok(a.local);assert.match(resolveDemonstration(exercise('rosca-concentrada')).gif!,/dumbbell-concentration-curl\.gif$/);assert.equal(resolveDemonstration({...exercise('corrida-hiit'),equipment:'Halteres'}).gif,null);});
-test('secondary is exact, missing variants are not substituted and hold is one static photo',async()=>{await loadGymGifCatalog();const tr=resolveDemonstration(exercise('triceps-testa-w'));assert.equal(tr.source,'secondary');assert.match(tr.video!,/ez-bar-skullcrusher\.mp4$/);assert.equal(resolveDemonstration(exercise('rosca-scott-barra-h')).source,null);assert.equal(resolveDemonstration(exercise('mobilidade-ombro-bastao')).photos.length,0);const hang=resolveDemonstration(exercise('pendurada-passiva'));assert.equal(hang.source,null);assert.equal(hang.photos.length,1);});
+test('secondary is exact, missing variants are not substituted and hold is one static photo',async()=>{await loadGymGifCatalog();const tr=resolveDemonstration(exercise('triceps-testa-w'));assert.equal(tr.source,'secondary');assert.match(tr.video!,/ez-bar-skullcrusher\.mp4$/);assert.equal(resolveDemonstration(exercise('rosca-scott-barra-h')).source,'manual');assert.equal(resolveDemonstration(exercise('mobilidade-ombro-bastao')).manualFrames.length,3);const hang=resolveDemonstration(exercise('pendurada-passiva'));assert.equal(hang.source,null);assert.equal(hang.photos.length,1);});
 test('local animation manifest points to existing files, and plan caches only exact public assets',async()=>{assert.ok(optimized.length>=87);for(const id of optimized){const m=optimizedAnimation('https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/'+id+'.gif')!;assert.ok(m,id);assert.ok(existsSync('public'+m.url),m.url);assert.ok(existsSync('public'+m.still),m.still);}assert.equal(optimizedAnimation('https://evil.invalid/a.gif'),null);const urls=await mediaUrlsForExercises([exercise('corrida-hiit'),exercise('corrida-continua'),exercise('triceps-testa-w')]);assert.equal(urls.length,new Set(urls).size);assert.ok(urls.some(s=>s.endsWith('/run-equipment.webp')));assert.ok(urls.some(s=>s.endsWith('.jpg')));assert.ok(urls.some(s=>s.endsWith('/ez-bar-skullcrusher.mp4')));});
 
 test('secondary video frames are distinct, local and included in offline plan; primary has precedence',async()=>{
@@ -36,7 +36,7 @@ test('all primary identities keep their exact GIF, real photo count and unique l
   const changed=resolveDemonstration({...e,equipment:t.equipment==='Barra'?'Halteres':'Barra'});
   assert.equal(changed.source,null,t.id);assert.equal(changed.photos.length,0,t.id);
  }
- assert.equal(pairs,228);
+ assert.equal(pairs,227); // The 228th original photo pair is pixel-identical; display one honest still and preserve the exact GIF.
 });
 
 test('critical §12 movements keep exact equipment match and reject mismatched surrogates', async () => {

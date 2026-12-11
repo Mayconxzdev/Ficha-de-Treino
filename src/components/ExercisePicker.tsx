@@ -3,6 +3,7 @@ import { Check, Plus, Search, Sparkles } from 'lucide-react';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import { gymGifUrl } from '../data/gymGifCatalog';
 import { getExerciseImageUrls } from '../data/exerciseCatalog';
+import {manualSchematicFrames} from '../data/manualIllustrations';
 import type { EquipmentType, ExerciseTemplate, MuscleGroup } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { searchExerciseCatalog } from '../utils/catalogSearch';
@@ -264,7 +265,7 @@ export function ExercisePicker({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-xl overflow-hidden border border-neutral-200 dark:border-[#303030] bg-neutral-100 dark:bg-neutral-900 shrink-0 flex items-center justify-center">
-                    <ExerciseThumbnail photo={thumbs?.[0]} gif={gymGifUrl(tpl)}/>
+                    <ExerciseThumbnail photo={thumbs?.[0]} gif={gymGifUrl(tpl)} illustration={manualSchematicFrames(tpl.id,tpl.equipment)[0]}/>
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">

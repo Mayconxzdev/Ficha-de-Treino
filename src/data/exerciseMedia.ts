@@ -1,5 +1,5 @@
 import type { EquipmentType, WorkoutExercise } from '../types/workout';
-import { WORKOUT_GUIDE_BASE, WORKOUT_GUIDE_MANIFEST_URL } from './catalogSources';
+import { WORKOUT_GUIDE_BASE, WORKOUT_GUIDE_MANIFEST_URL, WORKOUT_GUIDE_SOURCE_BASE } from './catalogSources';
 import { resolveCatalogVisual } from './exerciseCatalog';
 import { cachedExtendedCatalog, EXTENDED_PREFIX } from './extendedCatalog';
 
@@ -18,6 +18,12 @@ export interface AnatomicalAnimationAsset {
 }
 
 const CC_BY_SA_4_URL = 'https://creativecommons.org/licenses/by-sa/4.0/';
+/** Same pinned movement when a local SVG unexpectedly fails. Never substitute a different exercise. */
+export function pinnedAnatomicalFallback(url:string|null|undefined):string|null{
+ if(!url?.startsWith(WORKOUT_GUIDE_BASE))return null;
+ const path=url.slice(WORKOUT_GUIDE_BASE.length);
+ return /^assets\/[a-z0-9-]+\/frame-[123]\.svg$/.test(path)?WORKOUT_GUIDE_SOURCE_BASE+path:null;
+}
 
 function workoutGuideAsset(
   templateId: string,
@@ -195,6 +201,7 @@ export async function loadWorkoutGuideIndex(): Promise<Map<string, AnatomicalAni
 
   pendingWorkoutGuideLoad = fetch(WORKOUT_GUIDE_MANIFEST_URL)
     .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    .catch(()=>fetch(WORKOUT_GUIDE_SOURCE_BASE+'manifest.json').then(res=>res.ok?res.json():Promise.reject(new Error('Pinned anatomical manifest unavailable'))))
     .then((data: { exercises?: Record<string, ManifestEntry> } | Record<string, ManifestEntry>) => {
       const entries = Object.values((data as { exercises?: Record<string, ManifestEntry> }).exercises ?? data);
       const index = new Map<string, AnatomicalAnimationAsset>();

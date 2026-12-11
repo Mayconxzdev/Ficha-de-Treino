@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Dumbbell} from 'lucide-react';
 import {gymGifPosterUrl} from '../data/gymGifCatalog';
+import {remoteFallbackForLocalPhoto} from '../data/exerciseCatalog';
 
 export function ExerciseThumbnail({photo,gif,illustration}:{photo?:string|null;gif?:string|null;illustration?:string|null}){
   const host=useRef<HTMLSpanElement>(null);
@@ -15,14 +16,16 @@ export function ExerciseThumbnail({photo,gif,illustration}:{photo?:string|null;g
     observer.observe(node);return()=>observer.disconnect();
   },[]);
   const local=gymGifPosterUrl(gif);
-  const useGif=visible&&gif&&(!photo||failed.includes(photo))&&(!local||failed.includes(local))&&(!illustration||failed.includes(illustration));
+  const remote=photo?remoteFallbackForLocalPhoto(photo):null;
+  const photoSrc=photo&&!failed.includes(photo)?photo:remote&&!failed.includes(remote)?remote:null;
+  const useGif=visible&&gif&&!photoSrc&&(!local||failed.includes(local))&&(!illustration||failed.includes(illustration));
   useEffect(()=>{
     if(!useGif||!gif)return;
     let live=true;
     void import('../utils/gymGifFrames').then(m=>m.gymGifPoster(gif)).then(src=>{if(live)setPoster({url:gif,src})}).catch(()=>{});
     return()=>{live=false};
   },[useGif,gif]);
-  const src=photo&&!failed.includes(photo)?photo:local&&!failed.includes(local)?local:illustration&&!failed.includes(illustration)?illustration:poster?.url===gif?poster?.src:undefined;
+  const src=photoSrc??(local&&!failed.includes(local)?local:illustration&&!failed.includes(illustration)?illustration:poster?.url===gif?poster?.src:undefined);
   const loaded=Boolean(src&&loadedSrc===src);
   return <span ref={host} className="relative w-full h-full grid place-items-center overflow-hidden" aria-hidden="true">
     {!loaded&&<Dumbbell className="w-4 h-4 text-neutral-400 dark:text-neutral-500"/>}

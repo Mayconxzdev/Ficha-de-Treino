@@ -1,5 +1,6 @@
 import {demoAutoplayEnabled,setDemoAutoplay} from '../utils/mediaAutoplay';
 import {resolveOriginalDemonstration} from '../data/originalDemonstrations';
+import {remoteFallbackForLocalPhoto} from '../data/exerciseCatalog';
 import {resolveDemonstration,SECONDARY_SOURCE} from '../data/exerciseDemonstrations';
 import {SecondaryVideoStage} from './SecondaryVideoStage';
 import {useCatalogReady} from './useCatalogReady';
@@ -12,6 +13,7 @@ import { Gauge, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
 import {
   loadWorkoutGuideIndex,
   resolveExerciseAnimation,
+  pinnedAnatomicalFallback,
   type AnatomicalAnimationAsset,
 } from '../data/exerciseMedia';
 import type { WorkoutExercise } from '../types/workout';
@@ -69,17 +71,22 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const isSvgSequence = videoAsset?.format === 'svg-sequence';
   const original=resolveOriginalDemonstration(exercise);
   const fromVideo=demo.videoFrames.length>0;
-  const isIllustrated=!fromVideo&&demo.photos.length<2&&(demo.illustrations.length>0||Boolean(demo.singleIllustration));
-  const photoUrls=fromVideo?demo.videoFrames:isIllustrated?(demo.illustrations.length?demo.illustrations:demo.singleIllustration?[demo.singleIllustration]:[]):demo.photos;
+  const isManual=demo.manualFrames.length>0&&demo.photos.length<2;
+  // When the exact movement has a verified three-frame anatomical animation,
+  // use those same frames for the step-by-step tab rather than rendering empty.
+  const isGuideFrames=Boolean(isSvgSequence&&videoAsset?.frameUrls?.length&&!demo.photos.length&&!demo.manualFrames.length&&!demo.illustrations.length&&!demo.singleIllustration&&!fromVideo);
+  const isIllustrated=!fromVideo&&demo.photos.length<2&&(demo.illustrations.length>0||Boolean(demo.singleIllustration)||isManual||isGuideFrames);
+  const photoUrls=fromVideo?demo.videoFrames:isManual?demo.manualFrames:isGuideFrames?[...(videoAsset?.frameUrls??[])]:isIllustrated?(demo.illustrations.length?demo.illustrations:demo.singleIllustration?[demo.singleIllustration]:[]):demo.photos;
   const isStillOnly=Boolean(demo.singleIllustration);
   // A failed two-frame extraction does NOT mean the exercise itself is an isometric hold.
   const isStaticHold=isStillOnly&&VERIFIED_STATIC_HOLDS.has(matched?.id??'');
   const photosKey = photoUrls?.join('|') ?? '';
-  const positionLabel=(step:number,total:number)=>isIllustrated?(total<=1?'Posição ilustrada':'Quadro '+(step+1)):fromVideo?'Quadro '+(step+1):photoStageLabel(step,total);
+  const positionLabel=(step:number,total:number)=>isManual?'Esquema '+(step+1):isGuideFrames?'Ilustração anatômica '+(step+1):isIllustrated?(total<=1?'Posição ilustrada':'Quadro '+(step+1)):fromVideo?'Quadro '+(step+1):photoStageLabel(step,total);
 
   const [mode, setMode] = useState<'animation' | 'photos'>('animation');
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [pinnedSvgFallback,setPinnedSvgFallback]=useState(false);
   const [videoPlaying, setVideoPlaying] = useState(() => !prefersReducedMotion());
   const [videoSlow, setVideoSlow] = useState(false);
   const [svgStep, setSvgStep] = useState(0);
@@ -88,6 +95,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
 
   const [photoRetry,setPhotoRetry]=useState(0);
   const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
+  const [photoFallbacks, setPhotoFallbacks] = useState<Record<string, string>>({});
   const [loadedPhotos, setLoadedPhotos] = useState<Record<string, boolean>>({});
   const [frameIndex, setFrameIndex] = useState(0);
   const [photoPlaying, setPhotoPlaying] = useState(false);
@@ -127,12 +135,14 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     const reduced = prefersReducedMotion();
     setVideoReady(false);
     setVideoFailed(false);
+    setPinnedSvgFallback(false);
     setVideoPlaying(!reduced);
     setVideoSlow(false);
     setSvgStep(0);
     setPhotoSlow(false);
     setExpanded(false);
     setFailedPhotos({});
+    setPhotoFallbacks({});
     setLoadedPhotos({});
     setFrameIndex(0);
     setProgress(0);
@@ -140,7 +150,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     startedAt.current = Date.now();
   }, [exercise.id, gif, motionId, photosKey]);
 
-  useEffect(()=>{const retry=()=>{setFailedPhotos({});setLoadedPhotos({});setGifFailed(false);setSecondaryFailed(false);setMotionFailed(false);setVideoFailed(false);setPhotoRetry(v=>v+1);};window.addEventListener('online',retry);return()=>window.removeEventListener('online',retry)},[]);
+  useEffect(()=>{const retry=()=>{setFailedPhotos({});setPhotoFallbacks({});setLoadedPhotos({});setGifFailed(false);setSecondaryFailed(false);setMotionFailed(false);setVideoFailed(false);setPhotoRetry(v=>v+1);};window.addEventListener('online',retry);return()=>window.removeEventListener('online',retry)},[]);
 
   // Preload 3-frame anatomical SVG sequence only for the active exercise
   useEffect(() => {
@@ -179,15 +189,21 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         if (!cancelled) setLoadedPhotos((previous) => ({ ...previous, [url]: true }));
       };
       img.onerror = () => {
-        if (!cancelled) setFailedPhotos((previous) => ({ ...previous, [url]: true }));
+        if (cancelled)return;
+        const fallback=remoteFallbackForLocalPhoto(url)??pinnedAnatomicalFallback(url);
+        if(fallback&&!photoFallbacks[url]){
+          setPhotoFallbacks(previous=>({...previous,[url]:fallback}));
+        }else{
+          setFailedPhotos(previous=>({...previous,[url]:true}));
+        }
       };
-      img.src = url;
+      img.src = photoFallbacks[url] ?? url;
     }
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photosKey,photoRetry]);
+  }, [photosKey,photoRetry,photoFallbacks]);
 
   // Sync SVG sequence ping-pong playback
   useEffect(() => {
@@ -296,14 +312,15 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         )}
         {isSvgSequence ? (
           <img
-            src={activeSvgUrl}
+            src={(pinnedSvgFallback&&pinnedAnatomicalFallback(activeSvgUrl))||activeSvgUrl}
             crossOrigin="anonymous"
             alt={`Ilustração anatômica de ${exercise.name}`}
             referrerPolicy="no-referrer"
             draggable={false}
             onLoad={() => setVideoReady(true)}
             onError={() => {
-              setVideoFailed(true);
+              if(!pinnedSvgFallback&&pinnedAnatomicalFallback(activeSvgUrl))setPinnedSvgFallback(true);
+              else setVideoFailed(true);
             }}
             className="h-full w-full object-contain p-4 pb-12 invert dark:invert-0 select-none"
           />
@@ -389,12 +406,16 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         {photos.map((url, step) => (
           <img
             key={url+'-'+photoRetry}
-            src={url}
+            src={photoFallbacks[url]??url}
             crossOrigin="anonymous"
             referrerPolicy="no-referrer"
             alt={`${exercise.name} — ${positionLabel(step,total)}`}
             onLoad={() => setLoadedPhotos((prev) => ({ ...prev, [url]: true }))}
-            onError={() => setFailedPhotos((prev) => ({ ...prev, [url]: true }))}
+            onError={() => {
+              const fallback=remoteFallbackForLocalPhoto(url)??pinnedAnatomicalFallback(url);
+              if(fallback&&!photoFallbacks[url])setPhotoFallbacks(prev=>({...prev,[url]:fallback}));
+              else setFailedPhotos(prev=>({...prev,[url]:true}));
+            }}
             className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${
               index === step ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
@@ -403,7 +424,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3.5 pb-2.5 pt-7 space-y-2">
           <div className="flex justify-between items-center gap-2">
             <span className="text-xs font-medium text-white tracking-tight">
-              {isStill ? (isStaticHold?'Posição mantida':'Uma posição ilustrada') : `${index + 1} / ${total} · ${positionLabel(index,total)}`}
+              {isStill ? ((isStaticHold||isStatic)?'Posição mantida':isIllustrated?'Uma posição ilustrada':'Fotografia única') : `${index + 1} / ${total} · ${positionLabel(index,total)}`}
             </span>
             <div className="flex gap-1.5 shrink-0">
               {!isStill && (
@@ -521,7 +542,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
           data-testid="no-visual-stage"
         >
           <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
-            {mode==='photos'&&!original&&!isStatic?'Passo a passo indisponível para esta variação':original?'Não há animação interna exata da barra H':isStatic?'Este exercício é uma posição estática':'Demonstração indisponível para esta variação'}
+            {mode==='photos'&&!original&&!isStatic?'Passo a passo indisponível para esta variação':original?'Esquema interno disponível; animação automática indisponível':isStatic?'Este exercício é uma posição estática':'Demonstração indisponível para esta variação'}
           </p>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-xs leading-relaxed">
             Confira as instruções abaixo ou selecione a variação e o equipamento exatos ao editar.
@@ -530,11 +551,13 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
       )}
 
       {fromVideo&&effectiveMode==='photos'&&<p className="text-xs text-neutral-500">Posições extraídas do vídeo correspondente.</p>}
-      {effectiveMode==='photos'&&isIllustrated&&<p className="text-xs text-neutral-500">{isStillOnly?'A fonte original oferece apenas uma posição nítida para este movimento.':'Dois quadros do mesmo exercício extraídos da animação principal.'} São ilustrações, não fotografias reais.</p>}
+      {effectiveMode==='photos'&&isGuideFrames&&<p className="text-xs text-neutral-500">Três posições anatômicas exatas da biblioteca workout-guide (Bryl Lim / Everkinetic), CC BY-SA 4.0. São ilustrações, não fotografias reais.</p>}
+      {effectiveMode==='photos'&&isManual&&<p className="text-xs text-neutral-500">Esquemas próprios do movimento com o equipamento exato. Ilustrações esquemáticas, não fotografias ou validação biomecânica individual. Confira também a demonstração real no link abaixo.</p>}
+      {effectiveMode==='photos'&&isIllustrated&&!isManual&&!isGuideFrames&&<p className="text-xs text-neutral-500">{isStillOnly?'A fonte original oferece apenas uma posição nítida para este movimento.':'Dois quadros do mesmo exercício extraídos da animação principal.'} São ilustrações, não fotografias reais.</p>}
       {effectiveMode==='frames' && <p className="text-xs text-neutral-500">Posições retiradas da animação. Não são fotografias reais.</p>}
       {matched?.id==='mobilidade-ombro-bastao'&&<a className="block text-xs font-medium underline underline-offset-2" href="https://www.youtube.com/watch?v=TKBO0oFQfak" target="_blank" rel="noopener noreferrer">Ver mobilidade com bastão (vídeo externo)</a>}
       {isStatic&&<p className="text-xs text-neutral-500">Sustente a posição pelo tempo da ficha; não faça repetições de barra fixa.</p>}
-      {original && <a className="block text-xs font-medium underline underline-offset-2" href={original.external} target="_blank" rel="noopener noreferrer">Ver execução real com barra H</a>}
+      {original && <a className="block text-xs font-medium underline underline-offset-2" href={original.external} target="_blank" rel="noopener noreferrer" >{original.id==='dowel'?'Ver execução real com bastão':'Ver execução real com barra H'}</a>}
       {effectiveMode === 'photos' && total > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Etapas da demonstração">
           {photos.map((url, step) => (
@@ -580,8 +603,8 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                 ({videoAsset.sourceName})
               </p>
             )}
-            {total > 0 && (isIllustrated?<p>Quadros da animação original. Não são fotografias nem revisão biomecânica individual.</p>:fromVideo?<p>Quadros extraídos do vídeo correspondente (Workout Free Videos, CC0); não são um ensaio fotográfico independente.</p>:<p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>)}
-            {original && <p>Não há demonstração interna exata autorizada para esta variação. <a href={original.external} target="_blank" rel="noopener noreferrer" className="underline">Ver demonstração externa da barra H</a>.</p>}
+            {total > 0 && (isManual?<p>Esquemas originais gerados para o equipamento exato, sem revisão biomecânica individual.</p>:isGuideFrames?<p>Quadros anatômicos originais da fonte workout-guide (Bryl Lim / Everkinetic, CC BY-SA 4.0).</p>:isIllustrated?<p>Quadros da animação original. Não são fotografias nem revisão biomecânica individual.</p>:fromVideo?<p>Quadros extraídos do vídeo correspondente (Workout Free Videos, CC0); não são um ensaio fotográfico independente.</p>:<p>Fotografias: free-exercise-db (Domínio Público / Unlicense)</p>)}
+            {original && <p>Esquema interno original disponível para esta variação; não é uma fotografia. <a href={original.external} target="_blank" rel="noopener noreferrer" className="underline">{original.id==='dowel'?'Ver demonstração externa com bastão':'Ver demonstração externa da barra H'}</a>.</p>}
           </div>
         </details>
       )}
