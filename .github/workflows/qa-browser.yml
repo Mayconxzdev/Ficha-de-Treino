@@ -70,6 +70,7 @@ jobs:
           npm run dev -- --host 127.0.0.1 --port 4179 > /tmp/treinoficha-qa-catalog.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4179/qa-catalog.html >/dev/null && break || sleep 2; done
           TF_QA_BASE=http://127.0.0.1:4179 node scripts/qa-browser-entire-catalog.mjs
+          TF_QA_BASE=http://127.0.0.1:4179 node scripts/e2e-gif-fallback.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
