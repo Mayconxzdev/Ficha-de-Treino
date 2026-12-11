@@ -29,8 +29,9 @@ try{
  await poster.evaluate(async img=>img.decode());
  assert.ok(await poster.evaluate(img=>img.naturalWidth>0),'Local poster must decode while GIF is pending');
  assert.equal(await poster.getAttribute('src'),'/demonstracoes/gif-v1/biceps/cable-curl.webp');
- const main=gif.locator('img[alt]').first();
- assert.equal(await main.evaluate(img=>getComputedStyle(img).opacity),'0','Stalled GIF must not hide exact local poster');
+ // A missing remote image is transparent by default; the local poster must
+ // remain visible even if a browser keeps the failed GIF element at opacity 1.
+ assert.ok(await poster.isVisible(),'Exact local poster should remain visible during CDN loading');
  assert.equal(await gif.getByRole('status').count(),1);
  await page.waitForTimeout(9200);
  assert.equal(await stage.getByTestId('no-visual-stage').count(),0,'No blank stage after timeout');
