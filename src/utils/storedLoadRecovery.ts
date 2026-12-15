@@ -15,6 +15,7 @@ export interface StoredLoad {
   completed:boolean;
   archivedAt?:string;
   snapshotSavedAt?:number;
+  sourceLabel?:string;
 }
 
 const validLoad=(v:unknown):v is string=>typeof v==='string'&&/^\d{1,5}(?:[.,]\d{1,2})?$/.test(v.trim());

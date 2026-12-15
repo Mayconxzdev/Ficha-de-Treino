@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {Search,ArchiveRestore,Download} from 'lucide-react';
 import type {DiaryDocument} from '../types/diary';
 import {listLocalDiaryRecovery,type LocalDiaryRecord} from '../cloud/localDiaryStore';
+import {readLegacyLoadRecovery,type LegacyRecoveryCopy} from '../utils/legacyLoadRecovery';
 import {collectStoredLoads,restoreMissingLoads,type StoredLoad} from '../utils/storedLoadRecovery';
 
 export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDocument;userId:string;onRestore:(doc:DiaryDocument)=>void}) {
@@ -10,19 +11,27 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
   const [shown,setShown]=useState(40);
   const [snapshots,setSnapshots]=useState<LocalDiaryRecord[]>([]);
   const [snapshotChoice,setSnapshotChoice]=useState('');
+  const [legacy,setLegacy]=useState<LegacyRecoveryCopy[]>([]);
   const [error,setError]=useState('');
   useEffect(()=>{
     if(!opened)return;
     let active=true;
+    const old=readLegacyLoadRecovery(userId,diary,localStorage);
+    setLegacy(old);
+    if(old.length)setSnapshotChoice(prev=>prev||'legacy:'+old[0].source);
     void listLocalDiaryRecovery(userId).then(copies=>{
       if(!active)return;
       setSnapshots(copies);
-      setSnapshotChoice(copies[0]?String(copies[0].savedAt):'');
+      setSnapshotChoice(copies[0]?'snap:'+copies[0].savedAt:'');
     }).catch(()=>{
       if(active)setError('Não foi possível ler as cópias locais deste dispositivo.');
     });
     return()=>{active=false;};
   },[opened,userId]);
+  const choices=useMemo(()=>[
+    ...snapshots.map(record=>({key:'snap:'+record.savedAt,label:new Date(record.savedAt).toLocaleString('pt-BR'),diary:record.diary,date:record.savedAt})),
+    ...legacy.map(copy=>({key:'legacy:'+copy.source,label:copy.source==='diario-legado'?'Diário antigo deste aparelho':'Progresso antigo deste aparelho',diary:copy.diary,date:0})),
+  ],[snapshots,legacy]);
   const loads=useMemo(()=>{
     if(!opened)return [];
     const current=collectStoredLoads(diary);
@@ -36,16 +45,25 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
         recovered.push({...entry,id:'copy-'+copy.savedAt+'/'+entry.id,origin:'copia-local',snapshotSavedAt:copy.savedAt});
       }
     }
+    for(const copy of legacy){
+      for(const entry of collectStoredLoads(copy.diary)){
+        const key=JSON.stringify([entry.origin,entry.name,entry.series,entry.loadKg,entry.date,entry.equipment]);
+        if(known.has(key))continue;
+        known.add(key);
+        recovered.push({...entry,id:'legacy-'+copy.source+'/'+entry.id,origin:'copia-local',
+          sourceLabel:copy.source==='diario-legado'?'Diário antigo deste aparelho':'Progresso antigo deste aparelho'});
+      }
+    }
     return [...current,...recovered].sort((a,b)=>(b.snapshotSavedAt??0)-(a.snapshotSavedAt??0)||((b.date??'').localeCompare(a.date??'')));
-  },[opened,diary,snapshots]);
+  },[opened,diary,snapshots,legacy]);
   const needle=search.trim().toLocaleLowerCase('pt-BR');
   const filtered=useMemo(()=>loads.filter(r=>!needle||(r.name+' '+r.equipment).toLocaleLowerCase('pt-BR').includes(needle)),[loads,needle]);
   const label=(r:StoredLoad)=>r.origin==='copia-local'
-    ?'Cópia anterior deste dispositivo'
+    ?(r.sourceLabel??'Cópia anterior deste dispositivo')
     :r.origin==='arquivada'?'Ficha arquivada · apenas digitado'
     :r.origin==='progresso'?(r.completed?'Série marcada no progresso atual':'Rascunho atual · apenas digitado')
     :(r.completed?'Série registrada':'Sessão · apenas digitado');
-  const selectedSnapshot=snapshots.find(r=>String(r.savedAt)===snapshotChoice);
+  const selectedSnapshot=choices.find(r=>r.key===snapshotChoice);
   const fill=useMemo(()=>selectedSnapshot?restoreMissingLoads(diary,selectedSnapshot.diary):{document:diary,count:0},[diary,selectedSnapshot]);
   const applyMissingLoads=()=>{
     if(fill.count===0||!selectedSnapshot)return;
@@ -53,11 +71,11 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
     onRestore(fill.document);
   };
   const downloadSnapshot=()=>{
-    const selected=snapshots.find(r=>String(r.savedAt)===snapshotChoice);
+    const selected=choices.find(r=>r.key===snapshotChoice);
     if(!selected)return;
     const blob=new Blob([JSON.stringify(selected.diary,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-    anchor.href=url;anchor.download='meu-treino-recuperacao-local-'+new Date(selected.savedAt).toISOString().slice(0,10)+'.json';
+    anchor.href=url;anchor.download='meu-treino-recuperacao-local-'+(selected.date?new Date(selected.date).toISOString().slice(0,10):'antigo')+'.json';
     document.body.appendChild(anchor);anchor.click();anchor.remove();
     window.setTimeout(()=>URL.revokeObjectURL(url),5000);
   };
@@ -70,7 +88,7 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
           <Search size={15}/><input className="w-full min-h-11 bg-transparent outline-none" placeholder="Ex.: supino, agachamento, rosca" value={search} onChange={e=>{setSearch(e.target.value);setShown(40)}}/>
         </span>
       </label>
-      <p role="status" className="text-xs text-neutral-500">{filtered.length} registro(s) de carga encontrados · {snapshots.length} cópia(s) anteriores neste dispositivo</p>
+      <p role="status" className="text-xs text-neutral-500">{filtered.length} registro(s) de carga encontrados · {snapshots.length+legacy.length} cópia(s) anteriores neste dispositivo</p>
       {error&&<p role="alert" className="text-xs text-amber-700">{error}</p>}
       {filtered.length===0?<p className="text-xs text-neutral-600 dark:text-neutral-400">Nenhum peso nessas fontes. Uma cópia em outro aparelho ou um arquivo de backup pode conter dados adicionais.</p>:<div className="space-y-1 max-h-[480px] overflow-auto">
         {filtered.slice(0,shown).map((r,i)=><div key={r.id+'/'+r.series+'/'+i} className="rounded-lg border border-neutral-100 dark:border-zinc-800 p-2 flex justify-between gap-3 items-start">
@@ -81,10 +99,10 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
         </div>)}
         {shown<filtered.length&&<button className="min-h-11 text-xs underline" onClick={()=>setShown(n=>n+40)} type="button">Mostrar mais registros</button>}
       </div>}
-      {snapshots.length>0&&<div className="border-t border-stone-200 dark:border-zinc-800 pt-3 space-y-2">
+      {choices.length>0&&<div className="border-t border-stone-200 dark:border-zinc-800 pt-3 space-y-2">
         <label className="block text-xs font-medium">Cópia de recuperação deste aparelho
           <select className="block w-full mt-1 min-h-11 px-2 rounded-lg border border-neutral-200 dark:border-zinc-700 bg-white dark:bg-zinc-900" value={snapshotChoice} onChange={e=>setSnapshotChoice(e.target.value)}>
-            {snapshots.map(s=><option key={s.savedAt} value={String(s.savedAt)}>{new Date(s.savedAt).toLocaleString('pt-BR')}</option>)}
+            {choices.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </label>
         {fill.count>0&&<button type="button" onClick={applyMissingLoads} className="min-h-11 w-full rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-semibold">Recuperar {fill.count} campo(s) vazio(s) da ficha atual</button>}
