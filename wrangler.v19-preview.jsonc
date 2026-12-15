@@ -1,0 +1,15 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration/schema.json",
+  // Separate preview Worker. Never attach the meutreino.cv production domain/route.
+  "name": "meu-treino-v19-preview",
+  "main": "./workers/v19-preview.js",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "treinoficha-media" }
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}
