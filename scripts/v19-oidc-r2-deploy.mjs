@@ -80,7 +80,8 @@ async function runner(){
   if(total%300===0)console.log('V19_UPLOAD_PROGRESS',total,'/',files.length,'uploaded',uploaded,'skipped',skipped);
  }
 }
-await Promise.all(Array.from({length:8},runner));
+// Concurrent independent files, with SHA checks and safe retries; 24 is bounded.
+await Promise.all(Array.from({length:24},runner));
 console.log('V19_R2_COMPLETE',JSON.stringify({media:media.length,site:site.length,uploaded,skipped,bytes}));
 const probes=['/','/manifest.webmanifest','/sw.js','/demonstracoes/gif-v1/abductors/lever-seated-hip-abduction.webp','/demonstracoes/photo-v1/3_4_Sit-Up/0.webp','/demonstracoes/anatomical-v1/assets/ab-wheel/frame-1.svg'];
 for(const path of probes){
