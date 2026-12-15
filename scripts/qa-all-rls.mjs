@@ -9,7 +9,8 @@ try {
     create role authenticated;
     create role service_role bypassrls;
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text);
+    create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users(id) on delete cascade);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
@@ -43,6 +44,8 @@ try {
     '../supabase/migrations/20261209161104_trainer_assessment_requests_v13.sql',
     '../supabase/migrations/20261209173019_guided_assessment_v14.sql',
     '../supabase/migrations/202612150001_normalized_delta_sync_and_hardening.sql',
+    '../supabase/migrations/202612150002_account_deletion_guards_v19.sql',
+    '../supabase/migrations/202612150003_adherence_private_rpc_v19.sql',
   ];
 
   for (const file of migrations) {
@@ -52,7 +55,7 @@ try {
   const student = '00000000-0000-4000-8000-000000000011';
   const coach = '00000000-0000-4000-8000-000000000022';
   const stranger = '00000000-0000-4000-8000-000000000033';
-  await db.query('insert into auth.users values ($1),($2),($3)', [student, coach, stranger]);
+  await db.query('insert into auth.users(id) values ($1),($2),($3)', [student, coach, stranger]);
 
   async function as(role, uid, fn) {
     await db.exec('set role ' + role);
@@ -170,6 +173,32 @@ try {
     assert.equal((await db.query('select * from body_measurements')).rows.length, 0);
   });
 
+  // 3b. Tombstones and deleted Auth subjects must block both direct data access and privileged aggregate.
+  await as('authenticated', coach, async () => {
+    await assert.rejects(db.query('select public.treinoficha_account_is_active($1)', [student]));
+    await assert.rejects(db.query('select * from treinoficha_private.account_deletions'));
+  });
+  await as('service_role', '', async () => {
+    assert.equal((await db.query('select public.treinoficha_account_is_active($1) as active', [student])).rows[0].active, true);
+  });
+  for (const subject of [student, coach]) {
+    await db.query('insert into treinoficha_private.account_deletions(user_id) values ($1)', [subject]);
+    await as('authenticated', coach, async () => {
+      assert.equal((await db.query('select * from public.coach_student_adherence($1)', [student])).rows.length, 0);
+    });
+    await as('authenticated', subject, async () => {
+      assert.equal((await db.query('select * from public.workout_sessions')).rows.length, 0);
+      await assert.rejects(db.query(`insert into body_measurements(user_id,id,date,payload) values ($1,'blocked','2026-12-15','{}'::jsonb)`, [subject]));
+    });
+    await as('service_role', '', async () => {
+      assert.equal((await db.query('select public.treinoficha_account_is_active($1) as active', [subject])).rows[0].active, false);
+    });
+    await db.query('delete from treinoficha_private.account_deletions where user_id=$1', [subject]);
+  }
+  await as('authenticated', coach, async () => {
+    assert.equal((await db.query('select * from public.coach_student_adherence($1)', [student])).rows.length, 1);
+  });
+
   // 4. Instant revocation by student stops coach link & adherence access immediately
   await as('authenticated', student, async () => {
     await db.query('update student_coach_links set revoked_at = now() where student_id = $1', [student]);
@@ -184,6 +213,9 @@ try {
   assert.equal((await db.query('select * from workout_sessions where user_id = $1', [student])).rows.length, 0);
   assert.equal((await db.query('select * from user_active_state where user_id = $1', [student])).rows.length, 0);
 
+  await as('authenticated', student, async () => {
+    await assert.rejects(db.query(`insert into body_measurements(user_id,id,date,payload) values ($1,'deleted','2026-12-15','{}'::jsonb)`, [student]));
+  });
   console.log('SQL ALL-TABLES QA OK: delta tables, templates, consent links, adherence RPC, grants, bounds & cascade');
 } finally {
   await db.close();
