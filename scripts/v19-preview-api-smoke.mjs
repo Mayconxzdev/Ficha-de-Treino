@@ -12,7 +12,7 @@ async function assertStatus(url,options,expected,name){
 }
 await assertStatus(preview+'/__health',{},200,'Workers health');
 const home=await assertStatus(preview+'/',{},200,'V19 HTML');
-assert.match(await home.text().catch(()=>''),/./); // response body may already have been read: status is authoritative.
+assert.match(home.headers.get('content-type')||'',/text\/html/i,'Preview did not serve HTML');
 for(const file of [
  '/manifest.webmanifest',
  '/sw.js',
