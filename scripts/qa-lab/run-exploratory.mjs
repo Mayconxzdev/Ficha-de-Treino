@@ -189,7 +189,47 @@ try {
       await eu.getByRole('button',{name:/Minha evolução/}).click();
       await eu.getByText('Encontrar pesos antigos e rascunhos').click();
       await eu.getByText('57,5 kg').first().waitFor({timeout:10000});
-      recordCheck('V20: Carga digitada sem marcar série sobrevive ao retorno',ctx.stats.pageErrors.length===0,'Local checkpoint + reload + recovery search ok');
+      // Mimic a return one week later. Clear the unmarked draft; the previous
+      // local checkpoint must remain recoverable from the account-scoped IDB store.
+      await eu.getByRole('button',{name:'Fechar área pessoal'}).click();
+      await ctx.page.waitForFunction(async()=>{
+        const req=indexedDB.open('treinoficha-local-v10');
+        const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+        if(!db.objectStoreNames.contains('diaries')){db.close();return false;}
+        const user=Object.keys(localStorage).find(k=>k.includes('ficha_diary_snapshot_v10'))?.match(/ficha_user_([0-9a-f-]{36})_/i)?.[1];
+        if(!user){db.close();return false;}
+        const stored=await new Promise((resolve,reject)=>{
+          const tx=db.transaction('diaries','readonly'),r=tx.objectStore('diaries').get(user);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+        db.close();
+        return Object.values(stored?.diary?.progress??{}).some(p=>p?.setEntries?.some(e=>e.loadKg==='57.5'));
+      },null,{timeout:10000});
+      await ctx.page.clock.setFixedTime(new Date(Date.now()+8*86400000));
+      await input.fill('');
+      await ctx.page.waitForFunction(async()=>{
+        const req=indexedDB.open('treinoficha-local-v10');
+        const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+        const copies=await new Promise((resolve,reject)=>{
+          const tx=db.transaction('recovery-snapshots','readonly'),r=tx.objectStore('recovery-snapshots').getAll();
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+        db.close();
+        return copies.some(s=>Object.values(s?.diary?.progress??{}).some(p=>p?.setEntries?.some(e=>e.loadKg==='57.5')));
+      },null,{timeout:10000});
+      await ctx.page.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
+      const recovery=ctx.page.getByRole('dialog',{name:'Área pessoal Eu'});
+      await recovery.getByRole('button',{name:/Minha evolução/}).click();
+      await recovery.getByText('Encontrar pesos antigos e rascunhos').click();
+      await recovery.getByText('57,5 kg').first().waitFor({timeout:10000});
+      const restore=recovery.getByRole('button',{name:/Recuperar 1 campo/});
+      await restore.waitFor({timeout:10000});
+      ctx.page.once('dialog',dialog=>dialog.accept());
+      await restore.click();
+      await recovery.getByRole('button',{name:'Fechar área pessoal'}).click();
+      assert.equal(await input.inputValue(),'57.5','One-week recovery failed to restore a blank weight');
+      recordCheck('V20: Carga digitada sem marcar série sobrevive ao retorno',
+        ctx.stats.pageErrors.length===0,'Local checkpoint + reload + one-week snapshot + confirmed blank-only restore ok');
     } finally {await ctx.context.close();}
   });
 
