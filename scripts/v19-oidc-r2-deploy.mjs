@@ -32,9 +32,19 @@ async function getToken(){
  renewal=(async()=>{
   const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
   url.searchParams.set('audience',AUDIENCE);
-  const req=await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,Accept:'application/json'}});
-  if(!req.ok)throw Error('GitHub Actions OIDC unavailable '+req.status);
-  const data=await req.json();
+  // GitHub's short-lived OIDC mint endpoint can transiently return 502/504.
+  // Retry only the identity request, never print or persist its token.
+  let data=null,reason='unavailable';
+  for(let attempt=0;attempt<6;attempt++){
+   try{
+    const req=await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,Accept:'application/json'},signal:AbortSignal.timeout(25000)});
+    if(req.ok){data=await req.json();break;}
+    reason='HTTP '+req.status;
+    if(![429,500,502,503,504].includes(req.status))break;
+   }catch(error){reason=String(error?.name||'network');}
+   await sleep(Math.min(12000,1000*Math.pow(2,attempt)));
+  }
+  if(!data)throw Error('GitHub Actions OIDC unavailable after retries: '+reason);
   if(typeof data.value!=='string'||data.value.split('.').length!==3)throw Error('Missing valid OIDC token');
   const claim=JSON.parse(Buffer.from(data.value.split('.')[1],'base64url').toString('utf8'));
   token=data.value;tokenExp=claim.exp*1000;
