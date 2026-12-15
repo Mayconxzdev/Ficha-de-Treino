@@ -4,10 +4,12 @@ import {readdir,stat,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join,relative,sep,extname} from 'node:path';
 import assert from 'node:assert/strict';
 const base=(process.env.TF_MEDIA_PREVIEW_URL||'').replace(/\/$/,'');
-if(!/^https:\/\/deploy-preview-\d+--treinoficha\.netlify\.app$/.test(base))
- throw Error('For safety, set TF_MEDIA_PREVIEW_URL to an exact Netlify Deploy Preview hostname; production not allowed.');
+const isWorkers=base==='https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev';
+if(!isWorkers&&!/^https:\/\/deploy-preview-\d+--treinoficha\.netlify\.app$/.test(base))
+ throw Error('Use only the exact V19 Workers preview or a Netlify deploy-preview hostname; production is not allowed.');
 const root=resolve('public/demonstracoes');
-const folders=['gif-v1','stages-v1','photo-v1','anatomical-v1','manual-v1'];
+const folders=['gif-v1','stages-v1','photo-v1','anatomical-v1','manual-v1','animation-v1','secondary-v2'];
+const mime={'.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.mp4':'video/mp4','.json':'application/json','.gif':'image/gif'};
 const tasks=[];
 for(const folder of folders){
  const queue=[join(root,folder)];
@@ -16,13 +18,16 @@ for(const folder of folders){
   for(const item of await readdir(dir,{withFileTypes:true})){
    const file=join(dir,item.name);
    if(item.isDirectory())queue.push(file);
-   else if(item.isFile()&&/\.(webp|svg)$/i.test(item.name)){
+   else if(item.isFile()){
+     const extension=extname(item.name).toLowerCase();
+     if(!mime[extension])throw Error('Unsupported media extension: '+item.name);
      tasks.push({file:'demonstracoes/'+relative(root,file).split(sep).join('/'),size:(await stat(file)).size});
    }
   }
  }
 }
 tasks.sort((a,b)=>a.file.localeCompare(b.file));
+assert.ok(tasks.length>=6178&&tasks.length<=7000,'Unexpected media count '+tasks.length);
 const counts={},failures=[];let cursor=0,done=0;
 async function check(item){
  const url=base+'/'+item.file.split('/').map(encodeURIComponent).join('/');
@@ -31,9 +36,10 @@ async function check(item){
    const res=await fetch(url,{method:'HEAD',signal:AbortSignal.timeout(16000),redirect:'follow',headers:{'User-Agent':'MeuTreino-ExhaustivePreviewQA/1.0'}});
    const type=res.headers.get('content-type')||'';
    assert.equal(res.status,200,'HTTP '+res.status);
-   assert.match(type,item.file.endsWith('.webp')?/image\/webp/i:/image\/svg\+xml/i,'MIME '+type);
+   assert.equal(type.split(';')[0].toLowerCase(),mime[extname(item.file).toLowerCase()],'MIME '+type);
+   if(isWorkers)assert.equal(res.headers.get('x-media-source'),'r2','Expected R2 origin');
    const length=Number(res.headers.get('content-length')||0);
-   if(item.file.endsWith('.webp')&&length>0&&length!==item.size)
+   if((isWorkers||length>0)&&length!==item.size)
      throw Error('Unexpected content-length '+length+' versus '+item.size);
    return;
   }catch(e){
