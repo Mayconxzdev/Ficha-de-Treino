@@ -5,7 +5,7 @@ const api='https://kdjfabewdldvcrharzzp.supabase.co/functions/v1/';
 const fetchSafe=(url,options={})=>fetch(url,{...options,signal:AbortSignal.timeout(20000)});
 async function assertStatus(url,options,expected,name){
  const res=await fetchSafe(url,options);
- const body=(await res.text()).slice(0,200);
+ const body=res.status===expected?'':(await res.text()).slice(0,200);
  assert.equal(res.status,expected,name+' got '+res.status+' '+body);
  console.log('V19_SMOKE_OK',name,'HTTP',res.status);
  return res;
