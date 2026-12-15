@@ -57,6 +57,33 @@ drop policy if exists tf_account_active on storage.objects;
 create policy tf_account_active on storage.objects as restrictive for all to authenticated
   using ((select treinoficha_private.account_active())) with check ((select treinoficha_private.account_active()));
 
+-- V19: protect all normalized owner-scoped tables during account deletion.
+-- Restrictive policies combine with existing owner RLS: they must never grant access.
+do $tf$
+declare t text;
+begin
+  foreach t in array array[
+    'user_active_state','workout_sessions','body_measurements',
+    'archived_plans','trainer_templates','student_coach_links'
+  ] loop
+    if to_regclass(format('public.%I', t)) is null then
+      raise exception 'V19 normalized table %.% missing: apply normalized delta migration first', 'public', t;
+    end if;
+    execute format('drop policy if exists tf_account_active on public.%I', t);
+    execute format(
+      'create policy tf_account_active on public.%I as restrictive for all to authenticated ' ||
+      'using ((select treinoficha_private.account_active())) ' ||
+      'with check ((select treinoficha_private.account_active()))', t
+    );
+  end loop;
+end
+$tf$;
+
+-- The legacy diary and user-auth records remain intact until a fresh authenticated
+-- account-delete call is explicitly confirmed. This schema migration deletes no accounts.
+-- After an Auth user is physically deleted, any leftover Storage objects require a
+-- service_role-only recovery operation: the deleted user's JWT cannot resume cleanup.
+
 -- Only the Edge Function's server credential may call these RPCs. It supplies
 -- the subject and session from a VERIFIED JWT, never from a request body.
 create or replace function public.treinoficha_begin_account_deletion(p_user_id uuid, p_session_id uuid)
