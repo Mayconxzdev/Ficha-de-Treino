@@ -23,6 +23,9 @@ Deno.serve(async req=>{
  try{const raw=await req.text();if(raw.length>500)return json(req,{code:'body'},413);body=JSON.parse(raw);}
  catch{return json(req,{code:'body'},400);}
  if(!validDeletionBody(body))return json(req,{code:'confirmation'},400);
+ // A deployed endpoint is not permission to erase live user data before a verified backup.
+ // Enable only after an operator has validated encrypted backup and isolated restoration.
+ if(Deno.env.get('ACCOUNT_DELETE_ENABLED')!=='true')return json(req,{code:'disabled'},503);
  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
  let started=false,accountDeleted=false;
  try{
