@@ -30,7 +30,7 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
   },[opened,userId]);
   const choices=useMemo(()=>[
     ...snapshots.map(record=>({key:'snap:'+record.savedAt,label:new Date(record.savedAt).toLocaleString('pt-BR'),diary:record.diary,date:record.savedAt})),
-    ...legacy.map(copy=>({key:'legacy:'+copy.source,label:copy.source==='diario-legado'?'Diário antigo deste aparelho':'Progresso antigo deste aparelho',diary:copy.diary,date:0})),
+    ...legacy.map(copy=>({key:'legacy:'+copy.source,label:({ 'diario-legado':'Diário antigo deste aparelho', 'progresso-legado':'Progresso antigo deste aparelho', 'sessoes-legadas':'Sessões antigas deste aparelho', 'fichas-legadas':'Fichas arquivadas antigas deste aparelho' } as const)[copy.source],diary:copy.diary,date:0})),
   ],[snapshots,legacy]);
   const loads=useMemo(()=>{
     if(!opened)return [];
@@ -51,7 +51,7 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
         if(known.has(key))continue;
         known.add(key);
         recovered.push({...entry,id:'legacy-'+copy.source+'/'+entry.id,origin:'copia-local',
-          sourceLabel:copy.source==='diario-legado'?'Diário antigo deste aparelho':'Progresso antigo deste aparelho'});
+          sourceLabel:({ 'diario-legado':'Diário antigo deste aparelho', 'progresso-legado':'Progresso antigo deste aparelho', 'sessoes-legadas':'Sessões antigas deste aparelho', 'fichas-legadas':'Fichas arquivadas antigas deste aparelho' } as const)[copy.source]});
       }
     }
     return [...current,...recovered].sort((a,b)=>(b.snapshotSavedAt??0)-(a.snapshotSavedAt??0)||((b.date??'').localeCompare(a.date??'')));
