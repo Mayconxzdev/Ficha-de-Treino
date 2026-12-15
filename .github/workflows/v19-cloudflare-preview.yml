@@ -1,0 +1,44 @@
+name: V19 — Preview Cloudflare R2 (sem DNS de produção)
+
+on:
+  push:
+    branches:
+      - feat/evolucao-autonoma-v19
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: meu-treino-v19-preview-r2
+  cancel-in-progress: false
+
+jobs:
+  preview-deploy:
+    if: github.repository == 'Mayconxzdev/Ficha-de-Treino' && github.ref == 'refs/heads/feat/evolucao-autonoma-v19'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VITE_MEDIA_BASE_URL: https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev
+      VITE_SUPABASE_URL: https://kdjfabewdldvcrharzzp.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bvBlj9mJGy9t8YfDdk968g_jnj83Liv
+      VITE_ENABLE_ACCOUNT_DELETION: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependências verificadas
+        run: npm ci --no-audit --no-fund
+      - name: Testes, RLS, validação de mídia e build V19
+        run: npm run qa:all
+      - name: Validar arquivos anatômicos e mídia local
+        run: |
+          python scripts/qa-anatomical-media.py
+          python scripts/qa-photo-media.py
+      - name: Distribuir mídia e SPA para R2 usando identidade GitHub OIDC
+        run: node scripts/v19-oidc-r2-deploy.mjs
+      - name: Testar URL pública do preview e funções Supabase sem alterar dados
+        run: node scripts/v19-preview-api-smoke.mjs
