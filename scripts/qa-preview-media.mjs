@@ -1,8 +1,9 @@
 // One-shot operator QA: verify every generated public media object exists on a Deploy Preview.
-// HEAD requests do not transfer body bytes. No accounts, cookies, mutations or secrets.
-import {readdir,stat,mkdir,writeFile} from 'node:fs/promises';
+// HEAD first; GET+SHA-256 when metadata cannot prove byte length. No accounts, cookies, mutations or secrets.
+import {readdir,stat,mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join,relative,sep,extname} from 'node:path';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 const base=(process.env.TF_MEDIA_PREVIEW_URL||'').replace(/\/$/,'');
 const isWorkers=base==='https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev';
 if(!isWorkers&&!/^https:\/\/deploy-preview-\d+--treinoficha\.netlify\.app$/.test(base))
@@ -28,19 +29,33 @@ for(const folder of folders){
 }
 tasks.sort((a,b)=>a.file.localeCompare(b.file));
 assert.ok(tasks.length>=6178&&tasks.length<=7000,'Unexpected media count '+tasks.length);
-const counts={},failures=[];let cursor=0,done=0;
+const counts={},failures=[];let cursor=0,done=0,bodyVerified=0;
+const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+function assertResponse(res,item){
+ const type=res.headers.get('content-type')||'';
+ assert.equal(res.status,200,'HTTP '+res.status);
+ assert.equal(type.split(';')[0].toLowerCase(),mime[extname(item.file).toLowerCase()],'MIME '+type);
+ if(isWorkers)assert.equal(res.headers.get('x-media-source'),'r2','Expected R2 origin');
+}
 async function check(item){
  const url=base+'/'+item.file.split('/').map(encodeURIComponent).join('/');
  for(let i=0;i<2;i++){
   try{
-   const res=await fetch(url,{method:'HEAD',signal:AbortSignal.timeout(16000),redirect:'follow',headers:{'User-Agent':'MeuTreino-ExhaustivePreviewQA/1.0'}});
-   const type=res.headers.get('content-type')||'';
-   assert.equal(res.status,200,'HTTP '+res.status);
-   assert.equal(type.split(';')[0].toLowerCase(),mime[extname(item.file).toLowerCase()],'MIME '+type);
-   if(isWorkers)assert.equal(res.headers.get('x-media-source'),'r2','Expected R2 origin');
-   const length=Number(res.headers.get('content-length')||0);
-   if((isWorkers||length>0)&&length!==item.size)
-     throw Error('Unexpected content-length '+length+' versus '+item.size);
+   const headers={'User-Agent':'MeuTreino-ExhaustivePreviewQA/1.1','Accept-Encoding':'identity'};
+   const res=await fetch(url,{method:'HEAD',signal:AbortSignal.timeout(16000),redirect:'error',headers});
+   assertResponse(res,item);
+   const length=res.headers.get('content-length');
+   // Cloudflare can omit Content-Length on HEAD for compressible SVG/JSON.
+   // Never count missing/mismatched length as success: GET and hash the decoded body.
+   if(length===null||Number(length)!==item.size||res.headers.has('content-encoding')){
+     const body=await fetch(url,{method:'GET',signal:AbortSignal.timeout(16000),redirect:'error',headers});
+     assertResponse(body,item);
+     const actual=Buffer.from(await body.arrayBuffer());
+     const expected=await readFile(join(root,item.file.slice('demonstracoes/'.length)));
+     assert.equal(actual.byteLength,item.size,'Decoded body size');
+     assert.equal(sha256(actual),sha256(expected),'Decoded body SHA-256');
+     bodyVerified++;
+   }
    return;
   }catch(e){
    if(i===1)throw Error(String(e?.message||e));
@@ -57,8 +72,8 @@ async function worker(){
  }
 }
 await Promise.all(Array.from({length:12},()=>worker()));
-const report={base,total:tasks.length,passed:tasks.length-failures.length,failed:failures.length,counts,failures};
+const report={base,total:tasks.length,passed:tasks.length-failures.length,failed:failures.length,bodyVerified,counts,failures};
 await mkdir('artifacts/qa-entire-catalog',{recursive:true});
 await writeFile('artifacts/qa-entire-catalog/preview-mirror.json',JSON.stringify(report,null,2));
-console.log('PREVIEW_MEDIA_AUDIT',JSON.stringify({total:report.total,passed:report.passed,failed:report.failed,counts:report.counts,firstFailures:failures.slice(0,20)}));
+console.log('PREVIEW_MEDIA_AUDIT',JSON.stringify({total:report.total,passed:report.passed,failed:report.failed,bodyVerified:report.bodyVerified,counts:report.counts,firstFailures:failures.slice(0,20)}));
 if(failures.length)process.exitCode=1;
