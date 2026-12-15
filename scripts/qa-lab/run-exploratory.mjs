@@ -159,6 +159,40 @@ try {
     }
   });
 
+  // V20: a typed but unchecked weight must survive an offline edit and a hard reload.
+  // This reproduces returning to a workout after entering a weight without tapping "Feito".
+  await runJourney('V20: Carga digitada sem marcar série sobrevive ao retorno', async () => {
+    const ctx=await openPersonaContext(browser,'intermediario-evolucao',{reset:true,viewport:{width:1280,height:800}});
+    try {
+      await ctx.page.goto(QA_BASE,{waitUntil:'domcontentloaded'});
+      await ctx.page.getByText('Supino reto com barra').first().waitFor({timeout:15000});
+      const input=ctx.page.locator('input[aria-label*="Supino reto com barra"][aria-label*="1ª série"][aria-label*="Carga"]').first();
+      await input.waitFor({timeout:8000});
+      await ctx.setOffline(true);
+      await input.fill('57.5');
+      await ctx.page.waitForFunction(()=>{
+        for(const key of Object.keys(localStorage)){
+          if(!key.includes('ficha_diary_snapshot_v10'))continue;
+          try{
+            const doc=JSON.parse(localStorage.getItem(key)??'null')?.diary;
+            if(Object.values(doc?.progress??{}).some(p=>p?.setEntries?.some(s=>s.loadKg==='57.5')))return true;
+          }catch{}
+        }
+        return false;
+      },null,{timeout:3000});
+      await ctx.setOffline(false);
+      await ctx.page.reload({waitUntil:'domcontentloaded'});
+      await input.waitFor({timeout:15000});
+      assert.equal(await input.inputValue(),'57.5','Weight not restored from checkpoint');
+      await ctx.page.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
+      const eu=ctx.page.getByRole('dialog',{name:'Área pessoal Eu'});
+      await eu.getByRole('button',{name:/Minha evolução/}).click();
+      await eu.getByText('Encontrar pesos antigos e rascunhos').click();
+      await eu.getByText('57,5 kg').first().waitFor({timeout:10000});
+      recordCheck('V20: Carga digitada sem marcar série sobrevive ao retorno',ctx.stats.pageErrors.length===0,'Local checkpoint + reload + recovery search ok');
+    } finally {await ctx.context.close();}
+  });
+
   // 3. Journeys: Safety screening (menor de idade & limitações médicas)
   for (const restrictedId of ['menor-de-idade', 'limitacoes-triagem']) {
     await runJourney(`J2: Triagem segura (${restrictedId})`, async () => {
