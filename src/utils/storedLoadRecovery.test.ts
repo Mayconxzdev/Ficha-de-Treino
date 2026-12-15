@@ -29,7 +29,7 @@ test('recovery ignores invalid loads and does not misidentify archived date as w
 
 test('restores only blank noncompleted loads from exact exercise identity without changing history',()=>{
  const current=base(),backup=base();
- const e=exercise;
+ const e=plan.splits[0].exercises.find(x=>x.sets>=3&&!x.hideWeightInput)!;
  current.progress[e.id]={completedSets:[false,true,false],weightKg:'',setEntries:[{completed:false,loadKg:'',actualReps:''},{completed:true,loadKg:'60',actualReps:'8'}]};
  backup.progress[e.id]={completedSets:[true,true,false],weightKg:'',setEntries:[{completed:true,loadKg:'42.5',actualReps:'10'},{completed:true,loadKg:'70',actualReps:'8'},{completed:false,loadKg:'39',actualReps:''}]};
  const result=restoreMissingLoads(current,backup);
