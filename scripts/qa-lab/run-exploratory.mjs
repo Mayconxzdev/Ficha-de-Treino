@@ -205,7 +205,27 @@ try {
         db.close();
         return Object.values(stored?.diary?.progress??{}).some(p=>p?.setEntries?.some(e=>e.loadKg==='57.5'));
       },null,{timeout:10000});
-      await ctx.page.clock.setFixedTime(new Date(Date.now()+8*86400000));
+      // Advance only the stored checkpoint's age. Advancing the entire
+      // browser clock also expires the synthetic Google OAuth token, causing
+      // a false AuthGate sign-out in an otherwise valid retention test.
+      await ctx.page.evaluate(async()=>{
+        const uid=Object.keys(localStorage).find(k=>k.includes('ficha_diary_snapshot_v10'))?.match(/ficha_user_([0-9a-f-]{36})_/i)?.[1];
+        if(!uid)throw Error('Synthetic account checkpoint is missing');
+        const req=indexedDB.open('treinoficha-local-v10');
+        const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+        try{
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction('diaries','readwrite'),store=tx.objectStore('diaries');
+            const get=store.get(uid);
+            get.onsuccess=()=>{
+              const saved=get.result;
+              if(!saved){tx.abort();return;}
+              store.put({...saved,savedAt:Date.now()-8*86400000},uid);
+            };
+            tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Old checkpoint missing'));tx.onerror=()=>reject(tx.error);
+          });
+        }finally{db.close();}
+      });
       await input.fill('');
       await ctx.page.waitForFunction(async()=>{
         const req=indexedDB.open('treinoficha-local-v10');
