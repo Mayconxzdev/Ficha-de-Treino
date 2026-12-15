@@ -20,7 +20,9 @@ export const requiredBackupTables=[
   'auth.users','auth.identities','storage.buckets','storage.objects',
   'public.treino_diary','public.training_shares','public.trainer_plans',
   'public.trainer_plan_offers','public.trainer_assessment_requests',
-  'treino_internal.site_diary'
+  'public.user_active_state','public.workout_sessions','public.body_measurements',
+  'public.archived_plans','public.trainer_templates','public.student_coach_links',
+  'treinoficha_private.account_deletions','treino_internal.site_diary'
 ];
 
 // Detect table COPY headers without reading or logging any private rows.

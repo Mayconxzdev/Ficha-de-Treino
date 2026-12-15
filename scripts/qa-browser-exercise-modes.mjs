@@ -6,7 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const base=process.env.TF_QA_BASE||'http://127.0.0.1:4179';
 const limit=process.argv[2]?Number(process.argv[2]):2227;
 const browser=await chromium.launch({headless:true,args:process.env.TF_QA_DISABLE_WEBGL==='1'?['--disable-webgl','--disable-3d-apis','--disable-gpu']:['--enable-webgl','--use-angle=swiftshader','--ignore-gpu-blocklist'],...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
-const failures=[],pageErrors=[];
+const failures=[],pageErrors=[],disabledAnimationEntries=[];
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  const page=await context.newPage();
@@ -23,7 +23,7 @@ try{
  for(let start=startAt;start<Math.min(rows.length,limit);start+=20){
   const end=Math.min(start+20,limit,rows.length);
   const report=await page.evaluate(async({start,end})=>{
-   const failed=[];let animations=0,photos=0,fallbacks=0,dynamic=0,disabled=0;
+   const failed=[],unavailable=[];let animations=0,photos=0,fallbacks=0,dynamic=0,disabled=0;
    const frame=()=>new Promise(r=>requestAnimationFrame(r));
    const wait=async()=>{await frame();await frame();};
    const decode=async images=>{
@@ -108,7 +108,7 @@ try{
       if(!visual||root.querySelector('[data-testid="no-visual-stage"]'))throw Error('Modo animação vazio/sem fallback; modo='+stage?.dataset.mode);
       animations++;
      }else{
-      disabled++;
+      disabled++;unavailable.push({id:row.id,kind:row.kind,reason:'animation_disabled'});
       // Some valid static holds intentionally have no animation; their exact still/photo remains required.
      }
      // Test step-by-step/illustration/photo mode regardless of animation availability.
@@ -131,14 +131,14 @@ try{
      }else if(!buttons[1].disabled)throw Error('Passo a passo sem mídia marcado como disponível');
     }catch(e){failed.push({i,id:row.id,kind:row.kind,error:String(e)});}
    }
-   return {failed,animations,photos,fallbacks,dynamic,disabled};
+   return {failed,animations,photos,fallbacks,dynamic,disabled,unavailable};
   },{start,end});
-  failures.push(...report.failed);animationChecked+=report.animations;photoChecked+=report.photos;animationFallbacks+=report.fallbacks;dynamicAnimations+=report.dynamic;disabledAnimations+=report.disabled;checked=end;
-  console.log('DUAL_MODE',checked,'/',Math.min(rows.length,limit),'failed',failures.length,'animation',animationChecked,'photos',photoChecked,'offlineFallbacks',animationFallbacks);
+  failures.push(...report.failed);animationChecked+=report.animations;photoChecked+=report.photos;animationFallbacks+=report.fallbacks;dynamicAnimations+=report.dynamic;disabledAnimations+=report.disabled;disabledAnimationEntries.push(...report.unavailable);checked+=end-start;
+  console.log('DUAL_MODE',checked,'/',Math.max(0,Math.min(rows.length,limit)-startAt),'failed',failures.length,'animation',animationChecked,'photos',photoChecked,'offlineFallbacks',animationFallbacks);
  }
- const result={total:rows.length,checked,animationChecked,photoChecked,animationFallbacks,dynamicAnimations,disabledAnimations,failures:failures.slice(0,500),pageErrors:pageErrors.slice(0,100),byCategory:rows.reduce((a,r)=>(a[r.kind]=(a[r.kind]||0)+1,a),{})};
+ const result={total:rows.length,rangeStart:startAt,rangeEnd:Math.min(rows.length,limit),checked,animationChecked,photoChecked,animationFallbacks,dynamicAnimations,disabledAnimations,disabledAnimationEntries,animationControlCoverageComplete:disabledAnimations===0&&animationChecked===checked,failures:failures.slice(0,500),pageErrors:pageErrors.slice(0,100),byCategory:rows.reduce((a,r)=>(a[r.kind]=(a[r.kind]||0)+1,a),{})};
  await writeFile(process.env.TF_QA_REPORT_PATH||'artifacts/qa-entire-catalog/dual-mode-report.json',JSON.stringify(result,null,2));
- console.log('DUAL_MODE_SUMMARY',JSON.stringify(result));
+ console.log('DUAL_MODE_SUMMARY',JSON.stringify({...result,disabledAnimationEntries:undefined}));
  if(failures.length||pageErrors.length)process.exitCode=1;
  await context.close();
 }finally{await browser.close()}
