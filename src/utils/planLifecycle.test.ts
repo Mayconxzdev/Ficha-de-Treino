@@ -103,3 +103,15 @@ test('guided second cycle reports retained/new movement count without mutating o
  assert.equal(JSON.stringify(old),snapshot);
  assert.equal(result.plan.splits.every(s=>s.exercises.every(e=>!e.weightKg)),true);
 });
+
+test('uncompleted loads are user data: switching a template preserves draft weights in archived cycle',()=>{
+ const d=diary(),ex=d.plan.splits[0].exercises[0];
+ d.progress[ex.id]={completedSets:[false,false],weightKg:'',setEntries:[{completed:false,loadKg:'42.5',actualReps:''}]};
+ assert.equal(shouldArchiveOnSwitch(d),true,'unmarked weight is not an empty sample');
+ const archived=archiveCycle(d,d.plan,()=> 'saved-draft');
+ assert.equal(archived.progress?.[ex.id]?.setEntries?.[0].loadKg,'42.5');
+ assert.equal(archived.kind,'cycle');
+ const withReps=diary();
+ withReps.progress[ex.id]={completedSets:[false,false],weightKg:'',setEntries:[{completed:false,loadKg:'',actualReps:'10'}]};
+ assert.equal(shouldArchiveOnSwitch(withReps),true,'unmarked repetitions must not be discarded');
+});

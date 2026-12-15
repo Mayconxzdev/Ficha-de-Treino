@@ -1,6 +1,6 @@
 import {usePlanMediaOffline} from './hooks/usePlanMediaOffline';
 import { hasCompletedStage } from './utils/metricHistory';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -314,34 +314,23 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const cloud = useCloudDiary(diaryDocument, applyDiary, isSharedView || (ownPlan.source === 'template' && !hasUserData(diaryDocument)), userId);
   useEffect(() => { if (hasUserData(diaryDocument)) setOnboardingOpen(false); }, [diaryDocument]);
 
-  useEffect(() => {
-    // First login must not write the sample fixture to this user's account.
-    // Wait for the remote diary; persist only actual user data.
-    if(isSharedView||isLocallyDeleted(userId)||cloud.status==='verificando'||
+  useLayoutEffect(() => {
+    // Persist the localStorage checkpoint synchronously before the browser paints.
+    // A debounced effect or an asynchronous pagehide write can lose an unconfirmed
+    // weight when the operating system terminates a mobile browser.
+    // Never save the initial demonstration fixture as actual user data.
+    if(isSharedView||isLocallyDeleted(userId)||
        (ownPlan.source==='template'&&!hasUserData(diaryDocument)))return;
+    const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
+    lastLocalWrite.current=savedAt;
     let active=true;
-    let flushed=false;
-    const flush=()=>{
-      if(flushed)return;
-      flushed=true;
-      const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
-      lastLocalWrite.current=savedAt;
-      void persistLocalDiary(userId,diaryDocument,savedAt).then(result=>{
-        if(active)setStorageError(!result.local&&!result.indexed);
-      });
-    };
-    const timer=window.setTimeout(flush,200);
-    const onHide=()=>{if(document.visibilityState==='hidden')flush();};
-    window.addEventListener('pagehide',flush);
-    document.addEventListener('visibilitychange',onHide);
-    return()=>{
-      active=false;
-      window.clearTimeout(timer);
-      window.removeEventListener('pagehide',flush);
-      document.removeEventListener('visibilitychange',onHide);
-      if(!flushed)flush();
-    };
-  },[diaryDocument,isSharedView,userId,cloud.status,ownPlan.source]);
+    // persistLocalDiary writes localStorage before its first await, then commits
+    // an independent IndexedDB copy. Both paths remain account-scoped.
+    void persistLocalDiary(userId,diaryDocument,savedAt).then(result=>{
+      if(active)setStorageError(!result.local&&!result.indexed);
+    });
+    return()=>{active=false;};
+  },[diaryDocument,isSharedView,userId,ownPlan.source]);
 
   // Track system theme preference & sync <html> dark class
   useEffect(() => {
