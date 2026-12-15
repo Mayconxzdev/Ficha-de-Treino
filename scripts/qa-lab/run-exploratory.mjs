@@ -166,7 +166,7 @@ try {
     try {
       await ctx.page.goto(QA_BASE,{waitUntil:'domcontentloaded'});
       await ctx.page.getByText('Supino reto com barra').first().waitFor({timeout:15000});
-      const input=ctx.page.locator('input[aria-label*="Supino reto com barra"][aria-label*="1ª série"][aria-label*="Carga"]').first();
+      const input=ctx.page.getByRole('textbox',{name:/Supino reto com barra, 1ª série, carga em kg/i}).first();
       await input.waitFor({timeout:8000});
       await ctx.setOffline(true);
       await input.fill('57.5');
