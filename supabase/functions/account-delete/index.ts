@@ -5,7 +5,7 @@ const url=Deno.env.get('SUPABASE_URL')??'';
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const origin=Deno.env.get('APP_ORIGIN')??'https://meutreino.cv';
 const allowLocal=Deno.env.get('ALLOW_LOCAL_ORIGIN')==='true';
-const allowedOrigins=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app',...(allowLocal?['http://localhost:3000']:[])]);
+const allowedOrigins=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev',...(allowLocal?['http://localhost:3000']:[])]);
 function headers(req:Request){
  const from=req.headers.get('origin')??'';
  return {'content-type':'application/json; charset=utf-8','access-control-allow-origin':allowedOrigins.has(from)?from:origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-client-info','cache-control':'no-store','vary':'Origin','x-content-type-options':'nosniff'};
