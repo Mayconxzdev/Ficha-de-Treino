@@ -16,7 +16,7 @@ async function verify(request){
   const p=t.split(".");if(p.length!==3)return false;
   const h=json(p[0]),c=json(p[1]),now=Math.floor(Date.now()/1000);
   if(h.alg!=="RS256"||typeof h.kid!=="string")return false;
-  if(c.iss!=="https://token.actions.githubusercontent.com"||c.aud!==AUD||c.repository!==REPO||c.ref!==REF||c.workflow_ref!==WF||c.sub!=="repo:"+REPO+":ref:"+REF)return false;
+  if(c.iss!=="https://token.actions.githubusercontent.com"||c.aud!==AUD||c.repository!==REPO||c.ref!==REF||c.workflow_ref!==WF||(typeof c.sub!=="string"||!c.sub.startsWith("repo:")||!c.sub.endsWith(":ref:"+REF)))return false;
   if(!["push","workflow_dispatch"].includes(c.event_name)||c.runner_environment!=="github-hosted")return false;
   if(!(c.exp>now&&c.exp<=now+900&&c.iat<=now+60&&c.iat>=now-900)||(typeof c.nbf==="number"&&c.nbf>now+60))return false;
   if(!keys||Date.now()>keysUntil){
@@ -48,7 +48,7 @@ async function serve(env,key,request){
  if(!obj)return null;
  const h=headers(key.startsWith("preview/v19/site/")?key.slice(17):key);
  h.set("ETag",obj.httpEtag);h.set("X-Media-Source","r2");
- const ranged=!isHead&&obj.range&&typeof obj.range.offset==="number";
+ const ranged=Boolean(range&&!isHead&&obj.range&&typeof obj.range.offset==="number");
  if(ranged)h.set("Content-Range","bytes "+obj.range.offset+"-"+(obj.range.offset+obj.range.length-1)+"/"+obj.size);
  h.set("Content-Length",String(ranged?obj.range.length:obj.size));h.set("Accept-Ranges","bytes");
  return new Response(isHead?null:obj.body,{status:ranged?206:200,headers:h});
