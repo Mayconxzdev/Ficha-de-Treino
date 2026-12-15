@@ -5,6 +5,8 @@ import {chromium} from 'playwright';
 import {writeFile,mkdir} from 'node:fs/promises';
 const base=process.env.TF_QA_BASE||'http://127.0.0.1:4179';
 const limit=process.argv[2]?Number(process.argv[2]):2227;
+const startAt=Number(process.env.TF_QA_START??0);
+if(!Number.isInteger(startAt)||startAt<0||!Number.isInteger(limit)||limit<startAt||limit>2227)throw Error('Invalid QA catalog range');
 const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
 const failures=[],pageErrors=[];
 try{
@@ -18,7 +20,7 @@ try{
  const meta=await page.evaluate(()=>window.__qaCatalog?.rows??[]);
  await mkdir('artifacts/qa-entire-catalog',{recursive:true});
  let checked=0,photos=0,animated=0,groups={};
- for(let start=0;start<Math.min(meta.length,limit);start+=40){
+ for(let start=startAt;start<Math.min(meta.length,limit);start+=40){
   const finish=Math.min(start+40,limit,meta.length);
   const report=await page.evaluate(async ({start,finish})=>{
    const failures=[];let photos=0,animated=0;
@@ -66,9 +68,9 @@ try{
   },{start,finish});
   failures.push(...report.failures);photos+=report.photos;animated+=report.animated;checked+=finish-start;
   for(const item of meta.slice(start,finish))groups[item.kind]=(groups[item.kind]||0)+1;
-  console.log('AUDIT',checked,'/',Math.min(meta.length,limit),'good',checked-failures.length,'failed',failures.length,'photos',photos,'anatomical',animated);
+  console.log('AUDIT',checked,'/',Math.min(meta.length,limit)-startAt,'good',checked-failures.length,'failed',failures.length,'photos',photos,'anatomical',animated);
  }
- const result={total:meta.length,checked,good:checked-failures.length,failures:failures.slice(0,250),photoStages:photos,anatomicalStages:animated,byCategory:groups,pageErrors:pageErrors.slice(0,30)};
+ const result={total:meta.length,rangeStart:startAt,rangeEnd:limit,checked,good:checked-failures.length,failures:failures.slice(0,250),photoStages:photos,anatomicalStages:animated,byCategory:groups,pageErrors:pageErrors.slice(0,30)};
  await writeFile('artifacts/qa-entire-catalog/report.json',JSON.stringify(result,null,2));
  console.log('BROWSER_CATALOG_SUMMARY',JSON.stringify(result));
  if(failures.length||pageErrors.length)process.exitCode=1;
