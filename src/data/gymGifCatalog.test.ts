@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGymGifCatalog, gymGifUrl, gymGifSourceId, CURATED_GYM_LINKS, GYM_GIF_BASE } from './gymGifCatalog';
+import { loadGymGifCatalog, gymGifUrl, gymGifSourceId, CURATED_GYM_LINKS, GYM_GIF_BASE, GYM_GIF_PREFIX } from './gymGifCatalog';
 import { EXERCISE_CATALOG,resolveCatalogVisual } from './exerciseCatalog';
 import type { WorkoutExercise } from '../types/workout';
 import { mergeCatalogs } from './catalogRegistry';
@@ -84,4 +84,33 @@ test('PT-BR source names distinguish exact equipment and neutral-grip variants',
  assert.match(dictionary[neutral],/pegada neutra/i);
  assert.match(dictionary[incline],/na bola suíça/i);
  assert.match(dictionary['delts/dumbbell-upright-row-back-pov'],/vista posterior/i);
+});
+
+
+test('open photo catalog reuses only unambiguous existing exact photo-pair and equipment identities',async()=>{
+ const gym=await loadGymGifCatalog();
+ const {loadExtendedCatalog}=await import('./extendedCatalog');
+ const {normalizeText}=await import('../utils/textNormalization');
+ const open=(await loadExtendedCatalog()).filter(t=>t.id.startsWith('open:'));
+ let added=0;
+ for(const t of open){
+  const exact=gym.filter(g=>g.equipment===t.equipment&&normalizeText(g.englishName)===normalizeText(t.englishName));
+  if(exact.length===1||!t.imagePaths||t.imagePaths.length<2||new Set(t.imagePaths).size<2)continue;
+  const matches=gym.filter(g=>g.equipment===t.equipment&&JSON.stringify(g.imagePaths)===JSON.stringify(t.imagePaths));
+  if(matches.length!==1)continue;
+  const g=matches[0];
+  assert.equal(gymGifSourceId(t,t.equipment),g.id.slice(GYM_GIF_PREFIX.length),t.id);
+  assert.equal(gymGifSourceId(t,t.equipment==='Barra'?'Halteres':'Barra'),null,t.id);
+  added++;
+ }
+ assert.equal(added,134);
+ const t=open.find(t=>t.id==='open:Advanced_Kettlebell_Windmill')!;
+ assert.equal(gymGifSourceId(t,t.equipment),'abs/kettlebell-advanced-windmill');
+ assert.equal(gymGifSourceId({...t,id:'open:Other_Movement'},t.equipment),null);
+ assert.equal(gymGifSourceId({...t,imagePaths:['Other_Movement/0.jpg','Other_Movement/1.jpg']},t.equipment),null);
+ const {resolveDemonstration}=await import('./exerciseDemonstrations');
+ const demo=resolveDemonstration({id:'qa-open',templateId:t.id,name:t.name,equipment:t.equipment});
+ assert.equal(demo.source,'primary');
+ assert.ok(demo.gif?.endsWith('/abs/kettlebell-advanced-windmill.gif'));
+ assert.ok(demo.photos.length>=2);
 });
