@@ -5,7 +5,7 @@ const api='https://kdjfabewdldvcrharzzp.supabase.co/functions/v1/';
 const fetchSafe=(url,options={})=>fetch(url,{...options,signal:AbortSignal.timeout(20000)});
 async function assertStatus(url,options,expected,name){
  const res=await fetchSafe(url,options);
- const body=(await res.text()).slice(0,200);
+ const body=res.status===expected?'':(await res.text()).slice(0,200);
  assert.equal(res.status,expected,name+' got '+res.status+' '+body);
  console.log('V19_SMOKE_OK',name,'HTTP',res.status);
  return res;
@@ -13,6 +13,7 @@ async function assertStatus(url,options,expected,name){
 await assertStatus(preview+'/__health',{},200,'Workers health');
 const home=await assertStatus(preview+'/',{},200,'V19 HTML');
 assert.match(home.headers.get('content-type')||'',/text\/html/i,'Preview did not serve HTML');
+assert.ok((await home.clone().text()).includes('<meta name="meu-treino-release" content="v20-integridade-cargas" />'),'Expected the V20 data-integrity release on preview');
 for(const file of [
  '/manifest.webmanifest',
  '/sw.js',

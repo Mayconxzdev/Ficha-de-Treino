@@ -159,6 +159,80 @@ try {
     }
   });
 
+  // V20: a typed but unchecked weight must survive an offline edit and a hard reload.
+  // This reproduces returning to a workout after entering a weight without tapping "Feito".
+  await runJourney('V20: Carga digitada sem marcar série sobrevive ao retorno', async () => {
+    const ctx=await openPersonaContext(browser,'intermediario-evolucao',{reset:true,viewport:{width:1280,height:800}});
+    try {
+      await ctx.page.goto(QA_BASE,{waitUntil:'domcontentloaded'});
+      await ctx.page.getByText('Supino reto com barra').first().waitFor({timeout:15000});
+      const input=ctx.page.getByRole('textbox',{name:/Supino reto com barra, 1ª série, carga em kg/i}).first();
+      await input.waitFor({timeout:8000});
+      await ctx.setOffline(true);
+      await input.fill('57.5');
+      await ctx.page.waitForFunction(()=>{
+        for(const key of Object.keys(localStorage)){
+          if(!key.includes('ficha_diary_snapshot_v10'))continue;
+          try{
+            const doc=JSON.parse(localStorage.getItem(key)??'null')?.diary;
+            if(Object.values(doc?.progress??{}).some(p=>p?.setEntries?.some(s=>s.loadKg==='57.5')))return true;
+          }catch{}
+        }
+        return false;
+      },null,{timeout:3000});
+      await ctx.setOffline(false);
+      await ctx.page.reload({waitUntil:'domcontentloaded'});
+      await input.waitFor({timeout:15000});
+      assert.equal(await input.inputValue(),'57.5','Weight not restored from checkpoint');
+      await ctx.page.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
+      const eu=ctx.page.getByRole('dialog',{name:'Área pessoal Eu'});
+      await eu.getByRole('button',{name:/Minha evolução/}).click();
+      await eu.getByText('Encontrar pesos antigos e rascunhos').click();
+      await eu.getByText('57,5 kg').first().waitFor({timeout:10000});
+      // Mimic a return one week later. Clear the unmarked draft; the previous
+      // local checkpoint must remain recoverable from the account-scoped IDB store.
+      await eu.getByRole('button',{name:'Fechar área pessoal'}).click();
+      await ctx.page.waitForFunction(async()=>{
+        const req=indexedDB.open('treinoficha-local-v10');
+        const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+        if(!db.objectStoreNames.contains('diaries')){db.close();return false;}
+        const user=Object.keys(localStorage).find(k=>k.includes('ficha_diary_snapshot_v10'))?.match(/ficha_user_([0-9a-f-]{36})_/i)?.[1];
+        if(!user){db.close();return false;}
+        const stored=await new Promise((resolve,reject)=>{
+          const tx=db.transaction('diaries','readonly'),r=tx.objectStore('diaries').get(user);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+        db.close();
+        return Object.values(stored?.diary?.progress??{}).some(p=>p?.setEntries?.some(e=>e.loadKg==='57.5'));
+      },null,{timeout:10000});
+      await ctx.page.clock.setFixedTime(new Date(Date.now()+8*86400000));
+      await input.fill('');
+      await ctx.page.waitForFunction(async()=>{
+        const req=indexedDB.open('treinoficha-local-v10');
+        const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+        const copies=await new Promise((resolve,reject)=>{
+          const tx=db.transaction('recovery-snapshots','readonly'),r=tx.objectStore('recovery-snapshots').getAll();
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+        db.close();
+        return copies.some(s=>Object.values(s?.diary?.progress??{}).some(p=>p?.setEntries?.some(e=>e.loadKg==='57.5')));
+      },null,{timeout:10000});
+      await ctx.page.getByRole('button',{name:'Abrir área pessoal Eu'}).click();
+      const recovery=ctx.page.getByRole('dialog',{name:'Área pessoal Eu'});
+      await recovery.getByRole('button',{name:/Minha evolução/}).click();
+      await recovery.getByText('Encontrar pesos antigos e rascunhos').click();
+      await recovery.getByText('57,5 kg').first().waitFor({timeout:10000});
+      const restore=recovery.getByRole('button',{name:/Recuperar 1 campo/});
+      await restore.waitFor({timeout:10000});
+      ctx.page.once('dialog',dialog=>dialog.accept());
+      await restore.click();
+      await recovery.getByRole('button',{name:'Fechar área pessoal'}).click();
+      assert.equal(await input.inputValue(),'57.5','One-week recovery failed to restore a blank weight');
+      recordCheck('V20: Carga digitada sem marcar série sobrevive ao retorno',
+        ctx.stats.pageErrors.length===0,'Local checkpoint + reload + one-week snapshot + confirmed blank-only restore ok');
+    } finally {await ctx.context.close();}
+  });
+
   // 3. Journeys: Safety screening (menor de idade & limitações médicas)
   for (const restrictedId of ['menor-de-idade', 'limitacoes-triagem']) {
     await runJourney(`J2: Triagem segura (${restrictedId})`, async () => {

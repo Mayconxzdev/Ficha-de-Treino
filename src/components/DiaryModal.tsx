@@ -1,6 +1,7 @@
 import { HistoricalMetricRows } from './HistoricalMetricRows';
 import { hasCompletedStage } from '../utils/metricHistory';
 import { ExerciseEvolution } from './ExerciseEvolution';
+import { StoredLoadRecoveryPanel } from './StoredLoadRecoveryPanel';
 import {ArchivedPlanLibrary} from './ArchivedPlanLibrary';
 import {measurementTrends} from '../utils/measurementTrends';
 import {summarizeTrainingCycle} from '../utils/planLifecycle';
@@ -31,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import { InstallApp } from '../pwa/InstallApp';
+import {requestBrowserStoragePersistence,type PersistenceResult} from '../pwa/storagePersistence';
 import type { CloudDiary } from '../hooks/useCloudDiary';
 import { supabase } from '../cloud/supabase';
 import { BODY_PHOTO_BUCKET, bodyPhotoPath, compressBodyPhoto, validateBodyPhoto } from '../utils/measurePhotos';
@@ -167,6 +169,7 @@ export function DiaryModal({
   onWakeLockChange,
 }: Props) {
   const [section, setSection] = useState<Section>('menu');
+  const [storagePersistence,setStoragePersistence]=useState<PersistenceResult|'unknown'>('unknown');
   const [date, setDate] = useState(localDate());
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState('');
@@ -494,6 +497,7 @@ export function DiaryModal({
               )}
 
               <ExerciseEvolution sessions={diary.sessions} />
+              <StoredLoadRecoveryPanel diary={diary} userId={userId} onRestore={onRestore} />
 
               {entries.length === 0 ? (
                 <p className="text-sm text-neutral-500 dark:text-neutral-400 py-8 text-center">
@@ -967,6 +971,20 @@ export function DiaryModal({
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-start gap-1">
                   <LockKeyhole className="w-4 h-4 shrink-0" /> Seus dados são protegidos por autenticação e isolados por conta.
                 </p>
+              </div>
+
+              <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
+                <h3 className="font-semibold text-sm">Proteger o armazenamento deste aparelho</h3>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">O navegador pode remover dados locais quando falta espaço. Solicite armazenamento persistente para reduzir esse risco. Isso não substitui a sincronização nem o backup.</p>
+                <button type="button" onClick={()=>void requestBrowserStoragePersistence().then(setStoragePersistence)}
+                  className="min-h-11 w-full rounded-xl border border-neutral-200 dark:border-[#303030] text-xs font-semibold">
+                  Solicitar proteção local
+                </button>
+                {storagePersistence!=='unknown'&&<p role="status" className="text-xs text-neutral-600 dark:text-neutral-400">
+                  {storagePersistence==='granted'?'Proteção persistente concedida pelo navegador.':
+                    storagePersistence==='denied'?'O navegador não concedeu armazenamento persistente; mantenha backup e sincronização.':
+                    'Este navegador não oferece essa proteção; mantenha backup e sincronização.'}
+                </p>}
               </div>
 
               <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
