@@ -39,6 +39,12 @@ function headers(path){
  const m=path.startsWith("demonstracoes/");
  const h=new Headers({"Content-Type":ct(path),"X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow, noarchive"});
  if(m){h.set("Access-Control-Allow-Origin","*");h.set("Cross-Origin-Resource-Policy","cross-origin");h.set("Access-Control-Allow-Headers","Range");h.set("Access-Control-Expose-Headers","Content-Range,ETag,Content-Length,X-Media-Source");}
+ h.set("Referrer-Policy","no-referrer");
+ h.set("X-Frame-Options","DENY");
+ h.set("Permissions-Policy","camera=(), microphone=(), geolocation=()");
+ h.set("Strict-Transport-Security","max-age=31536000; includeSubDomains");
+ h.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://cdn.jsdelivr.net https://raw.githubusercontent.com https://media.meutreino.cv; media-src 'self' blob: https://media.meutreino.cv; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net https://raw.githubusercontent.com https://media.meutreino.cv; worker-src 'self' blob:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+
  h.set("Cache-Control",/index\.html$|sw\.js$|manifest\.webmanifest$/.test(path)?"no-store":"public, max-age=3600");return h;
 }
 async function serve(env,key,request){
