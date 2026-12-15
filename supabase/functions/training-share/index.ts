@@ -9,7 +9,7 @@ const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const admin = createClient(base, secret, {auth:{persistSession:false,autoRefreshToken:false}});
 const appOrigin = Deno.env.get('APP_ORIGIN') || 'https://meutreino.cv';
 const allowLocal = Deno.env.get('ALLOW_LOCAL_ORIGIN') === 'true';
-const allowedOrigins=new Set([appOrigin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app',...(allowLocal?['http://localhost:3000']:[])]);
+const allowedOrigins=new Set([appOrigin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev',...(allowLocal?['http://localhost:3000']:[])]);
 function headers(req:Request):Record<string,string> {
   const origin = req.headers.get('origin') ?? '';
   const approved = allowedOrigins.has(origin);
