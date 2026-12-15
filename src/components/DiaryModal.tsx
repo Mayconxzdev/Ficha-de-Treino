@@ -1,6 +1,7 @@
 import { HistoricalMetricRows } from './HistoricalMetricRows';
 import { hasCompletedStage } from '../utils/metricHistory';
 import { ExerciseEvolution } from './ExerciseEvolution';
+import { StoredLoadRecoveryPanel } from './StoredLoadRecoveryPanel';
 import {ArchivedPlanLibrary} from './ArchivedPlanLibrary';
 import {measurementTrends} from '../utils/measurementTrends';
 import {summarizeTrainingCycle} from '../utils/planLifecycle';
@@ -494,6 +495,7 @@ export function DiaryModal({
               )}
 
               <ExerciseEvolution sessions={diary.sessions} />
+              <StoredLoadRecoveryPanel diary={diary} />
 
               {entries.length === 0 ? (
                 <p className="text-sm text-neutral-500 dark:text-neutral-400 py-8 text-center">
