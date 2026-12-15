@@ -1,9 +1,9 @@
-import type {DiaryDocument,WorkoutSession} from '../types/diary';
+import type {DiaryDocument} from '../types/diary';
 import {isRecoveredDraft} from './sessionStatus';
 import {getSetEntries} from './setTracking';
 import {getExerciseProgress} from './workoutLogic';
 
-export type LoadOrigin='sessao'|'progresso'|'arquivada';
+export type LoadOrigin='sessao'|'progresso'|'arquivada'|'copia-local';
 export interface StoredLoad {
   id:string;
   name:string;
@@ -14,6 +14,7 @@ export interface StoredLoad {
   origin:LoadOrigin;
   completed:boolean;
   archivedAt?:string;
+  snapshotSavedAt?:number;
 }
 
 const validLoad=(v:unknown):v is string=>typeof v==='string'&&/^\d{1,5}(?:[.,]\d{1,2})?$/.test(v.trim());
@@ -51,7 +52,9 @@ export function collectStoredLoads(diary:DiaryDocument):StoredLoad[] {
         if(exercise.hideWeightInput)continue;
         const raw=progress[exercise.id];
         if(!raw)continue;
-        const rows=getSetEntries(getExerciseProgress(progress,exercise),exercise);
+        const rows=raw.setEntries?.length
+          ? getSetEntries(getExerciseProgress(progress,exercise),exercise)
+          : [{completed:false,loadKg:raw.weightKg??'',actualReps:''}];
         for(let i=0;i<rows.length;i++){
           const row=rows[i];
           if(!validLoad(row.loadKg))continue;
