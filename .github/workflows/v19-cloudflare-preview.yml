@@ -34,6 +34,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Testes, RLS, validação de mídia e build V19
         run: npm run qa:all
+      - name: Preparar biblioteca Python de auditoria visual
+        run: python -m pip install --disable-pip-version-check -r scripts/requirements-media.txt
       - name: Validar arquivos anatômicos e mídia local
         run: |
           python scripts/qa-anatomical-media.py
