@@ -17,10 +17,10 @@ do $$begin
  if (select count(*) from public.user_active_state)<>1 or (select count(*) from public.workout_sessions)<>1 or (select count(*) from public.body_measurements)<>1 or (select count(*) from public.archived_plans)<>1 or (select count(*) from public.trainer_templates)<>1 or (select count(*) from public.student_coach_links)<>1 then raise exception 'V19 owner isolation';end if;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
-do $begin
+do $$begin
  if (select total_completed_sessions from public.coach_student_adherence('00000000-0000-4000-8000-000000000001')) is distinct from 1 then raise exception 'consented aggregate unavailable';end if;
  if exists(select 1 from public.workout_sessions where user_id='00000000-0000-4000-8000-000000000001') then raise exception 'coach sees private session';end if;
-end$;
+end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 reset role;
 set role service_role;
