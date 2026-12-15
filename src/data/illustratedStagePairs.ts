@@ -7,6 +7,7 @@
  */
 import ids from './generated/stageIllustrations.json';
 import stillIds from './generated/stageStills.json';
+import { mediaUrl } from './mediaBase';
 const SOURCE = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/';
 const known = new Set<string>(ids);
 const stillOnly = new Set<string>(stillIds);
@@ -17,8 +18,8 @@ export function illustratedFramesForGif(gif:string|null|undefined):string[] {
   const id = gif.slice(SOURCE.length,-4);
   if (!safeId.test(id) || !known.has(id)) return [];
   return [
-    '/demonstracoes/stages-v1/' + id + '-0.webp',
-    '/demonstracoes/stages-v1/' + id + '-1.webp',
+    mediaUrl('/demonstracoes/stages-v1/' + id + '-0.webp'),
+    mediaUrl('/demonstracoes/stages-v1/' + id + '-1.webp'),
   ];
 }
 
@@ -27,6 +28,6 @@ export function illustratedStillForGif(gif:string|null|undefined):string|null{
   if (!gif?.startsWith(SOURCE) || !gif.endsWith('.gif'))return null;
   const id=gif.slice(SOURCE.length,-4);
   if(!safeId.test(id) || !stillOnly.has(id))return null;
-  return '/demonstracoes/stages-v1/'+id+'-still.webp';
+  return mediaUrl('/demonstracoes/stages-v1/'+id+'-still.webp');
 }
 export const singlePositionIds:readonly string[]=stillIds;

@@ -103,8 +103,6 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const [progress, setProgress] = useState(0);
 
   const startedAt = useRef(0);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const expandedVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const photos = useMemo(
     () => (photoUrls ?? []).filter((url) => !failedPhotos[url]),
@@ -216,21 +214,6 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     return () => window.clearInterval(timer);
   }, [isSvgSequence, effectiveMode, videoPlaying, videoSlow]);
 
-  // Sync video playback speed, pause/play, and visibility throttling
-  useEffect(() => {
-    if (isSvgSequence) return;
-    const el = expanded ? expandedVideoRef.current : videoRef.current;
-    const other = expanded ? videoRef.current : expandedVideoRef.current;
-    if (other) other.pause();
-    if (!el || effectiveMode !== 'animation') return;
-    el.playbackRate = videoSlow ? 0.5 : 1;
-    if (videoPlaying && document.visibilityState !== 'hidden') {
-      void el.play().catch(() => {});
-    } else {
-      el.pause();
-    }
-  }, [isSvgSequence, effectiveMode, videoPlaying, videoSlow, expanded, videoReady]);
-
   useEffect(() => {
     if (!expanded) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -242,18 +225,6 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [expanded]);
-
-  useEffect(() => {
-    if (effectiveMode !== 'animation') return;
-    const onVisibility = () => {
-      const el = expanded ? expandedVideoRef.current : videoRef.current;
-      if (!el) return;
-      if (document.visibilityState === 'hidden') el.pause();
-      else if (videoPlaying) void el.play().catch(() => {});
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [effectiveMode, videoPlaying, expanded]);
 
   // Step-by-step slideshow timer
   useEffect(() => {
@@ -283,13 +254,6 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
   const replayVideo = () => {
     if (isSvgSequence) {
       setSvgStep(0);
-      setVideoPlaying(true);
-      return;
-    }
-    const el = expanded ? expandedVideoRef.current : videoRef.current;
-    if (el) {
-      el.currentTime = 0;
-      void el.play().catch(() => {});
     }
     setVideoPlaying(true);
   };
@@ -310,7 +274,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         {!videoReady && !videoFailed && !photoUrls?.[0] && (
           <div className="absolute inset-0 animate-pulse bg-neutral-100 dark:bg-neutral-900" aria-hidden="true" />
         )}
-        {isSvgSequence ? (
+        {isSvgSequence && (
           <img
             src={(pinnedSvgFallback&&pinnedAnatomicalFallback(activeSvgUrl))||activeSvgUrl}
             crossOrigin="anonymous"
@@ -324,23 +288,6 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
             }}
             className="h-full w-full object-contain p-4 pb-12 invert dark:invert-0 select-none"
           />
-        ) : (
-          <video
-            ref={isLightbox ? expandedVideoRef : videoRef}
-            src={videoAsset.url}
-            poster={photoUrls?.[0]}
-            muted
-            loop
-            playsInline
-            autoPlay={!prefersReducedMotion()}
-            preload="metadata"
-            aria-label={`Animação de execução de ${exercise.name}`}
-            onLoadedData={() => setVideoReady(true)}
-            onError={() => {
-              setVideoFailed(true);
-            }}
-            className="h-full w-full object-contain"
-          />
         )}
         {!videoReady && !videoFailed && (
           <span className="absolute top-2.5 left-2.5 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white">
@@ -353,7 +300,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
             <button
               type="button"
               onClick={() => setVideoSlow((prev) => !prev)}
-              aria-label={videoSlow ? 'Velocidade normal' : 'Velocidade lenta (0,5×)'}
+              aria-label={videoSlow ? 'Velocidade 0,5× (alternar para normal)' : 'Velocidade 1× (alternar para lenta)'}
               className="min-h-8 inline-flex items-center gap-1 rounded-lg bg-black/60 hover:bg-black/80 px-2 py-1 text-xs text-white"
             >
               <Gauge className="w-3.5 h-3.5" /> {videoSlow ? '0,5×' : '1×'}
@@ -432,7 +379,7 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
                   <button
                     type="button"
                     onClick={() => setPhotoSlow((previous) => !previous)}
-                    aria-label={photoSlow ? 'Velocidade normal' : 'Velocidade lenta'}
+                    aria-label={photoSlow ? 'Lento — alternar para velocidade normal' : '1× — alternar para velocidade lenta'}
                     className="min-h-8 inline-flex items-center gap-1 rounded-lg bg-black/60 hover:bg-black/80 px-2 py-1 text-xs text-white"
                   >
                     <Gauge className="w-3.5 h-3.5" /> {photoSlow ? 'Lento' : '1×'}
@@ -550,13 +497,13 @@ function ExerciseVisualStageInner({ exercise }: ExerciseVisualStageProps) {
         </div>
       )}
 
-      {fromVideo&&effectiveMode==='photos'&&<p className="text-xs text-neutral-500">Posições extraídas do vídeo correspondente.</p>}
-      {effectiveMode==='photos'&&isGuideFrames&&<p className="text-xs text-neutral-500">Três posições anatômicas exatas da biblioteca workout-guide (Bryl Lim / Everkinetic), CC BY-SA 4.0. São ilustrações, não fotografias reais.</p>}
-      {effectiveMode==='photos'&&isManual&&<p className="text-xs text-neutral-500">Esquemas próprios do movimento com o equipamento exato. Ilustrações esquemáticas, não fotografias ou validação biomecânica individual. Confira também a demonstração real no link abaixo.</p>}
-      {effectiveMode==='photos'&&isIllustrated&&!isManual&&!isGuideFrames&&<p className="text-xs text-neutral-500">{isStillOnly?'A fonte original oferece apenas uma posição nítida para este movimento.':'Dois quadros do mesmo exercício extraídos da animação principal.'} São ilustrações, não fotografias reais.</p>}
-      {effectiveMode==='frames' && <p className="text-xs text-neutral-500">Posições retiradas da animação. Não são fotografias reais.</p>}
+      {fromVideo&&effectiveMode==='photos'&&<p className="text-xs text-neutral-600 dark:text-neutral-400">Posições extraídas do vídeo correspondente.</p>}
+      {effectiveMode==='photos'&&isGuideFrames&&<p className="text-xs text-neutral-600 dark:text-neutral-400">Três posições anatômicas exatas da biblioteca workout-guide (Bryl Lim / Everkinetic), CC BY-SA 4.0. São ilustrações, não fotografias reais.</p>}
+      {effectiveMode==='photos'&&isManual&&<p className="text-xs text-neutral-600 dark:text-neutral-400">Esquemas próprios do movimento com o equipamento exato. Ilustrações esquemáticas, não fotografias ou validação biomecânica individual. Confira também a demonstração real no link abaixo.</p>}
+      {effectiveMode==='photos'&&isIllustrated&&!isManual&&!isGuideFrames&&<p className="text-xs text-neutral-600 dark:text-neutral-400">{isStillOnly?'A fonte original oferece apenas uma posição nítida para este movimento.':'Dois quadros do mesmo exercício extraídos da animação principal.'} São ilustrações, não fotografias reais.</p>}
+      {effectiveMode==='frames' && <p className="text-xs text-neutral-600 dark:text-neutral-400">Posições retiradas da animação. Não são fotografias reais.</p>}
       {matched?.id==='mobilidade-ombro-bastao'&&<a className="block text-xs font-medium underline underline-offset-2" href="https://www.youtube.com/watch?v=TKBO0oFQfak" target="_blank" rel="noopener noreferrer">Ver mobilidade com bastão (vídeo externo)</a>}
-      {isStatic&&<p className="text-xs text-neutral-500">Sustente a posição pelo tempo da ficha; não faça repetições de barra fixa.</p>}
+      {isStatic&&<p className="text-xs text-neutral-600 dark:text-neutral-400">Sustente a posição pelo tempo da ficha; não faça repetições de barra fixa.</p>}
       {original && <a className="block text-xs font-medium underline underline-offset-2" href={original.external} target="_blank" rel="noopener noreferrer" >{original.id==='dowel'?'Ver execução real com bastão':'Ver execução real com barra H'}</a>}
       {effectiveMode === 'photos' && total > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Etapas da demonstração">

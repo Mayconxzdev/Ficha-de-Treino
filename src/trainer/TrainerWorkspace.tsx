@@ -317,6 +317,7 @@ export function TrainerWorkspace({userId,onClose,onUseInMyAccount}:{userId:strin
                 <label className="text-xs text-neutral-500 dark:text-neutral-400">E-mail do aluno (opcional; restringe o convite)<input className={entry+' mt-1'} type="email" value={studentEmail} placeholder="aluno@gmail.com" onChange={e=>changeEmail(e.target.value)}/></label>
                 <label className="text-xs text-neutral-500 dark:text-neutral-400">Título da ficha<input className={entry+' mt-1'} value={draft.planTitle} maxLength={180} onChange={e=>changeDraft({...draft,planTitle:e.target.value})}/></label>
                 <label className="text-xs text-neutral-500 dark:text-neutral-400">Objetivo<input className={entry+' mt-1'} value={draft.goal??''} onChange={e=>changeDraft({...draft,goal:e.target.value})}/></label>
+                <label className="text-xs text-neutral-500 dark:text-neutral-400 sm:col-span-2">Ciclo / validade<input className={entry+' mt-1'} placeholder="Ex.: 8 semanas · Foco hipertrofia" maxLength={140} value={draft.cycle??''} onChange={e=>changeDraft({...draft,cycle:e.target.value})}/></label>
               </div>
               <div className="flex gap-2 flex-wrap">
                 <button type="button" className="min-h-10 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-semibold inline-flex items-center gap-1.5" onClick={()=>setExportingPdf(true)}>

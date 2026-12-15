@@ -1,8 +1,9 @@
-/* Generated on build. Only static, same-origin app assets. NEVER cache credentials, Supabase or user data. */
+/* Generated on build. Only static, same-origin app assets and public demonstrations. NEVER cache credentials, Supabase or user data. */
 const CACHE_PREFIX = 'ficha-treino-shell-';
 const CACHE = CACHE_PREFIX + '__CACHE_VERSION__';
 const PRECACHE = __PRECACHE_URLS__;
 const ON_DEMAND = __ON_DEMAND_URLS__;
+const MEDIA_ORIGIN = '';
 
 // Version-pinned public demonstrations only. Separate cache survives app shell upgrades.
 const MEDIA_CACHE = 'treinoficha-public-media-v1';
@@ -12,9 +13,10 @@ const mediaHosts = [
  ['https://raw.githubusercontent.com','/yuhonas/free-exercise-db/1932bd844ae839ec2d9bcdc95be43f49636ee0d4/exercises/', /^[A-Za-z0-9_./-]+\.(jpg|jpeg|png)$/i],
  ['https://cdn.jsdelivr.net','/gh/bryllim/workout-guide@aac599224bb9780305239607ef98540b7e0ce389/packages/workout-guide/', /^(manifest\.json|assets\/[a-z0-9-]+\/frame-[123]\.svg)$/],
 ];
+const LOCAL_DEMO_PATH = /^\/demonstracoes\/(?:animation-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-still)?\.webp|gif-v1\/[a-z0-9-]+\/[a-z0-9-]+\.webp|stages-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-[01]|-still)\.webp|photo-v1\/[A-Za-z0-9_-]+\/[0-9]+\.webp|anatomical-v1\/(?:manifest\.json|assets\/[a-z0-9-]+\/frame-[123]\.svg)|manual-v1\/[a-z0-9-]+-[012]\.svg|secondary-v2\/[a-z0-9-]+\.(?:mp4|jpg))$/;
 function publicMedia(url) {
  if(url.search||url.hash||url.pathname.includes('..'))return false;
- if(url.origin===self.location.origin)return /^\/demonstracoes\/(?:animation-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-still)?\.webp|gif-v1\/[a-z0-9-]+\/[a-z0-9-]+\.webp|stages-v1\/[a-z0-9-]+\/[a-z0-9-]+(?:-[01]|-still)\.webp|photo-v1\/[A-Za-z0-9_-]+\/[0-9]+\.webp|anatomical-v1\/(?:manifest\.json|assets\/[a-z0-9-]+\/frame-[123]\.svg)|manual-v1\/[a-z0-9-]+-[012]\.svg|secondary-v2\/[a-z0-9-]+\.(?:mp4|jpg))$/.test(url.pathname);
+ if(url.origin===self.location.origin || (MEDIA_ORIGIN && url.origin===MEDIA_ORIGIN))return LOCAL_DEMO_PATH.test(url.pathname);
  return mediaHosts.some(([origin,prefix,pattern])=>url.origin===origin&&url.pathname.startsWith(prefix)&&pattern.test(url.pathname.slice(prefix.length)));
 }
 const MAX_MEDIA_BYTES=12*1024*1024;
@@ -92,7 +94,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   const asset = PRECACHE.includes(url.pathname) && !url.pathname.startsWith('/api/');
-  if (ON_DEMAND.includes(url.pathname)) {
+  if (ON_DEMAND.includes(url.pathname) || (url.pathname.startsWith('/assets/') && /\.(?:js|mjs|css)$/.test(url.pathname))) {
     event.respondWith(caches.open(CACHE).then(async cache => {
       const cached = await cache.match(url.pathname);
       if (cached) return cached;

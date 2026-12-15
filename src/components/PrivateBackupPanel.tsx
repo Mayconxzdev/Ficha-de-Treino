@@ -14,6 +14,7 @@ interface Props {
 }
 export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
   const [password,setPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -32,8 +33,10 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
   async function run(action:'export'|'restore'){
     if(pending.current)return;
     if(password.length<12){setMessage('Informe uma senha exclusiva de pelo menos 12 caracteres.');return;}
+    if(action==='export'&&new Set(password).size<4){setMessage('Use uma senha mais variada com pelo menos 4 caracteres diferentes.');return;}
+    if(action==='export'&&password!==confirmPassword){setMessage('As duas senhas digitadas não coincidem.');return;}
     if(action==='restore'&&(!file||!available)){setMessage('Escolha um backup e resolva eventuais pendências de conexão.');return;}
-    const pass=password;setPassword('');setBusy(true);pending.current=true;setMessage('');
+    const pass=password;setPassword('');setConfirmPassword('');setBusy(true);pending.current=true;setMessage('');
     const snapshot=diary;
     try{
       const {createPrivateBackup,openPrivateBackup,restorePrivateBackup,sameBytes}=await import('../utils/privateBackup');
@@ -95,7 +98,10 @@ export function PrivateBackupPanel({diary,userId,cloudStatus,onRestore}:Props){
       <label className="block text-xs">Senha exclusiva do arquivo
         <input type="password" autoComplete="new-password" minLength={12} maxLength={512} disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 px-3 bg-white dark:bg-zinc-900" placeholder="Pelo menos 12 caracteres"/>
       </label>
-      <button type="button" disabled={busy||password.length<12} onClick={()=>void run('export')} className="w-full min-h-11 rounded-xl border border-neutral-900 dark:border-neutral-100 text-sm font-semibold inline-flex gap-2 justify-center items-center text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"><Download size={16}/> Exportar backup completo</button>
+      <label className="block text-xs">Confirmar senha para exportação
+        <input type="password" autoComplete="new-password" minLength={12} maxLength={512} disabled={busy} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-stone-200 dark:border-zinc-700 px-3 bg-white dark:bg-zinc-900" placeholder="Repita a senha ao exportar"/>
+      </label>
+      <button type="button" disabled={busy||password.length<12||password!==confirmPassword} onClick={()=>void run('export')} className="w-full min-h-11 rounded-xl border border-neutral-900 dark:border-neutral-100 text-sm font-semibold inline-flex gap-2 justify-center items-center text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"><Download size={16}/> Exportar backup completo</button>
       <div className="space-y-1.5">
         <span className="block text-xs">Restaurar arquivo .tfbackup</span>
         <input ref={fileInputRef} id="tfbackup-restore-input" type="file" accept=".tfbackup,application/octet-stream" tabIndex={-1} aria-hidden="true" disabled={busy} onChange={e=>setFile(e.target.files?.[0]??null)} className="hidden"/>

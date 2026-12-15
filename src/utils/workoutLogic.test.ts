@@ -77,6 +77,35 @@ test('resetSplitProgress clears completed sets while keeping saved weights', () 
   assert.equal(reset['ex-1'].weightKg, '30');
 });
 
+test('resetSplitProgress preserves stage segment loads and custom load metrics while clearing completion', () => {
+  const dropEx: WorkoutExercise = { ...sampleExercise, id: 'ex-drop', sets: 1 };
+  const dropSplit: WorkoutSplit = { ...sampleSplit, exercises: [dropEx] };
+  const progress: ProgressMap = {
+    'ex-drop': {
+      completedSets: [true],
+      weightKg: '40',
+      notes: '',
+      setEntries: [
+        {
+          completed: true,
+          loadKg: '40',
+          actualReps: '10',
+          metrics: { assistanceKg: '15', noteOnly: 'discard' },
+          segments: [{ stageId: 's1', completed: true, loadKg: '30', actualReps: '8' }],
+        },
+      ],
+    },
+  };
+  const reset = resetSplitProgress(progress, dropSplit);
+  const entry = reset['ex-drop'].setEntries?.[0];
+  assert.equal(entry?.completed, false);
+  assert.equal(entry?.loadKg, '40');
+  assert.equal(entry?.actualReps, '');
+  assert.deepEqual(entry?.metrics, { assistanceKg: '15' });
+  assert.equal(entry?.segments?.[0]?.loadKg, '30');
+  assert.equal(entry?.segments?.[0]?.completed, false);
+});
+
 test('formatRestTime and formatRestLabel format seconds cleanly', () => {
   assert.equal(formatRestTime(90), '01:30');
   assert.equal(formatRestTime(5), '00:05');

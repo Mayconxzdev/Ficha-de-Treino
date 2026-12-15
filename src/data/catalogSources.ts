@@ -1,3 +1,5 @@
+import { mediaUrl } from './mediaBase';
+
 /** Free and public-domain / Creative Commons image and data sources, pinned to reviewed commits.
  * Change versions only after catalog QA (never implicitly follow main).
  */
@@ -13,6 +15,6 @@ export const PTBR_CATALOG_URL = `https://cdn.jsdelivr.net/gh/gugeldev/exercicios
 /** Rights-cleared anatomical SVG exercise sequences (MIT code / CC BY-SA 4.0 Everkinetic + Bryl Lim). */
 export const WORKOUT_GUIDE_REVISION = 'aac599224bb9780305239607ef98540b7e0ce389';
 export const WORKOUT_GUIDE_SOURCE_BASE = `https://cdn.jsdelivr.net/gh/bryllim/workout-guide@${WORKOUT_GUIDE_REVISION}/packages/workout-guide/`;
-// All 302 exact, attributed SVG demonstrations are pinned and mirrored locally.
-export const WORKOUT_GUIDE_BASE = '/demonstracoes/anatomical-v1/';
+// All 302 exact, attributed SVG demonstrations are pinned and mirrored locally (or on R2 via VITE_MEDIA_BASE_URL).
+export const WORKOUT_GUIDE_BASE = mediaUrl('/demonstracoes/anatomical-v1/');
 export const WORKOUT_GUIDE_MANIFEST_URL = `${WORKOUT_GUIDE_BASE}manifest.json`;

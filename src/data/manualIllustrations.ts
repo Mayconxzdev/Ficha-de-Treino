@@ -3,8 +3,9 @@
  * A schematic is not a photograph or a biomechanical certification.
  */
 import type {EquipmentType} from '../types/workout';
+import {mediaUrl} from './mediaBase';
 type Schematic = {equipment:EquipmentType;positions:readonly string[]};
-const ROOT='/demonstracoes/manual-v1/';
+const ROOT=mediaUrl('/demonstracoes/manual-v1/');
 const content:Readonly<Record<string,Schematic>>={
  'mobilidade-ombro-bastao':{
   equipment:'Bastão',

@@ -17,6 +17,7 @@ on:
       - 'public/demonstracoes/manual-v1/**'
       - 'public/demonstracoes/gif-v1/**'
       - 'src/**'
+      - 'supabase/**'
 jobs:
   browser:
     runs-on: ubuntu-24.04
@@ -28,9 +29,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0 @electric-sql/pglite@0.6.3
       - run: npx playwright install chromium
       - name: Run mobile login and fake-account smoke
         shell: bash

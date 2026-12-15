@@ -9,6 +9,7 @@ import { validPrescription } from '../utils/trainingPrescription';
 import { replaceExercisePreservingId } from '../utils/diary';
 import { buildDraftFromTemplate } from '../utils/catalogSearch';
 import { sanitizeEditedExercise } from '../utils/exerciseMediaSafety';
+import { MUSCLE_CHIPS } from '../data/taxonomies';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseConfigForm } from './ExerciseConfigForm';
 
@@ -57,6 +58,11 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
   }, []);
 
   const catalog = useMemo(() => mergeCatalogs(EXERCISE_CATALOG, extra), [extra]);
+  const initialChipId = useMemo(() => {
+    const firstMuscle = draft.primaryMuscles?.[0];
+    if (!firstMuscle) return 'all';
+    return MUSCLE_CHIPS.find((c) => c.muscles?.includes(firstMuscle))?.id ?? 'all';
+  }, [draft.primaryMuscles]);
 
   const chooseReplacement = (template: ExerciseTemplate) => {
     setDraft((current) => {
@@ -202,6 +208,7 @@ export function EditExerciseModal({ exercise, onSave, onClose }: Props) {
               selectedTemplateId={draft.templateId}
               onSelectTemplate={chooseReplacement}
               onSelectCustom={chooseCustomReplacement}
+              initialChipId={initialChipId}
               autoFocus
             />
           ) : (

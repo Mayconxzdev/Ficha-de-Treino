@@ -149,7 +149,7 @@ try {
       await s.page.getByRole('heading', { name: /Treino A/i }).waitFor({ timeout: 10000 });
 
       // Open exercise demo + mark 1st set + check persisted Eu evolution
-      await s.page.getByRole('button', { name: /Ver demonstração visual de/i }).first().click();
+      await s.page.getByRole('button', { name: /ver demonstração visual/i }).first().click();
       await s.page.getByRole('button', { name: /1ª série pendente|série 1 pendente/i }).first().click();
       await s.page.screenshot({ path: `${SCREEN_DIR}/01-iniciante-desktop.png` });
       const layout = await checkLayoutIntegrity(s.page, 'iniciante-desktop');

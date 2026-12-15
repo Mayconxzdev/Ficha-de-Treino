@@ -9,7 +9,7 @@ function target(reps:string):number|null {
  const low=Number(match[1]),high=Number(match[2]??match[1]);return low>0&&high>=low?high:null;
 }
 function valid(log:LoggedExercise,ex:WorkoutExercise,high:number):boolean{
- if(log.trainingMethod!=='straight'||log.prescription||log.reps!==ex.reps||log.setsPlanned!==ex.sets||log.setsCompleted!==ex.sets||log.setEntries?.length!==ex.sets)return false;
+ if(log.trainingMethod!=='straight'||log.prescription?.protocol||log.prescription?.stages?.length||log.reps!==ex.reps||log.setsPlanned!==ex.sets||log.setsCompleted!==ex.sets||log.setEntries?.length!==ex.sets)return false;
  return log.setEntries.every(s=>s.completed&&!s.segments?.length&&!s.sideEntries&&/^\d+$/.test(s.actualReps)&&Number(s.actualReps)>=high&&/^(?:\d+)(?:[.,]\d+)?$/.test(s.loadKg)&&Number(s.loadKg.replace(',','.'))>0);
 }
 /** Feedback only: never changes prescription, load or recovery. */
@@ -23,7 +23,7 @@ export function indexProgressionAdvice(sessions:WorkoutSession[],exclude?:string
   }
  }
  return (ex:WorkoutExercise):string|null=>{
-  if(ex.phase==='warmup'||ex.prescription||ex.setLabels?.length||ex.hideWeightInput||inferTrainingMethod(ex)!=='straight')return null;
+  if(ex.phase==='warmup'||ex.prescription?.protocol||ex.prescription?.stages?.length||ex.setLabels?.length||ex.hideWeightInput||inferTrainingMethod(ex)!=='straight')return null;
   const high=target(ex.reps);if(!high)return null;
   const rows=history.get(key(ex.id,ex.templateId,ex.name,ex.equipment));
   if(rows?.length!==2||!rows.every(r=>valid(r.log,ex,high)))return null;

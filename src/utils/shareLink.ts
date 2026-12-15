@@ -112,37 +112,42 @@ function compactExercise(ex: WorkoutExercise): CompactExercise {
   return out;
 }
 
-function hydrateExercise(ce: CompactExercise): WorkoutExercise {
-  const candidate = findCatalogExerciseById(ce.t) ?? matchCatalogExercise(ce.n);
+function hydrateExercise(ce: CompactExercise): WorkoutExercise | null {
+  if (!ce || typeof ce !== 'object' || typeof ce.i !== 'string' || !ce.i || ce.i.length > 140 || typeof ce.n !== 'string' || !ce.n.trim() || ce.n.length > 180 || typeof ce.r !== 'string' || ce.r.length > 100) {
+    return null;
+  }
+  const sets = Number.isFinite(Number(ce.s)) ? Math.min(30, Math.max(1, Math.trunc(Number(ce.s)))) : 3;
+  const restSeconds = Number.isFinite(Number(ce.rs)) ? Math.min(36000, Math.max(0, Math.trunc(Number(ce.rs)))) : 60;
+  const candidate = findCatalogExerciseById(typeof ce.t === 'string' ? ce.t : undefined) ?? matchCatalogExercise(ce.n);
   const tpl = !ce.eq || (candidate && isEquipmentCompatible(candidate, ce.eq)) ? candidate : undefined;
   const explanations = detectExerciseExplanations({
     name: ce.n,
     reps: ce.r,
-    prescriptionLabel: ce.pl,
-    restLabel: ce.rl,
-    prescribedLoad: ce.ld,
-    notes: ce.nt,
+    prescriptionLabel: typeof ce.pl === 'string' ? ce.pl : undefined,
+    restLabel: typeof ce.rl === 'string' ? ce.rl : undefined,
+    prescribedLoad: typeof ce.ld === 'string' ? ce.ld : undefined,
+    notes: typeof ce.nt === 'string' ? ce.nt : undefined,
   });
 
   return {
     id: ce.i,
-    templateId: ce.t ?? tpl?.id,
+    templateId: typeof ce.t === 'string' ? ce.t : tpl?.id,
     phase: ce.p,
     trainingMethod: ce.tm,
-    methodNotes: ce.mn,
-    prescription: validPrescription(ce.pr)?ce.pr:undefined,
-    name: ce.n,
-    plainSubtitle: ce.ps,
-    sets: ce.s,
+    methodNotes: typeof ce.mn === 'string' ? ce.mn.slice(0, 400) : undefined,
+    prescription: validPrescription(ce.pr) ? ce.pr : undefined,
+    name: ce.n.trim(),
+    plainSubtitle: typeof ce.ps === 'string' ? ce.ps.slice(0, 240) : undefined,
+    sets,
     reps: ce.r,
-    setLabels: ce.sl,
-    prescriptionLabel: ce.pl,
-    restSeconds: ce.rs,
-    restLabel: ce.rl,
-    prescribedLoad: ce.ld,
+    setLabels: Array.isArray(ce.sl) ? ce.sl.filter((v): v is string => typeof v === 'string').slice(0, 30) : undefined,
+    prescriptionLabel: typeof ce.pl === 'string' ? ce.pl.slice(0, 120) : undefined,
+    restSeconds,
+    restLabel: typeof ce.rl === 'string' ? ce.rl.slice(0, 80) : undefined,
+    prescribedLoad: typeof ce.ld === 'string' ? ce.ld.slice(0, 80) : undefined,
     weightKg: '',
     hideWeightInput: ce.hw === 1,
-    notes: ce.nt,
+    notes: typeof ce.nt === 'string' ? ce.nt.slice(0, 1000) : undefined,
     explanations: explanations.length > 0 ? explanations : undefined,
     equipment: ce.eq ?? tpl?.equipment,
     primaryMuscles: tpl?.primaryMuscles,
@@ -187,7 +192,7 @@ export function encodeSharedPlan(plan: WorkoutPlan): string {
  */
 export function decodeSharedPlan(token: string): WorkoutPlan | null {
   try {
-    if (!token || token.length < 4) return null;
+    if (!token || token.length < 4 || token.length > 65536) return null;
     const bytes = base64UrlToBytes(token);
     const json = new TextDecoder().decode(bytes);
     const parsed = JSON.parse(json) as CompactPlanPayload;
@@ -197,30 +202,37 @@ export function decodeSharedPlan(token: string): WorkoutPlan | null {
       return DEFAULT_WORKOUT_PLAN;
     }
 
-    if (!Array.isArray(parsed.sp) || parsed.sp.length === 0) {
+    if (!Array.isArray(parsed.sp) || parsed.sp.length === 0 || parsed.sp.length > 80) {
       return null;
     }
 
-    const splits: WorkoutSplit[] = parsed.sp
-      .filter((s) => Array.isArray(s.e) && s.e.length > 0)
-      .map((s) => ({
+    const splits: WorkoutSplit[] = [];
+    for (const s of parsed.sp) {
+      if (!s || typeof s !== 'object' || typeof s.i !== 'string' || !s.i || s.i.length > 140 || typeof s.c !== 'string' || typeof s.t !== 'string' || typeof s.f !== 'string' || !Array.isArray(s.e) || s.e.length === 0 || s.e.length > 250) {
+        continue;
+      }
+      const exercises = s.e.map(hydrateExercise).filter((ex): ex is WorkoutExercise => ex !== null);
+      if (exercises.length === 0) continue;
+      splits.push({
         id: s.i,
-        code: s.c,
-        title: s.t,
-        focus: s.f,
-        exercises: s.e.map(hydrateExercise),
-      }));
+        code: s.c.slice(0, 40),
+        title: s.t.slice(0, 120),
+        focus: s.f.slice(0, 180),
+        exercises,
+      });
+    }
 
     if (splits.length === 0) return null;
 
+    const rawId = typeof parsed.id === 'string' ? parsed.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) : '';
     return {
-      id: parsed.id ?? 'shared-plan',
-      studentName: parsed.st ?? 'Ficha compartilhada',
-      goal: parsed.gl,
-      cycle: parsed.cy,
-      planTitle: parsed.pt ?? 'Ficha de treino compartilhada',
+      id: rawId || 'shared-plan',
+      studentName: typeof parsed.st === 'string' && parsed.st.trim() ? parsed.st.slice(0, 140) : 'Ficha compartilhada',
+      goal: typeof parsed.gl === 'string' ? parsed.gl.slice(0, 240) : undefined,
+      cycle: typeof parsed.cy === 'string' ? parsed.cy.slice(0, 140) : undefined,
+      planTitle: typeof parsed.pt === 'string' && parsed.pt.trim() ? parsed.pt.slice(0, 180) : 'Ficha de treino compartilhada',
       source: 'custom',
-      updatedAt: parsed.up ?? new Date().toISOString().slice(0, 10),
+      updatedAt: typeof parsed.up === 'string' ? parsed.up.slice(0, 40) : new Date().toISOString().slice(0, 10),
       splits,
     };
   } catch {

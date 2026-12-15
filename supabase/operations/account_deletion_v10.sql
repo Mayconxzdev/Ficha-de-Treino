@@ -76,14 +76,17 @@ begin
   -- to the deleted account. Other people's workout histories remain untouched.
   delete from public.training_shares where owner_id=p_user_id
     or (target_email is not null and lower(trim(invited_email))=target_email);
-  delete from public.trainer_plan_offers where coach_id=p_user_id
-    or (target_email is not null and lower(trim(recipient_email))=target_email);
   -- An independently owned trainer plan is preserved, but explicit matching
-  -- contact data is anonymized. Free-text notes cannot safely be attributed.
+  -- contact data is anonymized (before deleting offers that link to it).
   update public.trainer_plans set student_email=null, student_name='Aluno excluído',
     plan=case when jsonb_typeof(plan)='object' then jsonb_set(plan,'{studentName}',to_jsonb('Aluno excluído'::text),true) else plan end,
     updated_at=now(), revision=revision+1
-    where coach_id<>p_user_id and target_email is not null and lower(trim(student_email))=target_email;
+    where coach_id<>p_user_id and target_email is not null and (
+      lower(trim(student_email))=target_email
+      or id in (select o.trainer_plan_id from public.trainer_plan_offers o where lower(trim(o.recipient_email))=target_email)
+    );
+  delete from public.trainer_plan_offers where coach_id=p_user_id
+    or (target_email is not null and lower(trim(recipient_email))=target_email);
   return true;
 end;
 $$;

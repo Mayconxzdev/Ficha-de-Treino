@@ -71,7 +71,7 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/75 px-2 py-2 text-white text-xs">
         <span>Movimento 3D</span>
         <div className="flex gap-1">
-          <button className="rounded-md px-2 py-1 inline-flex gap-1 items-center" onClick={() => setSlow(v => !v)} aria-label="Alterar velocidade"><Gauge size={14}/>{slow ? '0,5×' : '1×'}</button>
+          <button className="rounded-md px-2 py-1 inline-flex gap-1 items-center" onClick={() => setSlow(v => !v)} aria-label={slow ? 'Velocidade 0,5× (alternar para normal)' : 'Velocidade 1× (alternar para lenta)'}><Gauge size={14}/>{slow ? '0,5×' : '1×'}</button>
           <button className="rounded-md px-2 py-1" onClick={() => setPlaying(v => !v)} aria-label={playing ? 'Pausar animação' : 'Reproduzir animação'}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
           <button className="rounded-md px-2 py-1" onClick={() => { viewer.current?.seek(0); setPlaying(true); }} aria-label="Reiniciar animação"><RotateCcw size={15}/></button>
           {onExpand && <button className="rounded-md px-2 py-1" onClick={onExpand} aria-label="Ampliar animação"><Maximize2 size={15}/></button>}

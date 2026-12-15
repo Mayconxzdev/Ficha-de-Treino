@@ -1,4 +1,6 @@
 import {portugueseGymName} from './gymNamesPt';
+import {mediaUrl} from './mediaBase';
+import {normalizeText} from '../utils/textNormalization';
 import type { EquipmentType, ExerciseTemplate, MuscleGroup } from '../types/workout';
 
 export const GYM_GIF_BASE = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0';
@@ -97,7 +99,6 @@ let templates: ExerciseTemplate[] = [];
 let byId = new Map<string, Row>();
 let byTemplate = new Map<string, ExerciseTemplate>();
 let pending: Promise<ExerciseTemplate[]> | null = null;
-const normalized = (value:string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const equipment = (r:Row) => r.e as EquipmentType;
 const toTemplate = (r:Row,displayName?:string,reviewedPhotos?:string[]):ExerciseTemplate => {const localized=portugueseGymName(r.s,r.n);const photos=reviewedPhotos??r.f;return ({
   id: GYM_GIF_PREFIX+r.id, name:displayName || r.p || localized.display, englishName:r.n,
@@ -132,7 +133,7 @@ export function gymGifSourceId(template:ExerciseTemplate, actualEquipment?:Equip
   }
   const linked=CURATED_GYM_LINKS[template.id];
   if(linked)return linked;
-  const exact=rows.filter(r=>equipment(r)===eq&&(r.k===template.id||normalized(r.n)===normalized(template.englishName)));
+  const exact=rows.filter(r=>equipment(r)===eq&&(r.k===template.id||normalizeText(r.n)===normalizeText(template.englishName)));
   return exact.length===1?exact[0].id:null;
 }
 export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipment?:EquipmentType):string|null{
@@ -145,5 +146,5 @@ export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipme
 export function gymGifPosterUrl(gif:string|null|undefined):string|null {
  if(!gif?.startsWith(GYM_GIF_BASE+'/')||!gif.endsWith('.gif'))return null;
  const path=gif.slice(GYM_GIF_BASE.length+1,-4);
- return pathPattern.test(path)?'/demonstracoes/gif-v1/'+path+'.webp':null;
+ return pathPattern.test(path)?mediaUrl('/demonstracoes/gif-v1/'+path+'.webp'):null;
 }

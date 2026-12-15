@@ -5,27 +5,13 @@ import {ExerciseThumbnail} from './ExerciseThumbnail';
 import {gymGifUrl} from '../data/gymGifCatalog';
 import { resolveCatalogVisual, getExerciseImageUrls } from '../data/exerciseCatalog';
 import {manualSchematicFrames} from '../data/manualIllustrations';
+import { EQUIPMENT_OPTIONS } from '../data/taxonomies';
 import type { EquipmentType, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { getPrescription } from '../utils/trainingPrescription';
 import { PrescriptionEditor } from './PrescriptionEditor';
 
-export const EQUIPMENT_LIST: EquipmentType[] = [
-  'Barra',
-  'Halteres',
-  'Máquina',
-  'Polia',
-  'Peso corporal',
-  'Barra W',
-  'Barra H',
-  'Barra T',
-  'Smith',
-  'Esteira',
-  'Bastão',
-  'Kettlebell',
-  'Cardio',
-  'Acessório',
-];
+export const EQUIPMENT_LIST: EquipmentType[] = [...EQUIPMENT_OPTIONS];
 
 export interface TargetFieldMeta {
   label: string;

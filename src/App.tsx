@@ -30,6 +30,8 @@ import { RestTimerBar } from './components/RestTimerBar';
 import { ShareModal } from './components/ShareModal';
 import {PwaStatusBadge, InstallSuggestion} from './pwa/InstallApp';
 import {secondsRemaining} from './pwa/clock';
+import {playTimerTone,requestPersistentStorage,triggerHaptic,unlockAudio,useScreenWakeLock} from './pwa/gymRuntime';
+import {compileWorkoutFlow,nextPendingStep,type FlowWork} from './utils/workoutFlow';
 import { DEFAULT_WORKOUT_PLAN } from './data/defaultPlan';
 import { useCloudDiary } from './hooks/useCloudDiary';
 import { userStorageKey, isLocallyDeleted } from './cloud/scopedStorage';
@@ -43,7 +45,8 @@ import type {
   WorkoutExercise,
   WorkoutPlan,
 } from './types/workout';
-import { indexLastExerciseSets } from './utils/setTracking';
+import { getSetEntries, indexLastExerciseSets } from './utils/setTracking';
+import { fieldPatch, previousFieldValue, readField, resolveFields } from './utils/exerciseMetrics';
 import {indexProgressionAdvice} from './utils/progressionAdvice';
 import {getPrescription,restForGroupedSet} from './utils/trainingPrescription';
 import { hasUserData } from './utils/diary';
@@ -67,6 +70,7 @@ const STORAGE_KEYS = {
   activeSplit: 'ficha_active_split_v2',
   theme: 'ficha_theme_v1',
   chime: 'ficha_pref_chime_v1',
+  wakeLock: 'ficha_pref_wakelock_v1',
   noticeDismissed: 'ficha_notice_dismissed_v2',
 };
 
@@ -79,33 +83,6 @@ function loadJson<T>(key: string, fallback: T, userId: string): T {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
-  }
-}
-
-function playGentleChime() {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(660, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.16);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.onended = () => {
-      ctx.close().catch(() => {});
-    };
-    osc.start();
-    osc.stop(ctx.currentTime + 0.36);
-  } catch {
-    // Ignore audio context restrictions
   }
 }
 
@@ -192,6 +169,12 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   );
   const darkMode = themeMode === 'dark' || (themeMode === 'system' && systemDark);
   const [chimeEnabled, setChimeEnabled] = useState<boolean>(() => readLocalString(STORAGE_KEYS.chime) !== '0');
+  const [wakeLockEnabled, setWakeLockEnabled] = useState<boolean>(() => readLocalString(STORAGE_KEYS.wakeLock) === '1');
+  useScreenWakeLock(wakeLockEnabled);
+  useEffect(() => { requestPersistentStorage(); }, []);
+  useEffect(() => {
+    try { window.localStorage.setItem(STORAGE_KEYS.wakeLock, wakeLockEnabled ? '1' : '0'); } catch {}
+  }, [wakeLockEnabled]);
   const [noticeDismissed, setNoticeDismissed] = useState<boolean>(() => {
     return readLocalString(userStorageKey(userId, STORAGE_KEYS.noticeDismissed)) === '1';
   });
@@ -266,7 +249,20 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     () => activeSplit?.exercises[0]?.id ?? ''
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [sharedImportText] = useState<string>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const text = [params.get('title'), params.get('text')].filter(Boolean).join('\n').trim().slice(0, 50000);
+      if (text && !isSharedView) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+        return text;
+      }
+      return '';
+    } catch {
+      return '';
+    }
+  });
+  const [importOpen, setImportOpen] = useState(() => Boolean(sharedImportText));
   const [guidedOpen,setGuidedOpen]=useState(false);
   const [onboardingOpen,setOnboardingOpen] = useState(() => !readLocalString(userStorageKey(userId,'ficha_onboarding_v1')));
   const onboardingKey = userStorageKey(userId,'ficha_onboarding_v1');
@@ -324,12 +320,27 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     if(isSharedView||isLocallyDeleted(userId)||cloud.status==='verificando'||
        (ownPlan.source==='template'&&!hasUserData(diaryDocument)))return;
     let active=true;
-    const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
-    lastLocalWrite.current=savedAt;
-    void persistLocalDiary(userId,diaryDocument,savedAt).then(result=>{
-      if(active)setStorageError(!result.local&&!result.indexed);
-    });
-    return()=>{active=false;};
+    let flushed=false;
+    const flush=()=>{
+      if(flushed)return;
+      flushed=true;
+      const savedAt=Math.max(Date.now(),lastLocalWrite.current+1);
+      lastLocalWrite.current=savedAt;
+      void persistLocalDiary(userId,diaryDocument,savedAt).then(result=>{
+        if(active)setStorageError(!result.local&&!result.indexed);
+      });
+    };
+    const timer=window.setTimeout(flush,200);
+    const onHide=()=>{if(document.visibilityState==='hidden')flush();};
+    window.addEventListener('pagehide',flush);
+    document.addEventListener('visibilitychange',onHide);
+    return()=>{
+      active=false;
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide',flush);
+      document.removeEventListener('visibilitychange',onHide);
+      if(!flushed)flush();
+    };
   },[diaryDocument,isSharedView,userId,cloud.status,ownPlan.source]);
 
   // Track system theme preference & sync <html> dark class
@@ -411,11 +422,12 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     return () => {window.clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
   }, [restTimer?.isRunning,restTimer?.deadlineMs]);
 
-  // Gentle chime when rest hits zero
+  // Gentle chime and haptic when rest hits zero
   useEffect(() => {
     const currRemaining = restTimer?.remaining ?? 0;
-    if (prevRemainingRef.current > 0 && currRemaining === 0 && restTimer && chimeEnabled) {
-      playGentleChime();
+    if (prevRemainingRef.current > 0 && currRemaining === 0 && restTimer) {
+      if (chimeEnabled) playTimerTone('rest_end');
+      triggerHaptic('done');
     }
     prevRemainingRef.current = currRemaining;
   }, [restTimer?.remaining, chimeEnabled]);
@@ -442,8 +454,17 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     return calculateSplitProgress(activeSplit, progressMap);
   }, [activeSplit, progressMap]);
 
+  const groupedFlowNext = useMemo(() => {
+    if (!activeSplit || !activeSplit.exercises.some((ex) => Boolean(getPrescription(ex).group?.trim()))) return null;
+    const steps = compileWorkoutFlow(activeSplit);
+    const nextIdx = nextPendingStep(steps, progressMap);
+    const step = steps[nextIdx];
+    return step && step.kind === 'work' ? (step as FlowWork) : null;
+  }, [activeSplit, progressMap]);
+
   const startRest = useCallback((seconds: number, exerciseName: string) => {
     if(!Number.isFinite(seconds)||seconds<=0)return;
+    unlockAudio();
     const safeSeconds = Math.max(1, Math.floor(seconds));
     window.dispatchEvent(new Event('tf-rest-start'));
     setRestTimer({
@@ -458,6 +479,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
   const handleToggleSet = useCallback(
     (exercise: WorkoutExercise, setIndex: number) => {
       if (!activeSplit) return;
+      unlockAudio();
       const { nextProgress, completedNow } = toggleSetCompletion(progressMap, exercise, setIndex);
       if (isSharedView) {
         dispatchTracking({ type: 'SET_PROGRESS_MAP', progressMap: nextProgress });
@@ -465,6 +487,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         dispatchTracking({ type: 'TOGGLE_SET', plan: ownPlan, split: activeSplit, exercise, setIndex });
       }
       if (completedNow) {
+        triggerHaptic('tap');
         const p = getPrescription(exercise);
         const seconds = restForGroupedSet(activeSplit, exercise, setIndex, nextProgress);
         if (seconds > 0 && !p.canTimer) startRest(seconds, exercise.name);
@@ -484,6 +507,37 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
     },
     [activeSplit, isSharedView, ownPlan, progressMap]
   );
+
+  const previousSplitPatches = useMemo(() => {
+    if (isSharedView || !activeSplit) return [];
+    const patches: Array<{ exercise: WorkoutExercise; index: number; patch: Partial<SetEntry> }> = [];
+    for (const exercise of activeSplit.exercises) {
+      const previous = lastExerciseSet(exercise);
+      if (!previous) continue;
+      const entries = getSetEntries(getExerciseProgress(progressMap, exercise), exercise);
+      entries.forEach((entry, index) => {
+        if (entry.completed) return;
+        let patch: Partial<SetEntry> = {};
+        for (const f of resolveFields(exercise, index).filter((field) =>
+          ['loadKg', 'assistanceKg', 'band', 'resistanceLevel', 'durationSeconds'].includes(field.id)
+        )) {
+          const prior = previousFieldValue(previous, index, f);
+          if (prior && !readField(entry, f)) {
+            patch = { ...patch, ...fieldPatch({ ...entry, ...patch }, f, prior) };
+          }
+        }
+        if (Object.keys(patch).length > 0) patches.push({ exercise, index, patch });
+      });
+    }
+    return patches;
+  }, [isSharedView, activeSplit, lastExerciseSet, progressMap]);
+
+  const handleApplyPreviousSplitLoads = useCallback(() => {
+    if (!activeSplit || isSharedView || previousSplitPatches.length === 0) return;
+    for (const item of previousSplitPatches) {
+      dispatchTracking({ type: 'UPDATE_SET', plan: ownPlan, split: activeSplit, exercise: item.exercise, index: item.index, patch: item.patch });
+    }
+  }, [activeSplit, isSharedView, previousSplitPatches, ownPlan]);
 
   const handleStartNewSession = useCallback(() => {
     if (!activeSplit || isSharedView) return;
@@ -629,8 +683,9 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
       ),
     };
     const updatedSplit = nextPlan.splits.find(s => s.id === activeSplit.id)!;
+    const sameTemplate = (previous?.templateId ?? null) === (updated.templateId ?? null);
     setOwnPlan(nextPlan);
-    if (identityChanged) {
+    if (identityChanged && (!sameTemplate || previousHadMarks)) {
       dispatchTracking({ type: 'CLEAR_EXERCISE_PROGRESS', plan: nextPlan, split: updatedSplit, exerciseId: updated.id });
     } else if (!detachFirst) {
       dispatchTracking({ type: 'SYNC_SPLIT', plan: nextPlan, split: updatedSplit });
@@ -875,6 +930,36 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           </div>
         )}
         {storageError && <button type="button" onClick={() => setDiaryOpen(true)} className="w-full mb-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 px-4 py-3 text-sm text-red-800 dark:text-red-300 text-left">O dispositivo não conseguiu salvar os dados locais. Abra Eu → Backup e sincronização e exporte uma cópia agora.</button>}
+        {!isSharedView && cloud.status === 'conflito' && (
+          <div role="alert" className="mb-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-200 leading-relaxed">
+              Existem versões diferentes entre este aparelho e a nuvem. Seus pesos locais continuam guardados, mas a sincronização está pausada até escolher.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button type="button" onClick={() => cloud.resolveConflict('mesclar')} className="min-h-10 px-3 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-semibold hover:opacity-90">
+                Mesclar e manter tudo
+              </button>
+              <button type="button" onClick={() => setDiaryOpen(true)} className="min-h-10 px-3 rounded-xl border border-amber-400 dark:border-amber-700 text-xs font-medium text-amber-950 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40">
+                Abrir opções
+              </button>
+            </div>
+          </div>
+        )}
+        {!isSharedView && cloud.status === 'erro' && (
+          <div role="alert" className="mb-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-200 leading-relaxed">
+              Não foi possível confirmar a última gravação na nuvem{cloud.message ? ` (${cloud.message})` : ''}. Suas cargas continuam salvas neste aparelho.
+            </p>
+            <button type="button" onClick={() => cloud.syncNow()} className="min-h-10 px-3 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-semibold hover:opacity-90 shrink-0">
+              Tentar sincronizar agora
+            </button>
+          </div>
+        )}
+        {!isSharedView && cloud.status === 'offline' && cloud.hasPendingChanges && (
+          <div role="status" className="mb-4 rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-2.5 text-xs text-neutral-700 dark:text-neutral-300">
+            Sem internet no momento: seus pesos e séries estão salvos neste aparelho e serão sincronizados automaticamente ao reconectar.
+          </div>
+        )}
         {/* Quiet Contextual Notice when on default template */}
         {!isSharedView && plan.source === 'template' && !noticeDismissed && (
           <div className="mb-6 rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-3 flex items-center justify-between gap-3">
@@ -1012,6 +1097,15 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
                         {splitSummary.completedSets}/{splitSummary.totalSets} séries ·{' '}
                         {splitSummary.percent}%
                       </span>
+                      {!isSharedView && previousSplitPatches.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleApplyPreviousSplitLoads}
+                          className="text-xs font-medium text-neutral-900 dark:text-neutral-100 underline underline-offset-2 hover:opacity-75"
+                        >
+                          Repetir últimas cargas
+                        </button>
+                      )}
                       {!isSharedView && splitSummary.totalSets > 0 && splitSummary.percent === 100 && (
                         <button
                           type="button"
@@ -1067,6 +1161,25 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
               )}
 
               {/* Exercise Checklist */}
+              {groupedFlowNext && (
+                <div className="rounded-2xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#171717] px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                      Fluxo alternado{groupedFlowNext.group ? ` · Grupo ${groupedFlowNext.group}` : ''}
+                    </p>
+                    <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">
+                      Próximo: {groupedFlowNext.exercise.name} · {groupedFlowNext.setIndex + 1}ª série
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectExercise(groupedFlowNext.exercise.id)}
+                    className="min-h-9 px-3 rounded-xl border border-neutral-300 dark:border-[#353535] bg-white dark:bg-[#202020] text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-[#2A2A2A] shrink-0"
+                  >
+                    Ir para exercício
+                  </button>
+                </div>
+              )}
               {activeSplit.exercises.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 py-12 px-6 text-center space-y-3">
                   <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -1279,6 +1392,7 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
           isOpen={importOpen}
           onClose={() => setImportOpen(false)}
           onApplyPlan={handleApplyImportedPlan}
+          initialText={sharedImportText}
         />
       )}
 
@@ -1333,6 +1447,8 @@ function AppContent({userId,userEmail,initialRecord}:{userId:string;userEmail:st
         onThemeChange={setThemeMode}
         chimeEnabled={chimeEnabled}
         onChimeChange={setChimeEnabled}
+        wakeLockEnabled={wakeLockEnabled}
+        onWakeLockChange={setWakeLockEnabled}
       />}
       {!isSharedView && editingExerciseId && (() => {
         const item = ownPlan.splits.flatMap(split => split.exercises).find(ex => ex.id === editingExerciseId);

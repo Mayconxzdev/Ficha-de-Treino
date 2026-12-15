@@ -74,7 +74,7 @@ export function SetTracker({exercise,progress,previous,onSetChange,onToggleSet}:
                 key={i}
                 type="button"
                 onClick={()=>onToggleSet(i)}
-                aria-label={`${exercise.name}, ${prescription.rowName.toLowerCase()} ${i+1} ${entry.completed?'concluído':'pendente'}`}
+                aria-label={`${label}${target ? ` ${target}` : ''} — ${exercise.name}, ${prescription.rowName.toLowerCase()} ${i+1} ${entry.completed?'concluído':'pendente'}`}
                 aria-pressed={entry.completed}
                 className={`min-h-11 px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
                   entry.completed

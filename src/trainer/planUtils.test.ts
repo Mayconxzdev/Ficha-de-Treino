@@ -105,3 +105,13 @@ test('inline trainer edits preserve advanced prescription structure, custom fiel
  const retyped=patchTrainerExerciseInline(midTyping,{reps:'35 s'});
  assert.equal(retyped.prescription?.workSeconds,35);
 });
+
+test('validateTrainerPlan rejects oversized optional strings and imagePaths arrays',()=>{
+ const badNotes=createTrainerDraft('Aluno');
+ badNotes.splits[0].exercises.push({id:'e1',name:'Supino',sets:3,reps:'10',restSeconds:60,notes:'x'.repeat(1200)});
+ assert.equal(validateTrainerPlan(badNotes),false);
+
+ const badImg=createTrainerDraft('Aluno');
+ badImg.splits[0].exercises.push({id:'e1',name:'Supino',sets:3,reps:'10',restSeconds:60,imagePaths:Array.from({length:12},()=>'a.webp') as unknown as [string,string,...string[]]});
+ assert.equal(validateTrainerPlan(badImg),false);
+});

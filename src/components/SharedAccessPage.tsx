@@ -1,7 +1,7 @@
 import {HistoricalMetricRows} from './HistoricalMetricRows';
 import {MetricRows} from './MetricRows';
 import {hasCompletedStage} from '../utils/metricHistory';
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ArrowLeft,FolderPlus,LockKeyhole,Plus,RefreshCw,Save,ShieldCheck,Sun,Moon,UserRoundCheck} from 'lucide-react';
 import type {User} from '@supabase/supabase-js';
 import {sharedAction,type SharedSnapshot} from '../cloud/sharing';
@@ -11,7 +11,7 @@ import {AddExerciseModal} from './AddExerciseModal';
 import {ExerciseDetailPanel} from './ExerciseDetailPanel';
 import {ExerciseRow} from './ExerciseRow';
 import {getExerciseProgress} from '../utils/workoutLogic';
-import {findLastExerciseSets,getSetEntries} from '../utils/setTracking';
+import {getSetEntries,indexLastExerciseSets} from '../utils/setTracking';
 import type {ProgressMap,ExerciseProgress} from '../types/workout';
 import {nextSplitCode} from '../utils/splitNaming';
 import {sharedPermissions} from '../utils/sharedPermissions';
@@ -71,6 +71,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
   const canEdit=permissions.canEdit;
   const selectedExercise=active?.exercises.find(x=>x.id===selectedId) ?? active?.exercises[0];
   const canSeeSets=permissions.canSeeSets;
+  const lastExerciseSet=useMemo(()=>indexLastExerciseSets(data?.sessions??[]),[data?.sessions]);
   const visibleProgress=(ex:WorkoutExercise):ExerciseProgress=>{
     const p=data?.progress?.[ex.id] as ExerciseProgress|undefined;
     return p && Array.isArray(p.completedSets) ? p : getExerciseProgress({} as ProgressMap,ex);
@@ -186,7 +187,7 @@ export function SharedAccessPage({token,mode,user,onSignIn,onExit}: {token:strin
                   <div className="flex items-center gap-3"><h2 className="text-xs font-semibold text-stone-600 dark:text-zinc-300">{phase==='warmup'?'Aquecimento':'Treino principal'}</h2><div className="h-px flex-1 bg-stone-200/80 dark:bg-zinc-800"/></div>
                   {exercises.map((ex,i)=><div key={ex.id}>
                     <ExerciseRow index={offset+i} exercise={ex} progress={visibleProgress(ex)} readOnly showSharedLoads={canSeeSets} isSelected={selectedExercise?.id===ex.id} onSelect={()=>selectExercise(ex.id)}
-                      onEdit={canEdit?()=>setEditing(ex):undefined} previous={canSeeSets?findLastExerciseSets(data.sessions,ex):null}/>
+                      onEdit={canEdit?()=>setEditing(ex):undefined} previous={canSeeSets?lastExerciseSet(ex):null}/>
                     {canEdit&&<div className="flex flex-wrap justify-end gap-1.5 mt-1.5"><button type="button" disabled={working||i===0} onClick={()=>void moveExercise(ex.id,-1)} className="text-[11px] px-2 py-1 rounded-md text-neutral-600 dark:text-neutral-400 disabled:opacity-30">↑ Subir</button><button type="button" disabled={working||i===exercises.length-1} onClick={()=>void moveExercise(ex.id,1)} className="text-[11px] px-2 py-1 rounded-md text-neutral-600 dark:text-neutral-400 disabled:opacity-30">↓ Descer</button><button type="button" disabled={working} onClick={()=>void remove(ex.id)} className="text-[11px] px-2 py-1 rounded-md text-red-700 dark:text-red-400">Remover</button></div>}
                   </div>)}
                 </div>;

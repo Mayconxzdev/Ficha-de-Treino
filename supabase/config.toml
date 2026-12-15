@@ -2,5 +2,12 @@
 # the function. Editing requires that token AND an invited Google JWT.
 [functions.training-share]
 verify_jwt = false
+
 [functions.training-assessment]
+verify_jwt = false
+
+[functions.training-offer]
+verify_jwt = false
+
+[functions.account-delete]
 verify_jwt = false

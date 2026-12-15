@@ -16,7 +16,7 @@ export async function extractPagesTextFromPdfBytes(
   try {
     const pdf = await loadingTask.promise;
     if (pdf.numPages > MAX_PDF_PAGES) {
-      throw new Error('Limite do PDF: 50 páginas por arquivo. Divida o documento.');
+      throw new Error(`Limite do PDF: ${MAX_PDF_PAGES} páginas por arquivo. Divida o documento.`);
     }
     const pageTexts: string[] = [];
     let chars = 0;
