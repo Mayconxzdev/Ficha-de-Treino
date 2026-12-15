@@ -15,7 +15,7 @@ async function readSmallBody(req:Request,max=2048):Promise<unknown>{
 }
 async function tokenHash(token:string){const buffer=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));return [...new Uint8Array(buffer)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 export function assessmentHandler(store:AssessmentStore,origin:string){
- const allowed=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app']);
+ const allowed=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev']);
  return async(req:Request)=>{
   const from=req.headers.get('origin');
   const responseOrigin=from&&allowed.has(from)?from:origin;
