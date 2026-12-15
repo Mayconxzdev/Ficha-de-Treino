@@ -22,7 +22,7 @@ export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDoc
     void listLocalDiaryRecovery(userId).then(copies=>{
       if(!active)return;
       setSnapshots(copies);
-      setSnapshotChoice(copies[0]?'snap:'+copies[0].savedAt:'');
+      setSnapshotChoice(prev=>copies[0]?'snap:'+copies[0].savedAt:prev);
     }).catch(()=>{
       if(active)setError('Não foi possível ler as cópias locais deste dispositivo.');
     });

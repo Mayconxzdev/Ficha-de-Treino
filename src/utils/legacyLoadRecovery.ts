@@ -1,5 +1,5 @@
 import type {DiaryDocument} from '../types/diary';
-import type {ProgressMap,WorkoutPlan,WorkoutExercise} from '../types/workout';
+import type {ProgressMap,WorkoutPlan} from '../types/workout';
 import {isDiaryDocument} from './diary';
 import {userStorageKey} from '../cloud/scopedStorage';
 
