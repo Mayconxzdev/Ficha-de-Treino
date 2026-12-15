@@ -22,7 +22,15 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
     let disposed = false;
     let instance: GymViewer | undefined;
     setReady(false);
-    const timeout = window.setTimeout(() => { if (!disposed) fail.current(); }, 25000);
+    // Bound 3D initialization and always release the fallback timer on every failure path.
+    // If WebGL is unavailable, the parent switches to the verified local photo sequence.
+    let timeout: number | undefined;
+    const markUnavailable = () => {
+      if (disposed) return;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      fail.current();
+    };
+    timeout = window.setTimeout(markUnavailable, 8000);
     try {
       const spec = MOTIONS[motionId];
       if (!host.current || !spec) throw new Error('Unknown explicit motion');
@@ -34,8 +42,8 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
       void instance.ready.then(() => {
         window.clearTimeout(timeout);
         if (!disposed) setReady(true);
-      }).catch(() => { if (!disposed) fail.current(); });
-    } catch { fail.current(); }
+      }).catch(markUnavailable);
+    } catch { markUnavailable(); }
     return () => {
       disposed = true;
       window.clearTimeout(timeout);
@@ -63,7 +71,7 @@ export default function ContinuousMotionStage({ motionId, name, onUnavailable, o
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/75 px-2 py-2 text-white text-xs">
         <span>Movimento 3D</span>
         <div className="flex gap-1">
-          <button className="rounded-md px-2 py-1 inline-flex gap-1 items-center" onClick={() => setSlow(v => !v)} aria-label="Alterar velocidade"><Gauge size={14}/>{slow ? '0,5×' : '1×'}</button>
+          <button className="rounded-md px-2 py-1 inline-flex gap-1 items-center" onClick={() => setSlow(v => !v)} aria-label={slow ? 'Velocidade 0,5× (alternar para normal)' : 'Velocidade 1× (alternar para lenta)'}><Gauge size={14}/>{slow ? '0,5×' : '1×'}</button>
           <button className="rounded-md px-2 py-1" onClick={() => setPlaying(v => !v)} aria-label={playing ? 'Pausar animação' : 'Reproduzir animação'}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
           <button className="rounded-md px-2 py-1" onClick={() => { viewer.current?.seek(0); setPlaying(true); }} aria-label="Reiniciar animação"><RotateCcw size={15}/></button>
           {onExpand && <button className="rounded-md px-2 py-1" onClick={onExpand} aria-label="Ampliar animação"><Maximize2 size={15}/></button>}

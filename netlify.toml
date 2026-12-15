@@ -20,6 +20,8 @@
     Referrer-Policy = "no-referrer"
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://cdn.jsdelivr.net https://raw.githubusercontent.com; media-src 'self' blob:; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net https://raw.githubusercontent.com; worker-src 'self' blob:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
 
 [[headers]]
   for = "/sw.js"
@@ -49,5 +51,10 @@
 
 [[headers]]
   for = "/ocr/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/demonstracoes/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"

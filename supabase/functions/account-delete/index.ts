@@ -4,7 +4,8 @@ import { recentDeletionSession, validDeletionBody } from './policy.ts';
 const url=Deno.env.get('SUPABASE_URL')??'';
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const origin=Deno.env.get('APP_ORIGIN')??'https://meutreino.cv';
-const allowedOrigins=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','http://localhost:3000']);
+const allowLocal=Deno.env.get('ALLOW_LOCAL_ORIGIN')==='true';
+const allowedOrigins=new Set([origin,'https://meutreino.cv','https://www.meutreino.cv','https://treinoficha.netlify.app','https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev',...(allowLocal?['http://localhost:3000']:[])]);
 function headers(req:Request){
  const from=req.headers.get('origin')??'';
  return {'content-type':'application/json; charset=utf-8','access-control-allow-origin':allowedOrigins.has(from)?from:origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-client-info','cache-control':'no-store','vary':'Origin','x-content-type-options':'nosniff'};
@@ -22,6 +23,9 @@ Deno.serve(async req=>{
  try{const raw=await req.text();if(raw.length>500)return json(req,{code:'body'},413);body=JSON.parse(raw);}
  catch{return json(req,{code:'body'},400);}
  if(!validDeletionBody(body))return json(req,{code:'confirmation'},400);
+ // A deployed endpoint is not permission to erase live user data before a verified backup.
+ // Enable only after an operator has validated encrypted backup and isolated restoration.
+ if(Deno.env.get('ACCOUNT_DELETE_ENABLED')!=='true')return json(req,{code:'disabled'},503);
  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
  let started=false,accountDeleted=false;
  try{

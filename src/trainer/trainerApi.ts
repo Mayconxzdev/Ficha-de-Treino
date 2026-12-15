@@ -71,16 +71,19 @@ export async function revokeTrainerOffer(coachId:string,offerId:string):Promise<
   const {error}=await client().from('trainer_plan_offers').update({revoked_at:new Date().toISOString()}).eq('coach_id',coachId).eq('id',offerId);
   if(error)throw new Error(error.message);
 }
-export interface PublicTrainerOffer {plan:WorkoutPlan;restricted:boolean;expiresAt:string;}
+export interface PublicTrainerOffer {plan?:WorkoutPlan;restricted:boolean;requiresAuth?:boolean;expiresAt:string;}
 export async function readTrainerOffer(token:string,accept=false):Promise<PublicTrainerOffer>{
   if(!/^[a-f0-9]{64}$/.test(token))throw new Error('Convite inválido.');
-  const jwt=accept?(await client().auth.getSession()).data.session?.access_token:undefined;
+  const jwt=(await client().auth.getSession()).data.session?.access_token;
   const response=await fetch(`${SUPABASE_URL}/functions/v1/training-offer`,{
     method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLIC_KEY,...(jwt?{Authorization:`Bearer ${jwt}`}:{})},
     body:JSON.stringify({action:accept?'accept':'read',token}),
   });
   const payload=await response.json().catch(()=>({error:'Resposta inválida do servidor.'}));
   if(!response.ok)throw new Error(payload.error||`Erro ${response.status}`);
+  if(payload.requiresAuth===true&&!accept){
+    return {restricted:true,requiresAuth:true,expiresAt:String(payload.expiresAt??'')};
+  }
   if(!validateTrainerPlan(payload.plan))throw new Error('A ficha recebida contém informações inválidas.');
   return payload as PublicTrainerOffer;
 }

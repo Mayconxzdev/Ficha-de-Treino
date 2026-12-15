@@ -57,6 +57,33 @@ drop policy if exists tf_account_active on storage.objects;
 create policy tf_account_active on storage.objects as restrictive for all to authenticated
   using ((select treinoficha_private.account_active())) with check ((select treinoficha_private.account_active()));
 
+-- V19: protect all normalized owner-scoped tables during account deletion.
+-- Restrictive policies combine with existing owner RLS: they must never grant access.
+do $tf$
+declare t text;
+begin
+  foreach t in array array[
+    'user_active_state','workout_sessions','body_measurements',
+    'archived_plans','trainer_templates','student_coach_links'
+  ] loop
+    if to_regclass(format('public.%I', t)) is null then
+      raise exception 'V19 normalized table %.% missing: apply normalized delta migration first', 'public', t;
+    end if;
+    execute format('drop policy if exists tf_account_active on public.%I', t);
+    execute format(
+      'create policy tf_account_active on public.%I as restrictive for all to authenticated ' ||
+      'using ((select treinoficha_private.account_active())) ' ||
+      'with check ((select treinoficha_private.account_active()))', t
+    );
+  end loop;
+end
+$tf$;
+
+-- The legacy diary and user-auth records remain intact until a fresh authenticated
+-- account-delete call is explicitly confirmed. This schema migration deletes no accounts.
+-- After an Auth user is physically deleted, any leftover Storage objects require a
+-- service_role-only recovery operation: the deleted user's JWT cannot resume cleanup.
+
 -- Only the Edge Function's server credential may call these RPCs. It supplies
 -- the subject and session from a VERIFIED JWT, never from a request body.
 create or replace function public.treinoficha_begin_account_deletion(p_user_id uuid, p_session_id uuid)
@@ -76,14 +103,17 @@ begin
   -- to the deleted account. Other people's workout histories remain untouched.
   delete from public.training_shares where owner_id=p_user_id
     or (target_email is not null and lower(trim(invited_email))=target_email);
-  delete from public.trainer_plan_offers where coach_id=p_user_id
-    or (target_email is not null and lower(trim(recipient_email))=target_email);
   -- An independently owned trainer plan is preserved, but explicit matching
-  -- contact data is anonymized. Free-text notes cannot safely be attributed.
+  -- contact data is anonymized (before deleting offers that link to it).
   update public.trainer_plans set student_email=null, student_name='Aluno excluído',
     plan=case when jsonb_typeof(plan)='object' then jsonb_set(plan,'{studentName}',to_jsonb('Aluno excluído'::text),true) else plan end,
     updated_at=now(), revision=revision+1
-    where coach_id<>p_user_id and target_email is not null and lower(trim(student_email))=target_email;
+    where coach_id<>p_user_id and target_email is not null and (
+      lower(trim(student_email))=target_email
+      or id in (select o.trainer_plan_id from public.trainer_plan_offers o where lower(trim(o.recipient_email))=target_email)
+    );
+  delete from public.trainer_plan_offers where coach_id=p_user_id
+    or (target_email is not null and lower(trim(recipient_email))=target_email);
   return true;
 end;
 $$;

@@ -1,6 +1,8 @@
 import {summarizeExerciseMetrics,hasCompletedStage,type MetricSummary} from './metricHistory';
 import {previousFields,readField} from './exerciseMetrics';
 import type {LoggedExercise,WorkoutSession} from '../types/diary';
+import type {MuscleGroup} from '../types/workout';
+import {resolveCatalogIdentity} from '../data/exerciseCatalog';
 import {isRecoveredDraft} from './sessionStatus';
 import {previousCompletedSet} from './setTracking';
 
@@ -19,6 +21,83 @@ function number(raw:string|undefined):number|null{
  const parsed=Number(raw.replace(',','.'));
  return Number.isFinite(parsed)&&parsed>=0?parsed:null;
 }
+
+/** Epley e1RM observation for completed working sets (1..12 reps). Never a prescription. */
+export function estimateE1RM(load:number|null,reps:number|null):number|null{
+ if(load===null||load<=0||reps===null||reps<1||reps>12)return null;
+ if(reps===1)return Math.round(load*10)/10;
+ return Math.round(load*(1+reps/30)*10)/10;
+}
+
+export interface ExercisePerformanceSummary {
+ bestE1rm:number|null;
+ latestTonnage:number|null;
+ workingSetsTotal:number;
+}
+
+/** Observational e1RM and tonnage per exercise, strictly excluding warmup sets. */
+export function summarizeExercisePerformance(sessions:WorkoutSession[],targetKey:string,splitId?:string):ExercisePerformanceSummary{
+ let bestE1rm:number|null=null;
+ let latestTonnage:number|null=null;
+ let workingSetsTotal=0;
+ const sorted=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)||b.finishedAt.localeCompare(a.finishedAt));
+ for(const s of sorted){
+  if(isRecoveredDraft(s)||(splitId&&s.splitId!==splitId))continue;
+  for(const ex of s.exercises){
+   if(exerciseHistoryKey(ex)!==targetKey)continue;
+   if(ex.metric==='assisted-reps'||ex.metric==='cardio')continue;
+   let sessionTonnage=0;
+   let hasLoadReps=false;
+   const len=ex.setEntries?.length||ex.completedSets?.length||0;
+   for(let i=0;i<len;i++){
+    const row=previousCompletedSet(ex,i);
+    if(!row||ex.prescription?.targets?.[i]?.kind==='warmup')continue;
+    workingSetsTotal++;
+    const fields=previousFields(ex,i);
+    const val=(id:string)=>{const f=fields.find(f=>f.id===id);return f?number(readField(row,f)):null;};
+    const kg=val('loadKg'),r=val('actualReps');
+    if(kg!==null&&kg>0&&r!==null&&r>0){
+     hasLoadReps=true;
+     sessionTonnage+=kg*r;
+     const e1=estimateE1RM(kg,r);
+     if(e1!==null&&(bestE1rm===null||e1>bestE1rm))bestE1rm=e1;
+    }
+   }
+   if(hasLoadReps&&latestTonnage===null){
+    latestTonnage=Math.round(sessionTonnage*10)/10;
+   }
+  }
+ }
+ return {bestE1rm,latestTonnage,workingSetsTotal};
+}
+
+export function summarizeWeeklyMuscleSets(sessions:WorkoutSession[],referenceDateIso?:string,days=7):Array<{muscle:MuscleGroup;sets:number}>{
+ const refMs=referenceDateIso?Date.parse(referenceDateIso+'T23:59:59Z'):Date.now();
+ const cutoffMs=refMs-days*86400000;
+ const counts=new Map<MuscleGroup,number>();
+ for(const s of sessions){
+  if(isRecoveredDraft(s))continue;
+  const sessionMs=Date.parse(s.date+'T12:00:00Z');
+  if(!Number.isFinite(sessionMs)||sessionMs<cutoffMs||sessionMs>refMs)continue;
+  for(const ex of s.exercises){
+   const tpl=resolveCatalogIdentity({name:ex.name,templateId:ex.templateId,equipment:ex.equipment as never});
+   if(!tpl?.primaryMuscles.length)continue;
+   const len=ex.setEntries?.length||ex.completedSets?.length||0;
+   let done=0;
+   for(let i=0;i<len;i++){
+    const row=previousCompletedSet(ex,i);
+    if(!row||ex.prescription?.targets?.[i]?.kind==='warmup')continue;
+    done++;
+   }
+   if(!done)continue;
+   for(const m of tpl.primaryMuscles){
+    counts.set(m,(counts.get(m)??0)+done);
+   }
+  }
+ }
+ return [...counts.entries()].map(([muscle,sets])=>({muscle,sets})).sort((a,b)=>b.sets-a.sets);
+}
+
 /** Aggregate completed, recorded series only. Keep reps paired with the load
  * that produced them; never use prescription targets or recovered drafts. */
 export function buildExerciseHistory(sessions:WorkoutSession[]):ExerciseHistoryGroup[]{

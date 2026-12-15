@@ -184,7 +184,7 @@ try {
   await load().fill('47,5');await reps().fill('9');
   await app.waitForFunction(async ({id,name})=>{
     const record=await new Promise((resolve,reject)=>{
-      const request=indexedDB.open('treinoficha-local-v10',1);
+      const request=indexedDB.open('treinoficha-local-v10');
       request.onerror=()=>reject(request.error);
       request.onsuccess=()=>{const db=request.result;const tx=db.transaction('diaries','readonly');const q=tx.objectStore('diaries').get(id);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close();};
     });
@@ -211,6 +211,7 @@ try {
   await app.getByRole('button',{name:/Exportar ficha e histórico/}).waitFor({timeout:10000});
   await app.getByText('Backup com fotos (cifrado)',{exact:true}).click();
   await app.getByLabel('Senha exclusiva do arquivo').fill('qa-only-backup-passphrase');
+  await app.getByLabel('Confirmar senha para exportação').fill('qa-only-backup-passphrase');
   const downloadPromise=app.waitForEvent('download');
   await app.getByRole('button',{name:'Exportar backup completo'}).click();
   const backup=await downloadPromise;
@@ -412,7 +413,7 @@ try {
     await dialog.getByRole('button',{name:'Adicionar exercício',exact:true}).click();
   }
   await addCatalog('desenvolvimento máquina','desenvolvimento-maquina');
-  await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de Desenvolvimento.*máquina/i}).last().click();
   let stage=app.getByTestId('visual-stage').last();
   const activeGif=stage.getByTestId('gym-gif-stage').locator('img[alt^="Demonstração de "]');
   await activeGif.waitFor({timeout:25000});
@@ -426,7 +427,7 @@ try {
   await logged.setOffline(true);
   try{
     await app.reload({waitUntil:'domcontentloaded'});
-    await app.getByRole('button',{name:/Abrir execução de Desenvolvimento.*máquina/i}).last().click({timeout:20000});
+    await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de Desenvolvimento.*máquina/i}).last().click({timeout:20000});
     stage=app.getByTestId('visual-stage').last();
     await stage.locator('[data-testid="gym-gif-stage"][data-ready="true"]').waitFor({timeout:20000});
     await stage.getByRole('button',{name:'Passo a passo',exact:true}).click();
@@ -435,7 +436,7 @@ try {
     await snapshot(app,'21b-fotos-apos-reload-offline');
   }finally{await logged.setOffline(false);}
   await addCatalog('burpee','burpee');
-  await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de Burpee/i}).last().click();
   stage=app.getByTestId('visual-stage').last();
   // Local frames replace expensive on-device GIF decoding when the source is known.
   await stage.getByRole('button',{name:'Quadros ilustrados',exact:true}).click();
@@ -452,7 +453,7 @@ try {
   assert.equal(await burpeePair.getAttribute('data-frame'),'1');
   await snapshot(app,'22-posicoes-ilustradas-desktop');
   await app.setViewportSize({width:390,height:844});
-  await app.getByRole('button',{name:/Abrir execução de Burpee/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de Burpee/i}).last().click();
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).waitFor();
   await app.getByTestId('gym-gif-stage').last().locator('img[alt^="Demonstração de "]').waitFor({timeout:25000});
   await app.waitForFunction(()=>Array.from(document.querySelectorAll('[data-testid="gym-gif-stage"] img')).some(i=>i.complete&&i.naturalWidth>0),{},{timeout:25000});
@@ -461,7 +462,7 @@ try {
   assert.ok((await app.locator('body').evaluate(el=>el.scrollWidth))<=392);
   // Exact neutral-grip H-bar external demonstration; never substitute.
   await addCatalog('Rosca Scott barra H','rosca-scott-barra-h');
-  await app.getByRole('button',{name:/Abrir execução de Rosca Scott.*barra H/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de Rosca Scott.*barra H/i}).last().click();
   const scott=app.getByTestId('visual-stage').last();
   const scottFrames=scott.getByTestId('photo-stage');
   await scottFrames.waitFor();
@@ -476,7 +477,7 @@ try {
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   // Correct three position shoulder mobility with a real dowel, not a cable or dumbbell.
   await addCatalog('Mobilidade de ombro com bastão','mobilidade-ombro-bastao');
-  await app.getByRole('button',{name:/Abrir execução de Mobilidade de ombro com bastão/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de Mobilidade de ombro com bastão/i}).last().click();
   const dowel=app.getByTestId('visual-stage').last();
   await dowel.getByTestId('photo-stage').waitFor();
   assert.equal(await dowel.getByTestId('photo-stage').getAttribute('data-total-frames'),'3');
@@ -488,7 +489,7 @@ try {
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   // New GIF/photo crosswalk and local poster, available independent of remote GIF requests.
   await addCatalog('Barbell Drag Curl','gymgif:biceps/barbell-drag-curl');
-  await app.getByRole('button',{name:/Abrir execução de .*rosca/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execução de .*rosca/i}).last().click();
   const newPair=app.getByTestId('visual-stage').last();
   await newPair.getByRole('button',{name:'Passo a passo',exact:true}).click();
   await newPair.getByTestId('photo-stage').locator('img').first().waitFor();
@@ -496,7 +497,7 @@ try {
   await app.getByRole('button',{name:'Fechar detalhes do exercício'}).click();
   // V18: real browser must display two SAME-exercise local positions, not photos from a surrogate.
   await addCatalog('Cable Curl','gymgif:biceps/cable-curl');
-  await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execu/i}).last().click();
   const illustrated=app.getByTestId('visual-stage').last();
   await illustrated.getByRole('group').first().getByRole('button').nth(1).click();
   const two=illustrated.getByTestId('photo-stage');
@@ -522,7 +523,7 @@ try {
   await logged.setOffline(true);
   try{
     await app.reload({waitUntil:'domcontentloaded'});
-    await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+    await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execu/i}).last().click();
     const offlineStage=app.getByTestId('visual-stage').last();
     await offlineStage.getByRole('button',{name:'Quadros ilustrados'}).click();
     await offlineStage.getByTestId('photo-stage').waitFor();
@@ -534,7 +535,7 @@ try {
 
   // V18: a low-motion hold has ONE high-resolution frame, not two invented poses.
   await addCatalog('Front Lever','gymgif:abs/front-lever');
-  await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execu/i}).last().click();
   const held=app.getByTestId('visual-stage').last();
   await held.getByRole('group').first().getByRole('button').nth(1).click();
   const still=held.getByTestId('photo-stage');
@@ -547,7 +548,7 @@ try {
 
   // A dynamic movement with insufficient distinct source frames is NOT an isometric hold.
   await addCatalog('Skin the Cat','gymgif:upper-back/skin-the-cat');
-  await app.getByRole('button',{name:/Abrir execu/i}).last().click();
+  await app.getByRole('button',{name:/(?:Abrir|Ver —|Em foco —) execu/i}).last().click();
   const dynamicStill=app.getByTestId('visual-stage').last();
   await dynamicStill.getByRole('group').first().getByRole('button').nth(1).click();
   const oneFrame=dynamicStill.getByTestId('photo-stage');

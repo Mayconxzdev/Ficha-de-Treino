@@ -11,7 +11,7 @@ export function getExerciseProgress(
   exercise: WorkoutExercise
 ): ExerciseProgress {
   const existing = progressMap[exercise.id];
-  const setsCount = Math.max(1, exercise.sets);
+  const setsCount = Math.min(30, Math.max(1, Math.trunc(Number(exercise.sets) || 1)));
 
   if (!existing) {
     return {
@@ -77,6 +77,17 @@ export function updateExerciseWeight(
   };
 }
 
+const PRESERVED_LOAD_METRIC_KEYS = new Set(['assistanceKg', 'resistanceLevel', 'band', 'load']);
+
+function carryLoadMetrics(metrics?: Record<string, string>): Record<string, string> | undefined {
+  if (!metrics) return undefined;
+  const kept: Record<string, string> = {};
+  for (const [k, v] of Object.entries(metrics)) {
+    if (PRESERVED_LOAD_METRIC_KEYS.has(k) && v) kept[k] = v;
+  }
+  return Object.keys(kept).length ? kept : undefined;
+}
+
 export function resetSplitProgress(
   progressMap: ProgressMap,
   split: WorkoutSplit
@@ -86,8 +97,30 @@ export function resetSplitProgress(
     const current = getExerciseProgress(progressMap, ex);
     next[ex.id] = {
       ...current,
-      completedSets: Array.from({ length: Math.max(1, ex.sets) }, () => false),
-      setEntries: getSetEntries(current,ex).map(entry=>({...entry,completed:false,metrics:undefined,actualReps:'',durationSeconds:'',speedKmh:'',distanceKm:'',actualRounds:'',rir:'',sideEntries:undefined,rpe:'',notes:'',segments:[]})),
+      completedSets: Array.from({ length: Math.min(30, Math.max(1, Math.trunc(Number(ex.sets) || 1))) }, () => false),
+      setEntries: getSetEntries(current,ex).map(entry=>({
+        ...entry,
+        completed:false,
+        metrics:carryLoadMetrics(entry.metrics),
+        actualReps:'',
+        durationSeconds:'',
+        speedKmh:'',
+        distanceKm:'',
+        actualRounds:'',
+        rir:'',
+        sideEntries:undefined,
+        rpe:'',
+        notes:'',
+        segments:(entry.segments??[]).map(seg=>({
+          ...seg,
+          completed:false,
+          actualReps:'',
+          durationSeconds:'',
+          rpe:'',
+          notes:'',
+          metrics:carryLoadMetrics(seg.metrics),
+        })),
+      })),
     };
   }
   return next;

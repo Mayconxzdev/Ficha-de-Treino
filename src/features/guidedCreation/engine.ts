@@ -33,12 +33,12 @@ const gym:Pool={
  core:['dead-bug','abdominal-supra','prancha-isometrica']
 };
 const dumbbells:Pool={
- chest:['flexao-bracos','gymgif:pectorals/dumbbell-fly'],
- back:['gymgif:upper-back/dumbbell-bent-over-row'],
- shoulders:['gymgif:delts/dumbbell-standing-overhead-press','elevacao-lateral'],
- biceps:['rosca-alternada','rosca-concentrada'],
+ chest:['supino-reto-halteres','supino-inclinado-halteres','crucifixo-halteres','flexao-bracos'],
+ back:['remada-serrote','gymgif:upper-back/dumbbell-bent-over-row'],
+ shoulders:['desenvolvimento-halteres','desenvolvimento-arnold','elevacao-lateral','elevacao-frontal'],
+ biceps:['rosca-alternada','rosca-martelo','rosca-inclinada','rosca-concentrada'],
  triceps:['triceps-frances','triceps-coice'],
- quads:['afundo-passada','agachamento-sumo','gymgif:quads/split-squats'],
+ quads:['agachamento-bulgaro','afundo-passada','agachamento-sumo','subida-banco'],
  hamstrings:['gymgif:glutes/dumbbell-romanian-deadlift','gymgif:glutes/dumbbell-deadlift'],
  glutes:['gymgif:glutes/low-glute-bridge-on-floor','gluteo-quatro-apoios'],
  calves:['gymgif:calves/bodyweight-standing-calf-raise','gymgif:calves/dumbbell-standing-calf-raise'],
@@ -49,12 +49,12 @@ const home:Pool={
  back:['gymgif:upper-back/elbow-lift-reverse-push-up','gymgif:upper-back/bodyweight-standing-row-with-towel'],
  shoulders:['gymgif:glutes/pike-to-cobra-push-up'],
  biceps:['gymgif:upper-back/bodyweight-standing-row-with-towel'],
- triceps:['gymgif:triceps/close-grip-push-up','gymgif:triceps/bench-dip-on-floor'],
+ triceps:['triceps-banco','gymgif:triceps/close-grip-push-up','gymgif:triceps/bench-dip-on-floor'],
  quads:['gymgif:quads/split-squats','agachamento-sumo'],
  hamstrings:['gymgif:glutes/low-glute-bridge-on-floor'],
  glutes:['gluteo-quatro-apoios','gymgif:glutes/low-glute-bridge-on-floor'],
  calves:['gymgif:calves/bodyweight-standing-calf-raise'],
- core:['dead-bug','abdominal-supra','prancha-isometrica']
+ core:['dead-bug','abdominal-canoa','prancha-lateral','abdominal-bicicleta','abdominal-supra','prancha-isometrica']
 };
 const pools:Record<Place,Pool>={gym,dumbbells,home};
 const full:Group[]=['quads','chest','back','hamstrings','shoulders','glutes','core'];

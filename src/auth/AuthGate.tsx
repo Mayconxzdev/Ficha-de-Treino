@@ -4,7 +4,6 @@ import { ShieldCheck, Cloud, LoaderCircle, AlertCircle } from 'lucide-react';
 import { supabase } from '../cloud/supabase';
 import {isLocallyDeleted,deletedAccountKey,clearDeletedAccountStorage} from '../cloud/scopedStorage';
 import { readShareHash } from '../cloud/sharing';
-import { parseShareHash } from '../utils/shareLink';
 import {InstallApp} from '../pwa/InstallApp';
 import {readAssessmentHash} from '../../supabase/functions/_shared/assessmentProfile';
 import {readTrainerOfferHash} from '../trainer/trainerApi';
@@ -30,7 +29,7 @@ export default function AuthGate() {
     if(current)return current;
     try {const pending=window.sessionStorage.getItem('ficha_pending_coach_link');return pending?readShareHash(`#coach=${pending}`):null;}catch{return null;}
   });
-  const [legacyShare,setLegacyShare]=useState(()=>parseShareHash(window.location.hash));
+  const [legacyHash,setLegacyHash]=useState(()=>window.location.hash.startsWith('#ficha=')?window.location.hash:'');
   const [trainerOffer,setTrainerOffer]=useState(()=>{
     const current=readTrainerOfferHash(window.location.hash);if(current)return current;
     try{const stored=window.sessionStorage.getItem('ficha_pending_trainer_offer');return stored&&/^[a-f0-9]{64}$/.test(stored)?stored:null;}catch{return null;}
@@ -39,10 +38,10 @@ export default function AuthGate() {
     const onHash=()=>{
       setAssessment(readAssessmentHash(window.location.hash));
       const hash=window.location.hash;
-      const share=readShareHash(hash),offer=readTrainerOfferHash(hash),legacy=parseShareHash(hash);
+      const share=readShareHash(hash),offer=readTrainerOfferHash(hash),legacy=hash.startsWith('#ficha=')?hash:'';
       // Clear old capability screens when explicitly navigating to another link.
       if(share||offer||legacy||readAssessmentHash(hash)||hash===''||hash==='#treino'){
-        setShareLink(share);setTrainerOffer(offer);setLegacyShare(legacy);
+        setShareLink(share);setTrainerOffer(offer);setLegacyHash(legacy);
       }
 
     };
@@ -52,7 +51,7 @@ export default function AuthGate() {
   const exitShared=()=>{
     try{window.sessionStorage.removeItem('ficha_pending_coach_link');window.sessionStorage.removeItem('ficha_pending_trainer_offer');}catch{}
     window.history.replaceState(null,'',window.location.pathname+window.location.search);
-    setShareLink(null);setLegacyShare(null);setTrainerOffer(null);setAssessment(null);
+    setShareLink(null);setLegacyHash('');setTrainerOffer(null);setAssessment(null);
   };
 
   useEffect(() => {
@@ -121,7 +120,7 @@ export default function AuthGate() {
   if(assessment)return <LazyScreen><AssessmentPage key={assessment} token={assessment} onExit={exitShared}/></LazyScreen>;
   if(trainerOffer)return <LazyScreen><TrainerOfferPage key={trainerOffer+'-'+(user?.id||'guest')} token={trainerOffer} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/></LazyScreen>;
   if(shareLink)return <LazyScreen><SharedAccessPage key={`${shareLink.mode}-${shareLink.token}-${user?.id||'guest'}`} token={shareLink.token} mode={shareLink.mode} user={user} onSignIn={()=>void signInGoogle()} onExit={exitShared}/></LazyScreen>;
-  if(legacyShare)return <LazyScreen><LegacySharePage plan={legacyShare.plan} onExit={exitShared}/></LazyScreen>;
+  if(legacyHash)return <LazyScreen><LegacySharePage hash={legacyHash} onExit={exitShared}/></LazyScreen>;
   if (phase === 'conectado' && user) return <LazyScreen><App key={user.id} userId={user.id} userEmail={user.email ?? ''} /></LazyScreen>;
 
   return <main className="min-h-dvh bg-white dark:bg-[#0A0A0A] flex items-center justify-center px-5 py-12 text-[#171717] dark:text-[#FAFAFA]">

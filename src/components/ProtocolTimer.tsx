@@ -4,6 +4,7 @@ import type {WorkoutExercise} from '../types/workout';
 import {getPrescription,durationLabel} from '../utils/trainingPrescription';
 import {intervalPosition,intervalSchedule} from '../utils/intervalSchedule';
 import {formatRestTime} from '../utils/workoutLogic';
+import {playTimerTone,triggerHaptic,unlockAudio} from '../pwa/gymRuntime';
 
 interface ProtocolTimerProps {
   exercise: WorkoutExercise;
@@ -38,6 +39,19 @@ export function ProtocolTimer({exercise,completedRounds,onCompleteRound}:Protoco
   if(!phases.length)return null;
 
   const pos=intervalPosition(phases,elapsed),phase=phases[pos.index],done=!phase;
+  const prevPhaseIdx=useRef<number|null>(null);
+  const prevRemain=useRef<number|null>(null);
+  useEffect(()=>{
+    if(!running){prevPhaseIdx.current=pos.index;prevRemain.current=pos.remaining;return;}
+    if(prevPhaseIdx.current!==null&&prevPhaseIdx.current!==pos.index){
+      if(done){playTimerTone('rest_end');triggerHaptic('done');}
+      else if(phase?.kind==='work'){playTimerTone('work_start');triggerHaptic('phase');}
+      else{playTimerTone('recovery_start');triggerHaptic('phase');}
+    }else if(prevRemain.current!==pos.remaining&&pos.remaining>=1&&pos.remaining<=3){
+      playTimerTone('tick');
+    }
+    prevPhaseIdx.current=pos.index;prevRemain.current=pos.remaining;
+  },[running,pos.index,pos.remaining,done,phase?.kind]);
   const phaseStart=phases.slice(0,pos.index).reduce((s,x)=>s+x.seconds,0);
   const phaseEnd=phase?phaseStart+phase.seconds:total;
   const protocolTitle=p.protocol==='tabata'?'Tabata':p.protocol==='hiit'?'HIIT':p.protocol==='emom'?'EMOM':p.protocol==='amrap'?'AMRAP':'Intervalado';
@@ -51,6 +65,7 @@ export function ProtocolTimer({exercise,completedRounds,onCompleteRound}:Protoco
   ].filter(Boolean).join(' · ');
 
   const start=()=>{
+    unlockAudio();
     window.dispatchEvent(new CustomEvent('tf-protocol-start',{detail:id.current}));
     base.current=done?0:elapsed;anchor.current=Date.now();setElapsed(base.current);setStarted(true);setRunning(true);
   };

@@ -33,6 +33,8 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
   const saving = useRef(false);
   const hydrating = useRef(false);
   const loadingUser = useRef<string | null>(null);
+  const retryAttempts = useRef(0);
+  const autoRetryTimer = useRef<number | null>(null);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
   const cloudMarkKey=(uid:string)=>`ficha_cloud_saved_fingerprint_${uid}`;
@@ -188,12 +190,26 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
       if (!isCurrent(uid)) return;
       if (result.error) throw result.error;
       if (!result.data) {
-        // Lost update from another device. Do not silently clobber it.
-        setMessage('Outro dispositivo alterou os dados. Recarregue para comparar as duas versões.');
-        setStatus('erro');
+        // Lost update from another device/tab. Fetch latest remote immediately so the user can merge.
+        const latest = await supabase.from('treino_diary').select('revision,diary').eq('user_id', uid).maybeSingle();
+        if (!isCurrent(uid)) return;
+        if (!latest.error && latest.data && isDiaryDocument(latest.data.diary)) {
+          remoteRevision.current = Number(latest.data.revision);
+          setRemoteConflict(latest.data.diary as DiaryDocument);
+          setMessage('Outro dispositivo ou seu personal alterou os dados. Compare e escolha como mesclar.');
+          setStatus('conflito');
+        } else {
+          setMessage('Outro dispositivo alterou os dados. Recarregue para comparar as duas versões.');
+          setStatus('erro');
+        }
         return;
       }
       remoteRevision.current = Number(result.data.revision);
+      retryAttempts.current = 0;
+      if (autoRetryTimer.current !== null) {
+        window.clearTimeout(autoRetryTimer.current);
+        autoRetryTimer.current = null;
+      }
       lastSynced.current = payload;
       markSaved(uid,doc);
       setLastSync(new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}));
@@ -201,20 +217,34 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
       setStatus('sincronizado');
     } catch (e) {
       if (!isCurrent(uid)) return;
-      setMessage(navigator.onLine ? (e instanceof Error ? e.message : 'Falha na sincronização. Seus dados locais permanecem salvos.') : 'Treino armazenado localmente. Sincronização pendente até voltar a internet.');
-      setStatus(navigator.onLine ? 'erro' : 'offline');
+      if (!navigator.onLine) {
+        setMessage('Treino armazenado localmente. Sincronização pendente até voltar a internet.');
+        setStatus('offline');
+      } else {
+        setMessage(e instanceof Error ? e.message : 'Falha na sincronização. Seus dados locais permanecem salvos.');
+        setStatus('erro');
+        if (retryAttempts.current < 3) {
+          const delayMs = [5000, 15000, 30000][retryAttempts.current] ?? 30000;
+          retryAttempts.current += 1;
+          if (autoRetryTimer.current !== null) window.clearTimeout(autoRetryTimer.current);
+          autoRetryTimer.current = window.setTimeout(() => {
+            autoRetryTimer.current = null;
+            if (isCurrent(uid) && navigator.onLine && statusRef.current === 'erro') void loadCloud(uid);
+          }, delayMs);
+        }
+      }
     } finally {
       saving.current = false;
-      if (isCurrent(uid) && lastSynced.current !== stableStringify(latestDoc.current)) {
+      if (isCurrent(uid) && statusRef.current === 'sincronizado' && lastSynced.current !== stableStringify(latestDoc.current)) {
         window.setTimeout(() => { if (isCurrent(uid)) void persist(latestDoc.current); }, 1500);
       }
     }
-  }, [isCurrent]);
+  }, [isCurrent, loadCloud]);
 
   useEffect(() => {
     if (disabled || !supabase || !userId.current || hydrating.current || status !== 'sincronizado') return;
     if (serializedDiary === lastSynced.current) return;
-    const timer = window.setTimeout(() => void persist(latestDoc.current), 1250);
+    const timer = window.setTimeout(() => void persist(latestDoc.current), 700);
     return () => window.clearTimeout(timer);
   }, [serializedDiary, status, disabled, persist]);
 
@@ -244,26 +274,45 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
     const onOnline=() => { if (statusRef.current === 'erro' || statusRef.current === 'offline') void retry(); };
     const onOffline=() => {if (statusRef.current !== 'conflito') {setStatus('offline');setMessage('Sem internet: confira o estado do armazenamento local. A nuvem será sincronizada após reconectar.');}};
     const onVisibility=()=>{
-      if(document.visibilityState!=='visible'||!navigator.onLine||disabledRef.current)return;
+      if(document.visibilityState==='hidden'){
+        if(!disabledRef.current&&!hydrating.current&&statusRef.current==='sincronizado'&&serializedRef.current!==lastSynced.current){
+          void persist(latestDoc.current);
+        }
+        return;
+      }
+      if(!navigator.onLine||disabledRef.current)return;
+      if(statusRef.current==='erro'&&!saving.current&&!loadingUser.current){void retry();return;}
       if(statusRef.current!=='sincronizado'||saving.current||loadingUser.current)return;
-      if(serializedRef.current!==lastSynced.current)return;
+      if(serializedRef.current!==lastSynced.current){void persist(latestDoc.current);return;}
       const now=Date.now();
       if(now-lastVisibilityRefresh.current<15000)return;
       lastVisibilityRefresh.current=now;
       if(userId.current)void loadCloud(userId.current);
     };
+    const onPageHide=()=>{
+      if(!disabledRef.current&&!hydrating.current&&statusRef.current==='sincronizado'&&serializedRef.current!==lastSynced.current){
+        void persist(latestDoc.current);
+      }
+    };
     let snapshotKey='';
-    try{snapshotKey=userStorageKey(expectedUserId,'ficha_diary_snapshot_v10');}catch{}
+    let fingerprintKey='';
+    try{snapshotKey=userStorageKey(expectedUserId,'ficha_diary_snapshot_v10');fingerprintKey=cloudMarkKey(expectedUserId);}catch{}
     const onStorage=(event:StorageEvent)=>{
-      if(!snapshotKey||event.key!==snapshotKey||!event.newValue||disabledRef.current||saving.current||hydrating.current)return;
+      if(disabledRef.current||saving.current||hydrating.current)return;
+      if(fingerprintKey&&event.key===fingerprintKey&&wasLastCloudVersion(expectedUserId,latestDoc.current)){
+        lastSynced.current=serializedRef.current;
+        return;
+      }
+      if(!snapshotKey||event.key!==snapshotKey||!event.newValue)return;
       try{
-        const parsed=JSON.parse(event.newValue) as {diary?:unknown;pending?:boolean}|null;
+        const parsed=JSON.parse(event.newValue) as {diary?:unknown}|null;
         if(!parsed||!isDiaryDocument(parsed.diary))return;
         const incoming=stableStringify(parsed.diary);
         if(incoming===serializedRef.current)return;
+        const alreadyCloudSaved=wasLastCloudVersion(expectedUserId,parsed.diary);
         if(serializedRef.current===lastSynced.current){
           latestApply.current(parsed.diary);
-          if(!parsed.pending){lastSynced.current=incoming;}
+          if(alreadyCloudSaved){lastSynced.current=incoming;}
         }
         if(navigator.onLine&&userId.current&&!loadingUser.current){
           void loadCloud(userId.current);
@@ -273,14 +322,20 @@ export function useCloudDiary(diary: DiaryDocument, onApply: (doc: DiaryDocument
     window.addEventListener('online',onOnline);
     window.addEventListener('offline',onOffline);
     window.addEventListener('storage',onStorage);
+    window.addEventListener('pagehide',onPageHide);
     document.addEventListener('visibilitychange',onVisibility);
     return () => {
+      if (autoRetryTimer.current !== null) {
+        window.clearTimeout(autoRetryTimer.current);
+        autoRetryTimer.current = null;
+      }
       window.removeEventListener('online',onOnline);
       window.removeEventListener('offline',onOffline);
       window.removeEventListener('storage',onStorage);
+      window.removeEventListener('pagehide',onPageHide);
       document.removeEventListener('visibilitychange',onVisibility);
     };
-  }, [expectedUserId, loadCloud]);
+  }, [expectedUserId, loadCloud, persist]);
   const logout = async () => {
     if (!supabase) return;
     try {

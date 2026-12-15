@@ -80,4 +80,21 @@ test('parseShareHash rejects empty or malformed hashes gracefully', () => {
   assert.equal(parseShareHash('#treino'), null);
   assert.equal(parseShareHash('#ficha=not-valid-base64!!!'), null);
   assert.equal(decodeSharedPlan(''), null);
+  assert.equal(decodeSharedPlan('A'.repeat(70000)), null);
+});
+
+test('decodeSharedPlan clamps extreme sets/restSeconds and rejects oversized or invalid shapes', () => {
+  const payload = {
+    v: 1,
+    id: '../../bad id!',
+    st: 'Aluno',
+    pt: 'Plano',
+    sp: [{ i: 's1', c: 'A', t: 'Treino A', f: 'Peito', e: [{ i: 'e1', n: 'Supino', s: 99999999, r: '10', rs: 999999 }] }],
+  };
+  const token = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const decoded = decodeSharedPlan(token);
+  assert.ok(decoded);
+  assert.equal(decoded.id, 'badid');
+  assert.equal(decoded.splits[0].exercises[0].sets, 30);
+  assert.equal(decoded.splits[0].exercises[0].restSeconds, 36000);
 });

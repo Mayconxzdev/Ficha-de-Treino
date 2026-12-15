@@ -1,6 +1,7 @@
 import { HistoricalMetricRows } from './HistoricalMetricRows';
 import { hasCompletedStage } from '../utils/metricHistory';
 import { ExerciseEvolution } from './ExerciseEvolution';
+import { StoredLoadRecoveryPanel } from './StoredLoadRecoveryPanel';
 import {ArchivedPlanLibrary} from './ArchivedPlanLibrary';
 import {measurementTrends} from '../utils/measurementTrends';
 import {summarizeTrainingCycle} from '../utils/planLifecycle';
@@ -31,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import { InstallApp } from '../pwa/InstallApp';
+import {requestBrowserStoragePersistence,type PersistenceResult} from '../pwa/storagePersistence';
 import type { CloudDiary } from '../hooks/useCloudDiary';
 import { supabase } from '../cloud/supabase';
 import { BODY_PHOTO_BUCKET, bodyPhotoPath, compressBodyPhoto, validateBodyPhoto } from '../utils/measurePhotos';
@@ -69,6 +71,8 @@ interface Props {
   onThemeChange: (mode: ThemeMode) => void;
   chimeEnabled: boolean;
   onChimeChange: (enabled: boolean) => void;
+  wakeLockEnabled?: boolean;
+  onWakeLockChange?: (enabled: boolean) => void;
 }
 
 type Section = 'menu' | 'evolucao' | 'medidas' | 'ficha' | 'backup' | 'instalar' | 'preferencias';
@@ -161,8 +165,11 @@ export function DiaryModal({
   onThemeChange,
   chimeEnabled,
   onChimeChange,
+  wakeLockEnabled = false,
+  onWakeLockChange,
 }: Props) {
   const [section, setSection] = useState<Section>('menu');
+  const [storagePersistence,setStoragePersistence]=useState<PersistenceResult|'unknown'>('unknown');
   const [date, setDate] = useState(localDate());
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState('');
@@ -299,7 +306,12 @@ export function DiaryModal({
     try {
       if (file.size > 15_000_000) throw new Error('Backup excede 15 MB.');
       const parsed = parseDiaryBackup(await file.text());
-      const foreign = parsed.measurements.some((m) => m.photoPaths?.some((path) => !path.startsWith(`${userId}/`)));
+      const foreign = parsed.measurements.some((m) =>
+        m.photoPaths !== undefined && (
+          !Array.isArray(m.photoPaths) ||
+          m.photoPaths.some((path) => typeof path !== 'string' || !path.startsWith(`${userId}/`) || path.includes('..') || path.includes('\\'))
+        )
+      );
       if (foreign) {
         setMessage('Este arquivo contém fotos de outra conta. Use o backup completo protegido por senha para restaurar as imagens.');
         return;
@@ -485,6 +497,7 @@ export function DiaryModal({
               )}
 
               <ExerciseEvolution sessions={diary.sessions} />
+              <StoredLoadRecoveryPanel diary={diary} userId={userId} onRestore={onRestore} />
 
               {entries.length === 0 ? (
                 <p className="text-sm text-neutral-500 dark:text-neutral-400 py-8 text-center">
@@ -629,15 +642,15 @@ export function DiaryModal({
                 {trends.map(t=><div key={t.key} className="rounded-lg bg-neutral-50 dark:bg-[#202020] p-3">
                   <p className="text-xs font-semibold">{t.label}</p>
                   <p className="text-base font-bold tabular-nums">{t.delta>0?'+':''}{t.delta.toLocaleString('pt-BR')} {t.unit}</p>
-                  <p className="text-xs text-neutral-500">{t.from.toLocaleString('pt-BR')} → {t.to.toLocaleString('pt-BR')} {t.unit}</p>
-                  <p className="text-[11px] text-neutral-500">{t.fromDate.split('-').reverse().join('/')} até {t.toDate.split('-').reverse().join('/')}</p>
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400">{t.from.toLocaleString('pt-BR')} → {t.to.toLocaleString('pt-BR')} {t.unit}</p>
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-400">{t.fromDate.split('-').reverse().join('/')} até {t.toDate.split('-').reverse().join('/')}</p>
                 </div>)}
                 </div>
-                <p className="text-xs text-neutral-500">Variação numérica, não uma classificação de saúde ou composição corporal. Compare medidas feitas em condições parecidas.</p>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">Variação numérica, não uma classificação de saúde ou composição corporal. Compare medidas feitas em condições parecidas.</p>
               </section>}
 
               {photoMeasurements.length>=2&&<details className="rounded-xl border border-neutral-200 dark:border-[#303030] p-3 space-y-3"><summary className="cursor-pointer text-sm font-semibold">Comparar fotos (duas datas)</summary><div className="mt-3 space-y-3">
-                <p className="text-xs text-neutral-500">Use iluminação e pose semelhantes. Fotos não medem gordura ou músculo com precisão.</p>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">Use iluminação e pose semelhantes. Fotos não medem gordura ou músculo com precisão.</p>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="text-xs font-medium">Antes
                     <select aria-label="Foto anterior" value={leftPhoto?.id??''} onChange={e=>setCompareLeft(e.target.value)} className={fieldClass+' mt-1'}>
@@ -651,12 +664,12 @@ export function DiaryModal({
                   </label>
                 </div>
                 {leftPhoto&&rightPhoto&&<div className="grid grid-cols-2 gap-2">
-                  <figure><MeasurementPhoto photoPath={leftPhoto.photoPaths![Math.min(compareLeftIndex,leftPhoto.photoPaths!.length-1)]} date={leftPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{leftPhoto.date.split('-').reverse().join('/')}</figcaption>
+                  <figure><MeasurementPhoto photoPath={leftPhoto.photoPaths![Math.min(compareLeftIndex,leftPhoto.photoPaths!.length-1)]} date={leftPhoto.date}/><figcaption className="text-xs text-neutral-600 dark:text-neutral-400 text-center mt-1">{leftPhoto.date.split('-').reverse().join('/')}</figcaption>
                     {leftPhoto.photoPaths!.length>1&&<label className="block mt-2 text-xs">Ângulo anterior<select aria-label="Posição da foto anterior" className={fieldClass+' mt-1'} value={Math.min(compareLeftIndex,leftPhoto.photoPaths!.length-1)} onChange={e=>setCompareLeftIndex(Number(e.target.value))}>{leftPhoto.photoPaths!.map((_,i)=><option key={i} value={i}>Foto {i+1}</option>)}</select></label>}</figure>
-                  <figure><MeasurementPhoto photoPath={rightPhoto.photoPaths![Math.min(compareRightIndex,rightPhoto.photoPaths!.length-1)]} date={rightPhoto.date}/><figcaption className="text-xs text-neutral-500 text-center mt-1">{rightPhoto.date.split('-').reverse().join('/')}</figcaption>
+                  <figure><MeasurementPhoto photoPath={rightPhoto.photoPaths![Math.min(compareRightIndex,rightPhoto.photoPaths!.length-1)]} date={rightPhoto.date}/><figcaption className="text-xs text-neutral-600 dark:text-neutral-400 text-center mt-1">{rightPhoto.date.split('-').reverse().join('/')}</figcaption>
                     {rightPhoto.photoPaths!.length>1&&<label className="block mt-2 text-xs">Ângulo posterior<select aria-label="Posição da foto posterior" className={fieldClass+' mt-1'} value={Math.min(compareRightIndex,rightPhoto.photoPaths!.length-1)} onChange={e=>setCompareRightIndex(Number(e.target.value))}>{rightPhoto.photoPaths!.map((_,i)=><option key={i} value={i}>Foto {i+1}</option>)}</select></label>}</figure>
                 </div>}
-                {leftPhoto&&rightPhoto&&leftPhoto.id===rightPhoto.id&&<p className="text-xs text-neutral-500">Escolha duas datas diferentes para comparar a mudança.</p>}
+                {leftPhoto&&rightPhoto&&leftPhoto.id===rightPhoto.id&&<p className="text-xs text-neutral-600 dark:text-neutral-400">Escolha duas datas diferentes para comparar a mudança.</p>}
               </div></details>}
 
               <form onSubmit={saveMeasurement} className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
@@ -843,7 +856,7 @@ export function DiaryModal({
 
               <div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] p-3 space-y-1">
                 <p className="text-xs font-semibold">Seu ciclo atual: {cycle.recordedWorkouts} treino(s) com séries registradas</p>
-                <p className="text-xs text-neutral-500">{cycle.advice}</p>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">{cycle.advice}</p>
               </div>
               {onCreatePlan&&<button type="button" onClick={onCreatePlan} className="w-full min-h-12 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-sm font-semibold hover:opacity-90">
                 Criar próxima ficha · guiada, modelo ou manual
@@ -958,6 +971,20 @@ export function DiaryModal({
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-start gap-1">
                   <LockKeyhole className="w-4 h-4 shrink-0" /> Seus dados são protegidos por autenticação e isolados por conta.
                 </p>
+              </div>
+
+              <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
+                <h3 className="font-semibold text-sm">Proteger o armazenamento deste aparelho</h3>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">O navegador pode remover dados locais quando falta espaço. Solicite armazenamento persistente para reduzir esse risco. Isso não substitui a sincronização nem o backup.</p>
+                <button type="button" onClick={()=>void requestBrowserStoragePersistence().then(setStoragePersistence)}
+                  className="min-h-11 w-full rounded-xl border border-neutral-200 dark:border-[#303030] text-xs font-semibold">
+                  Solicitar proteção local
+                </button>
+                {storagePersistence!=='unknown'&&<p role="status" className="text-xs text-neutral-600 dark:text-neutral-400">
+                  {storagePersistence==='granted'?'Proteção persistente concedida pelo navegador.':
+                    storagePersistence==='denied'?'O navegador não concedeu armazenamento persistente; mantenha backup e sincronização.':
+                    'Este navegador não oferece essa proteção; mantenha backup e sincronização.'}
+                </p>}
               </div>
 
               <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 space-y-3">
@@ -1079,6 +1106,31 @@ export function DiaryModal({
                   {chimeEnabled ? 'Ligado' : 'Mudo'}
                 </button>
               </div>
+
+              {onWakeLockChange && (
+                <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Manter tela ativa no treino</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                      Evita o bloqueio automático enquanto o aplicativo estiver aberto na academia.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={wakeLockEnabled}
+                    aria-label="Manter tela ativa no treino"
+                    onClick={() => onWakeLockChange(!wakeLockEnabled)}
+                    className={`min-h-9 min-w-[64px] px-3 rounded-xl text-xs font-semibold border transition-colors shrink-0 ${
+                      wakeLockEnabled
+                        ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                        : 'border-neutral-300 dark:border-[#3A3A3A] text-neutral-600 dark:text-neutral-400'
+                    }`}
+                  >
+                    {wakeLockEnabled ? 'Ativo' : 'Padrão'}
+                  </button>
+                </div>
+              )}
 
               {onOpenGlossary && (
                 <div className="rounded-xl border border-neutral-200 dark:border-[#303030] p-4 flex items-center justify-between gap-3">

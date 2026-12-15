@@ -33,5 +33,9 @@ test('Supabase data-only COPY contains Auth identities, all public tables, Stora
     await assert.rejects(assertCriticalBackupTables(file),/auth\.users/);
     await writeFile(file,text.replace('COPY treino_internal.site_diary','COPY public.other'));
     await assert.rejects(assertCriticalBackupTables(file),/treino_internal\.site_diary/);
+    for(const table of ['public.user_active_state','public.workout_sessions','public.body_measurements','public.archived_plans','public.trainer_templates','public.student_coach_links','treinoficha_private.account_deletions']){
+      await writeFile(file,text.replace('COPY '+table,'COPY public.other'));
+      await assert.rejects(assertCriticalBackupTables(file),e=>e.message.includes(table));
+    }
   }finally{await rm(dir,{recursive:true,force:true})}
 });

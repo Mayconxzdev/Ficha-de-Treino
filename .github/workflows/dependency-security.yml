@@ -1,5 +1,7 @@
 name: Dependências - auditoria de segurança
 on:
+  schedule:
+    - cron: '17 9 * * 1'
   push:
     branches: [main]
     paths:
@@ -11,13 +13,17 @@ on:
       - package.json
       - package-lock.json
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   production-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
       - run: npm ci --no-audit --no-fund
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=moderate

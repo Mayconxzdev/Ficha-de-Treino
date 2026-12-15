@@ -166,16 +166,21 @@ export function acceptPlan(existing: DiaryDocument | null, offered: WorkoutPlan)
   };
 }
 
+const optStr = (v: unknown, max: number) => v === undefined || (typeof v === 'string' && v.length <= max);
+const optStrArr = (v: unknown, maxItems: number, maxLen: number) =>
+  v === undefined || (Array.isArray(v) && v.length <= maxItems && v.every((x) => typeof x === 'string' && x.length <= maxLen));
+
 export function validateTrainerPlan(plan: unknown): plan is WorkoutPlan {
   if (!plan || typeof plan !== 'object') return false;
   const p=plan as Partial<WorkoutPlan>;
-  if(typeof p.id!=='string'||typeof p.studentName!=='string'||p.studentName.length>140||typeof p.planTitle!=='string'||p.planTitle.length>180||!Array.isArray(p.splits)||!p.splits.length||p.splits.length>80) return false;
+  if(typeof p.id!=='string'||!p.id||p.id.length>140||typeof p.studentName!=='string'||p.studentName.length>140||typeof p.planTitle!=='string'||p.planTitle.length>180||!optStr(p.goal,240)||!optStr(p.cycle,140)||!Array.isArray(p.splits)||!p.splits.length||p.splits.length>80) return false;
   const usedSplitIds=new Set<string>(),usedExerciseIds=new Set<string>();
   return p.splits.every((split: WorkoutSplit)=>{
-    if(!split||typeof split.id!=='string'||!split.id||usedSplitIds.has(split.id)||typeof split.code!=='string'||split.code.length>40||typeof split.title!=='string'||split.title.length>120||!Array.isArray(split.exercises)||split.exercises.length>250) return false;
+    if(!split||typeof split.id!=='string'||!split.id||split.id.length>140||usedSplitIds.has(split.id)||typeof split.code!=='string'||split.code.length>40||typeof split.title!=='string'||split.title.length>120||!optStr(split.focus,180)||!Array.isArray(split.exercises)||split.exercises.length>250) return false;
     usedSplitIds.add(split.id);
     return split.exercises.every((e:WorkoutExercise)=>{
-      if(!e||typeof e.id!=='string'||!e.id||usedExerciseIds.has(e.id)||typeof e.name!=='string'||!e.name.trim()||e.name.length>180||!Number.isInteger(e.sets)||e.sets<1||e.sets>30||typeof e.reps!=='string'||e.reps.length>100||!Number.isInteger(e.restSeconds)||e.restSeconds<0||e.restSeconds>36000||!validPrescription(e.prescription)) return false;
+      if(!e||typeof e.id!=='string'||!e.id||e.id.length>140||usedExerciseIds.has(e.id)||typeof e.name!=='string'||!e.name.trim()||e.name.length>180||!Number.isInteger(e.sets)||e.sets<1||e.sets>30||typeof e.reps!=='string'||e.reps.length>100||!Number.isInteger(e.restSeconds)||e.restSeconds<0||e.restSeconds>36000||!validPrescription(e.prescription)) return false;
+      if(!optStr(e.notes,1000)||!optStr(e.plainSubtitle,240)||!optStr(e.prescriptionLabel,120)||!optStr(e.restLabel,80)||!optStr(e.prescribedLoad,80)||!optStr(e.methodNotes,400)||!optStr(e.tip,500)||!optStrArr(e.setLabels,30,80)||!optStrArr(e.steps,30,500)||!optStrArr(e.imagePaths,10,300)) return false;
       usedExerciseIds.add(e.id);
       return true;
     });

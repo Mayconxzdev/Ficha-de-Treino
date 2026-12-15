@@ -1,6 +1,7 @@
 import {useCatalogReady} from './useCatalogReady';
 import { useMemo, useState } from 'react';
-import { Timer, Trash2, X, Pencil, ArrowUp, ArrowDown } from 'lucide-react';
+import { Calculator, Timer, Trash2, X, Pencil, ArrowUp, ArrowDown } from 'lucide-react';
+import { PlateCalculatorModal } from './PlateCalculatorModal';
 import type { ExerciseProgress, WorkoutExercise } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { buildPracticalGuide } from '../utils/exerciseInterpreter';
@@ -29,6 +30,7 @@ interface ExerciseDetailPanelProps {
 
 export function ExerciseDetailPanel({
   exercise,
+  progress,
   selectedIndex,
   totalExercises,
   onStartRest,
@@ -41,6 +43,7 @@ export function ExerciseDetailPanel({
   readOnly = false,
 }: ExerciseDetailPanelProps) {
   const [viewMode, setViewMode] = useState<'execution' | 'anatomy'>('execution');
+  const [plateCalcOpen, setPlateCalcOpen] = useState(false);
 
   useCatalogReady(exercise.templateId);
   const verifiedTemplate = resolveCatalogVisual(exercise);
@@ -61,6 +64,9 @@ export function ExerciseDetailPanel({
   const restDisplay = recoveryHeadline(exercise);
   const prescription=getPrescription(exercise);
   const isClusterSet = prescription.microRestSeconds!==undefined&&prescription.microRestSeconds>0&&['cluster','rest_pause','myoreps'].includes(prescription.method);
+  const showPlateCalc = !exercise.hideWeightInput && ['Barra', 'Barra W', 'Barra H', 'Barra T', 'Smith', 'Máquina'].includes(exercise.equipment ?? '');
+  const numericWeight = Number((progress.weightKg || progress.setEntries?.find((s) => s.loadKg)?.loadKg || '').replace(',', '.')) || 60;
+  const defaultBar = exercise.equipment === 'Barra W' || exercise.equipment === 'Barra H' ? 10 : exercise.equipment === 'Smith' || exercise.equipment === 'Máquina' ? 0 : 20;
 
   const practicalGuide = useMemo(() => buildPracticalGuide(exercise), [exercise]);
   const decodedTerms = useMemo(() => {
@@ -234,15 +240,39 @@ export function ExerciseDetailPanel({
             <p className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">{exercise.prescribedLoad}</p>
           </div>}
 
-          {viewMode==='execution'&&primaryLabel&&<div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3.5 py-2.5">
-            <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-              Alvo principal
-            </span>
-            <p className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
-              {primaryLabel || 'Não informado'}
-            </p>
+          {viewMode==='execution'&&primaryLabel&&<div className="rounded-xl bg-neutral-50 dark:bg-[#202020] border border-neutral-200 dark:border-[#303030] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                Alvo principal
+              </span>
+              <p className="mt-1 text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
+                {primaryLabel || 'Não informado'}
+              </p>
+            </div>
+            {showPlateCalc && (
+              <button
+                type="button"
+                onClick={() => setPlateCalcOpen(true)}
+                aria-label="Abrir calculadora de anilhas"
+                className="min-h-9 px-2.5 rounded-lg border border-neutral-200 dark:border-[#353535] bg-white dark:bg-[#171717] text-xs font-medium inline-flex items-center gap-1 hover:bg-neutral-100 dark:hover:bg-[#262626] shrink-0"
+              >
+                <Calculator className="w-3.5 h-3.5" /> Anilhas
+              </button>
+            )}
           </div>}
         </div>}
+        {!primaryLabel && showPlateCalc && viewMode === 'execution' && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setPlateCalcOpen(true)}
+              aria-label="Abrir calculadora de anilhas"
+              className="min-h-9 px-2.5 rounded-lg border border-neutral-200 dark:border-[#353535] bg-neutral-50 dark:bg-[#202020] text-xs font-medium inline-flex items-center gap-1 hover:bg-neutral-100 dark:hover:bg-[#262626]"
+            >
+              <Calculator className="w-3.5 h-3.5" /> Calcular anilhas
+            </button>
+          </div>
+        )}
 
         {/* Execution Steps */}
         {steps && steps.length > 0 ? (
@@ -345,6 +375,12 @@ export function ExerciseDetailPanel({
           )}
         </div>
       )}
+      <PlateCalculatorModal
+        isOpen={plateCalcOpen}
+        initialWeight={numericWeight}
+        defaultBarWeight={defaultBar}
+        onClose={() => setPlateCalcOpen(false)}
+      />
     </div>
   );
 }

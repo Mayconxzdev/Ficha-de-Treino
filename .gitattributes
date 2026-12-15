@@ -1,0 +1,3 @@
+# Preserve exact bytes for provenance/hash-pinned visual assets on Windows and Unix.
+public/demonstracoes/anatomical-v1/** -text
+public/demonstracoes/**/*.svg -text

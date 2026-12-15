@@ -19,10 +19,31 @@ async function request(url,{binary=false}={}){
   return {response,content:await response.text()};
 }
 
+// On every production release, wait until BOTH Netlify and the custom domain
+// serve the exact new version. An old healthy deployment is not a successful launch.
+if(process.env.TF_REQUIRE_V20==='true'){
+  for(const site of sites){
+    let ready=false;
+    for(let attempt=0;attempt<36;attempt++){
+      try{
+        const res=await fetch(site+'/?_release_check='+Date.now(),{
+          redirect:'follow',signal:AbortSignal.timeout(12000),
+          headers:{'Cache-Control':'no-cache'}
+        });
+        if(res.ok&&(await res.text()).includes('<meta name="meu-treino-release" content="v20-integridade-cargas" />')){ready=true;break;}
+      }catch{}
+      if(attempt<35)await new Promise(resolve=>setTimeout(resolve,20000));
+    }
+    assert.ok(ready,'V20 release marker not present: '+site);
+    console.log('[OK] V20 deployed and visible at '+site);
+  }
+}
+
 for(const site of sites){
   const {response,content:html}=await request(site+'/');
   assert.match(response.headers.get('content-type')??'',/text\/html/,'HTML content type');
   assert.match(html,/<title>.*Meu Treino.*<\/title>/i,'HTML application title');
+  if(process.env.TF_REQUIRE_V20==='true')assert.ok(html.includes('<meta name="meu-treino-release" content="v20-integridade-cargas" />'),'V20 marker was overwritten by an old deploy');
   assert.equal(response.headers.get('x-content-type-options'),'nosniff','MIME sniffing protection');
   assert.equal(response.headers.get('x-frame-options'),'DENY','Clickjacking protection');
   const entry=html.match(/\/(?:assets)\/index-[A-Za-z0-9_-]+\.js/)?.[0];

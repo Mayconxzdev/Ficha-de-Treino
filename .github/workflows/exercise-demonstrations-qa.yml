@@ -1,0 +1,58 @@
+name: Auditoria completa de demonstrações
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-all-exercise-demos
+  cancel-in-progress: false
+
+jobs:
+  demonstrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Dependências reproduzíveis
+        run: npm ci
+      - name: Chromium para verificação visual
+        run: npx playwright install --with-deps chromium
+      - name: Tipos e regressões da ficha e variações
+        run: |
+          npm run lint
+          npx tsx --test src/data/importedPdfDemonstration.test.ts src/data/defaultPlanDemonstration.test.ts src/data/exerciseVariationDemonstration.test.ts
+      - name: Iniciar servidor de QA sem autenticação nem dados reais
+        run: |
+          npx vite --host 127.0.0.1 --port 4179 --strictPort >/tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:4179/qa-catalog.html >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/qa-vite.log
+          exit 1
+      - name: Abrir demonstrações reais em 2.227 exercícios
+        run: npm run qa:browser-modes
+        env:
+          TF_QA_BASE: http://127.0.0.1:4179
+      - name: Forçar falha 3D e comprovar fallback fotográfico
+        run: node scripts/qa-browser-exercise-modes.mjs 1452
+        env:
+          TF_QA_BASE: http://127.0.0.1:4179
+          TF_QA_START: '1451'
+          TF_QA_DISABLE_WEBGL: '1'
+          TF_QA_REPORT_PATH: artifacts/qa-entire-catalog/dual-mode-3d-fallback.json
+      - name: Publicar relatório técnico (sem dados pessoais)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-demonstracoes-relatorio
+          path: artifacts/qa-entire-catalog/dual-mode-*.json
+          if-no-files-found: ignore
+          retention-days: 14

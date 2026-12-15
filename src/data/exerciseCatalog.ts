@@ -1,7 +1,9 @@
 import type { ExerciseTemplate } from '../types/workout';
 import { FREE_EXERCISE_DB_BASE } from './catalogSources';
+import { mediaUrl } from './mediaBase';
+import { normalizeText } from '../utils/textNormalization';
 import photoSourcePaths from './generated/photoSourcePaths.json';
-const PHOTO_LOCAL_ROOT='/demonstracoes/photo-v1/';
+const PHOTO_LOCAL_ROOT = mediaUrl('/demonstracoes/photo-v1/');
 const pinnedPhotoPaths=new Set<string>(photoSourcePaths);
 /** Three source directories have literally identical 0/1 photographs; do not claim two distinct steps. */
 export const SINGLE_CAPTURE_PHOTO_DIRS=new Set(['Brachialis-SMR','Reverse_Grip_Bent-Over_Rows','Standing_Hamstring_and_Calf_Stretch']);
@@ -842,7 +844,7 @@ const RAW_EXERCISE_CATALOG: Omit<ExerciseTemplate, 'gifPath'>[] = [
     id: 'abdominal-supra',
     name: 'Abdominal supra',
     englishName: 'Crunches',
-    aliases: ['abdominal', 'abdominal supra', 'abdominal solo', 'abdominal maquina', 'crunch'],
+    aliases: ['abdominal', 'abdominal supra', 'abdominal solo', 'abdominal maquina', 'abd supra curto', 'crunch'],
     equipment: 'Peso corporal',
     primaryMuscles: ['abdominals'],
     secondaryMuscles: [],
@@ -1827,14 +1829,6 @@ export function findCatalogExerciseById(id?: string): ExerciseTemplate | undefin
   return EXERCISE_CATALOG.find((item) => item.id === id) ?? cachedGymGifTemplate(id) ?? cachedExtendedCatalog().find((item)=>item.id===id);
 }
 
-function normalizeIdentityText(value: string): string {
-  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-}
-
-/**
- * Resolves the movement's anatomical identity (muscles and safe variant migration)
- * even when equipment lacks a matching visual photo/video. Never authorizes media.
- */
 export function resolveCatalogIdentity(
   exercise: Pick<import('../types/workout').WorkoutExercise, 'name'> & Partial<import('../types/workout').WorkoutExercise>
 ): ExerciseTemplate | undefined {
@@ -1843,10 +1837,10 @@ export function resolveCatalogIdentity(
   }
   const direct = findCatalogExerciseById(exercise.templateId) ?? savedExtendedExercise(exercise as import('../types/workout').WorkoutExercise);
   if (direct) return direct;
-  const cleanName = normalizeIdentityText(exercise.name);
+  const cleanName = normalizeText(exercise.name);
   if (!cleanName) return undefined;
   return EXERCISE_CATALOG.find(
-    (item) => normalizeIdentityText(item.name) === cleanName || item.aliases.some((a) => normalizeIdentityText(a) === cleanName)
+    (item) => normalizeText(item.name) === cleanName || item.aliases.some((a) => normalizeText(a) === cleanName)
   );
 }
 

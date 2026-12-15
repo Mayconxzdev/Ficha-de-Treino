@@ -4,37 +4,10 @@ import { ExerciseThumbnail } from './ExerciseThumbnail';
 import { gymGifUrl } from '../data/gymGifCatalog';
 import { getExerciseImageUrls } from '../data/exerciseCatalog';
 import {manualSchematicFrames} from '../data/manualIllustrations';
-import type { EquipmentType, ExerciseTemplate, MuscleGroup } from '../types/workout';
+import { EQUIPMENT_OPTIONS, MUSCLE_CHIPS } from '../data/taxonomies';
+import type { EquipmentType, ExerciseTemplate } from '../types/workout';
 import { MUSCLE_LABELS_PT } from '../types/workout';
 import { searchExerciseCatalog } from '../utils/catalogSearch';
-
-const MUSCLE_CHIPS: { id: string; label: string; muscles?: MuscleGroup[]; equipment?: EquipmentType }[] = [
-  { id: 'all', label: 'Todos' },
-  { id: 'chest', label: 'Peito', muscles: ['chest'] },
-  { id: 'back', label: 'Costas', muscles: ['lats', 'middle_back', 'lower_back', 'traps'] },
-  { id: 'shoulders', label: 'Ombros', muscles: ['shoulders'] },
-  { id: 'arms', label: 'Braços', muscles: ['biceps', 'triceps', 'forearms'] },
-  { id: 'legs', label: 'Pernas', muscles: ['quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'] },
-  { id: 'core', label: 'Abdômen', muscles: ['abdominals'] },
-  { id: 'cardio', label: 'Cardio', equipment: 'Cardio' },
-];
-
-const EQUIPMENT_OPTIONS: EquipmentType[] = [
-  'Barra',
-  'Halteres',
-  'Máquina',
-  'Polia',
-  'Smith',
-  'Barra W',
-  'Barra H',
-  'Barra T',
-  'Peso corporal',
-  'Kettlebell',
-  'Esteira',
-  'Cardio',
-  'Acessório',
-  'Bastão',
-];
 
 interface ExercisePickerProps {
   catalog: readonly ExerciseTemplate[];
@@ -46,6 +19,7 @@ interface ExercisePickerProps {
   autoFocus?: boolean;
   statusNote?: string;
   listClassName?: string;
+  initialChipId?: string;
 }
 
 export function ExercisePicker({
@@ -58,8 +32,9 @@ export function ExercisePicker({
   autoFocus = false,
   statusNote,
   listClassName = '',
+  initialChipId = 'all',
 }: ExercisePickerProps) {
-  const [chipId, setChipId] = useState('all');
+  const [chipId, setChipId] = useState(initialChipId);
   const [equipmentFilter, setEquipmentFilter] = useState<EquipmentType | ''>('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [visibleCount,setVisibleCount]=useState(48);

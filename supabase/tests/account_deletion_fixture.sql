@@ -11,9 +11,9 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth,storage to authenticated;
 grant execute on function auth.uid() to authenticated;
 create table public.treino_diary(user_id uuid primary key references auth.users(id) on delete cascade, diary jsonb);
-create table public.training_shares(id int primary key,owner_id uuid references auth.users(id) on delete cascade,invited_email text);
-create table public.trainer_plans(id int primary key,coach_id uuid references auth.users(id) on delete cascade,student_email text,student_name text,plan jsonb,updated_at timestamptz default now(),revision bigint default 0);
-create table public.trainer_plan_offers(id int primary key,coach_id uuid references auth.users(id) on delete cascade,plan_id int references public.trainer_plans(id) on delete cascade,recipient_email text);
+create table public.training_shares(id int primary key,owner_id uuid references auth.users(id) on delete cascade,invited_email text,revoked_at timestamptz);
+create table public.trainer_plans(id uuid primary key,coach_id uuid references auth.users(id) on delete cascade,student_email text,student_name text,plan jsonb,updated_at timestamptz default now(),revision bigint default 0);
+create table public.trainer_plan_offers(id int primary key,coach_id uuid references auth.users(id) on delete cascade,trainer_plan_id uuid references public.trainer_plans(id) on delete cascade,recipient_email text,created_at timestamptz not null default now(),expires_at timestamptz not null default (now()+interval '30 days'),revoked_at timestamptz);
 create table storage.objects(id int primary key,bucket_id text,name text,owner uuid,owner_id text);
 alter table public.treino_diary enable row level security;
 alter table public.training_shares enable row level security;
@@ -30,7 +30,7 @@ create policy own on storage.objects for all to authenticated using(split_part(n
 insert into auth.users values ('00000000-0000-4000-8000-000000000001','a@example.invalid'),('00000000-0000-4000-8000-000000000002','b@example.invalid');
 insert into auth.sessions values ('00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000002');
 insert into treino_diary values ('00000000-0000-4000-8000-000000000001','{"load":42}'),('00000000-0000-4000-8000-000000000002','{"load":17}');
-insert into training_shares values (1,'00000000-0000-4000-8000-000000000001',null),(2,'00000000-0000-4000-8000-000000000002','a@example.invalid'),(3,'00000000-0000-4000-8000-000000000002',null);
-insert into trainer_plans(id,coach_id,student_email,student_name,plan) values (1,'00000000-0000-4000-8000-000000000001',null,'Test','{}'),(2,'00000000-0000-4000-8000-000000000002','A@EXAMPLE.INVALID','A','{"studentName":"A","split":"A"}');
-insert into trainer_plan_offers values(1,'00000000-0000-4000-8000-000000000001',1,null),(2,'00000000-0000-4000-8000-000000000002',2,'a@example.invalid'),(3,'00000000-0000-4000-8000-000000000002',2,null);
+insert into training_shares(id,owner_id,invited_email) values (1,'00000000-0000-4000-8000-000000000001',null),(2,'00000000-0000-4000-8000-000000000002','a@example.invalid'),(3,'00000000-0000-4000-8000-000000000002',null);
+insert into trainer_plans(id,coach_id,student_email,student_name,plan) values ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',null,'Test','{}'),('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002','A@EXAMPLE.INVALID','A','{"studentName":"A","split":"A"}');
+insert into trainer_plan_offers(id,coach_id,trainer_plan_id,recipient_email) values(1,'00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',null),(2,'00000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','a@example.invalid'),(3,'00000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002',null);
 insert into storage.objects values (1,'body-progress-private','00000000-0000-4000-8000-000000000001/photo.jpg',null,null),(2,'body-photos','00000000-0000-4000-8000-000000000001/legacy.jpg',null,null),(3,'body-progress-private','00000000-0000-4000-8000-000000000002/photo.jpg','00000000-0000-4000-8000-000000000002',null);

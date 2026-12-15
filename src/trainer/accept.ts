@@ -18,6 +18,7 @@ export async function acceptTrainerOfferForUser(uid:string,token:string,authoriz
  const {data:{user},error:userError}=await supabase.auth.getUser();
  if(userError||user?.id!==uid)throw new Error('Conta inválida; entre com o Google do aluno.');
  const offer=await readTrainerOffer(token,true);
+ if(!offer.plan)throw new Error('A ficha não está disponível neste convite.');
  const [local,remote]=await Promise.all([
   loadLocalDiary(uid),supabase.from('treino_diary').select('diary,revision').eq('user_id',uid).maybeSingle()
  ]);

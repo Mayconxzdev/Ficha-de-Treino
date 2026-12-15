@@ -9,6 +9,7 @@ interface ImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApplyPlan: (plan: WorkoutPlan) => boolean;
+  initialText?: string;
 }
 
 const EXAMPLE_TEXT = `TREINO A - Peito, Ombros e Tríceps
@@ -28,8 +29,12 @@ export function ImportModal({
   isOpen,
   onClose,
   onApplyPlan,
+  initialText,
 }: ImportModalProps) {
-  const [rawText, setRawText] = useState('');
+  const [rawText, setRawText] = useState(initialText ?? '');
+  useEffect(() => {
+    if (isOpen && initialText && !rawText) setRawText(initialText);
+  }, [isOpen, initialText, rawText]);
   const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [isReadingPdf, setIsReadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,8 +74,38 @@ export function ImportModal({
     setError(null);
     setSelectedPdf(null);setReviewConfirmed(false);setOcrProgress('');setEmbeddedPlan(null);
 
+    const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+    if (isImage) {
+      const controller = new AbortController();
+      ocrAbort.current = controller;
+      setIsReadingPdf(true);
+      setOcrProgress('Preparando reconhecimento da imagem…');
+      try {
+        const { recognizeImageFile } = await import('../utils/ocrPdf');
+        const text = await recognizeImageFile(file, setOcrProgress, controller.signal);
+        if (controller.signal.aborted) return;
+        setFileName(file.name);
+        setReviewConfirmed(false);
+        setRawText(text);
+        setOcrProgress('Texto reconhecido da imagem. Confira exercícios, séries e cargas antes de aplicar.');
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          setError(e instanceof Error ? e.message : 'Não foi possível ler a imagem.');
+          setOcrProgress('');
+        } else {
+          setOcrProgress('Leitura cancelada. O texto anterior foi preservado.');
+        }
+      } finally {
+        if (ocrAbort.current === controller) {
+          ocrAbort.current = null;
+          setIsReadingPdf(false);
+        }
+      }
+      return;
+    }
+
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-      setError('Selecione um arquivo PDF válido ou cole o texto da sua ficha abaixo.');
+      setError('Selecione um PDF ou foto/print da ficha (JPG, PNG, WebP) ou cole o texto abaixo.');
       return;
     }
 
@@ -169,9 +204,11 @@ export function ImportModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
               onChange={(e) => handleFileChange(e.target.files?.[0])}
-              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="hidden"
               id="pdf-upload-input"
             />
             <button
@@ -183,13 +220,13 @@ export function ImportModal({
               <Upload className="w-5 h-5 text-neutral-900 dark:text-neutral-100" />
               <span className="text-sm font-medium text-stone-900 dark:text-zinc-100">
                 {isReadingPdf
-                  ? 'Lendo PDF...'
+                  ? 'Lendo arquivo...'
                   : fileName
                   ? `Arquivo carregado: ${fileName}`
-                  : 'Selecionar arquivo PDF da ficha'}
+                  : 'Selecionar PDF ou foto/print da ficha'}
               </span>
               <span className="text-xs text-stone-500 dark:text-zinc-400">
-                Processamento no aparelho · PDF com texto ou escaneado
+                Processamento no aparelho · PDF, foto ou print de tela
               </span>
             </button>
           </div>

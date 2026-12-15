@@ -1,4 +1,6 @@
 import {portugueseGymName} from './gymNamesPt';
+import {mediaUrl} from './mediaBase';
+import {normalizeText} from '../utils/textNormalization';
 import type { EquipmentType, ExerciseTemplate, MuscleGroup } from '../types/workout';
 
 export const GYM_GIF_BASE = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0';
@@ -96,8 +98,18 @@ let rows: Row[] = [];
 let templates: ExerciseTemplate[] = [];
 let byId = new Map<string, Row>();
 let byTemplate = new Map<string, ExerciseTemplate>();
+// The existing gym photo crosswalk is the identity evidence: two identical
+// source paths, the same physical equipment, and one unique source GIF.
+let byOpenPhotoIdentity = new Map<string, string | null>();
+function openPhotoIdentity(template: ExerciseTemplate): string | null {
+  const paths=template.imagePaths;
+  if(!paths||paths.length<2||new Set(paths).size<2)return null;
+  const directory=paths[0].split('/')[0];
+  if(!/^[A-Za-z0-9_-]{2,110}$/.test(directory)||!paths.every(p=>p.startsWith(directory+'/')&&/^[A-Za-z0-9_-]+\/[0-9]+\.(?:jpg|jpeg|png)$/i.test(p)))return null;
+  if(template.id.startsWith('open:')&&template.id!=='open:'+directory)return null;
+  return JSON.stringify([template.equipment,...paths]);
+}
 let pending: Promise<ExerciseTemplate[]> | null = null;
-const normalized = (value:string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const equipment = (r:Row) => r.e as EquipmentType;
 const toTemplate = (r:Row,displayName?:string,reviewedPhotos?:string[]):ExerciseTemplate => {const localized=portugueseGymName(r.s,r.n);const photos=reviewedPhotos??r.f;return ({
   id: GYM_GIF_PREFIX+r.id, name:displayName || r.p || localized.display, englishName:r.n,
@@ -115,6 +127,13 @@ export async function loadGymGifCatalog():Promise<ExerciseTemplate[]> {
     byId=new Map(rows.map(r=>[r.id,r]));
     templates=rows.map(r=>toTemplate(r,(names as Record<string,string>)[r.id],(photoPairs as Record<string,string[]>)[r.id]));
     byTemplate=new Map(templates.map(x=>[x.id,x]));
+    byOpenPhotoIdentity=new Map();
+    for(const template of templates){
+      const key=openPhotoIdentity(template);
+      if(!key)continue;
+      // Ambiguous shared pairs cannot select an arbitrary GIF.
+      byOpenPhotoIdentity.set(key,byOpenPhotoIdentity.has(key)?null:template.id.slice(GYM_GIF_PREFIX.length));
+    }
     return templates;
   }).finally(()=>{pending=null});
   return pending;
@@ -132,8 +151,15 @@ export function gymGifSourceId(template:ExerciseTemplate, actualEquipment?:Equip
   }
   const linked=CURATED_GYM_LINKS[template.id];
   if(linked)return linked;
-  const exact=rows.filter(r=>equipment(r)===eq&&(r.k===template.id||normalized(r.n)===normalized(template.englishName)));
-  return exact.length===1?exact[0].id:null;
+  const exact=rows.filter(r=>equipment(r)===eq&&(r.k===template.id||normalizeText(r.n)===normalizeText(template.englishName)));
+  if(exact.length===1)return exact[0].id;
+  if(template.id.startsWith('open:')&&eq===template.equipment){
+    const key=openPhotoIdentity(template);
+    const source=key?byOpenPhotoIdentity.get(key):null;
+    const row=source?byId.get(source):undefined;
+    if(source&&row&&equipment(row)===eq&&pathPattern.test(source))return source;
+  }
+  return null;
 }
 export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipment?:EquipmentType):string|null{
   if(!template)return null;
@@ -145,5 +171,5 @@ export function gymGifUrl(template:ExerciseTemplate|null|undefined,actualEquipme
 export function gymGifPosterUrl(gif:string|null|undefined):string|null {
  if(!gif?.startsWith(GYM_GIF_BASE+'/')||!gif.endsWith('.gif'))return null;
  const path=gif.slice(GYM_GIF_BASE.length+1,-4);
- return pathPattern.test(path)?'/demonstracoes/gif-v1/'+path+'.webp':null;
+ return pathPattern.test(path)?mediaUrl('/demonstracoes/gif-v1/'+path+'.webp'):null;
 }

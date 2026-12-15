@@ -1,5 +1,5 @@
 import type {DiaryDocument, PlanArchive, WorkoutSession} from '../types/diary';
-import type {WorkoutPlan} from '../types/workout';
+import type {WorkoutPlan,ExerciseProgress} from '../types/workout';
 import {isRecoveredDraft} from './sessionStatus';
 
 export type ArchiveCategory = 'cycle' | 'revision' | 'recovery';
@@ -15,11 +15,24 @@ export function archiveSessions(sessions:WorkoutSession[], planId:string):Workou
   return sessions.filter(s=>s.planId===planId && !isRecoveredDraft(s))
     .sort((a,b)=>b.date.localeCompare(a.date)||b.finishedAt.localeCompare(a.finishedAt));
 }
+/** Draft inputs are user data even when no series was marked complete. */
+export function hasSavedExerciseInputs(progress:Record<string,ExerciseProgress>):boolean {
+  return Object.values(progress).some(p=>
+    Boolean(p.weightKg?.trim()) || Boolean(p.notes?.trim()) ||
+    Boolean(p.completedSets?.some(Boolean)) ||
+    Boolean(p.setEntries?.some(s=>Boolean(
+      s.loadKg || s.actualReps || s.durationSeconds || s.speedKmh ||
+      s.distanceKm || s.actualRounds || s.rir || s.rpe || s.notes ||
+      s.sideEntries || s.segments?.length ||
+      (s.metrics && Object.values(s.metrics).some(Boolean))
+    )))
+  );
+}
 export function shouldArchiveOnSwitch(doc:DiaryDocument):boolean {
   const {plan,progress,sessions}=doc;
   if (plan.source==='template' &&
       sessions.every(s=>s.planId!==plan.id) &&
-      !Object.values(progress).some(p=>p.completedSets?.some(Boolean))) return false;
+      !hasSavedExerciseInputs(progress)) return false;
   return Boolean(plan.splits.some(s=>s.exercises.length) ||
     sessions.some(s=>s.planId===plan.id) ||
     Object.values(progress).some(p=>p.completedSets?.some(Boolean) || p.setEntries?.some(e=>e.completed)));

@@ -191,6 +191,8 @@ function explicitEquipment(name: string): ExerciseTemplate['equipment'] | null {
   if (/\b(?:barra\s*t|t[-\s]*bar|cavalinho)\b/.test(norm)) return 'Barra T';
   if (/\b(?:halteres?|dumbbells?)\b/.test(norm)) return 'Halteres';
   if (/\b(?:maquina|maquinas|machine)\b/.test(norm)) return 'Máquina';
+  // A pull-up/dead-hang bar is a bodyweight support, not a barbell implement.
+  if (/\b(?:pendurada|pendurado|pendurar|dead\s*hang)\b/.test(norm)) return null;
   // "barra fixa" is a movement, not a barbell implement.
   if (/\bbarra\b/.test(norm) && !/\bbarra\s+fixa\b/.test(norm)) return 'Barra';
   return null;

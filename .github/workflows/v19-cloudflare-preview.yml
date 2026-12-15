@@ -1,0 +1,141 @@
+name: V19 — Preview Cloudflare R2 (sem DNS de produção)
+
+on:
+  push:
+    branches:
+      - feat/evolucao-autonoma-v19
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: meu-treino-v19-preview-r2
+  cancel-in-progress: true
+
+jobs:
+  preview-deploy:
+    if: github.repository == 'Mayconxzdev/Ficha-de-Treino' && github.ref == 'refs/heads/feat/evolucao-autonoma-v19'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VITE_MEDIA_BASE_URL: https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev
+      VITE_SUPABASE_URL: https://kdjfabewdldvcrharzzp.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bvBlj9mJGy9t8YfDdk968g_jnj83Liv
+      VITE_ENABLE_ACCOUNT_DELETION: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependências verificadas
+        run: npm ci --no-audit --no-fund
+      - name: Testes, RLS, validação de mídia e build V19
+        run: npm run qa:all
+      - name: Preparar biblioteca Python de auditoria visual
+        run: python -m pip install --disable-pip-version-check -r scripts/requirements-media.txt
+      - name: Validar arquivos anatômicos e mídia local
+        run: |
+          python scripts/qa-anatomical-media.py
+          python scripts/qa-photo-media.py
+      - name: Distribuir mídia e SPA para R2 usando identidade GitHub OIDC
+        run: node scripts/v19-oidc-r2-deploy.mjs
+      - name: Testar URL pública do preview e funções Supabase sem alterar dados
+        run: node scripts/v19-preview-api-smoke.mjs
+
+      - name: Auditar todas as mídias publicadas no R2
+        env:
+          TF_MEDIA_PREVIEW_URL: https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev
+        run: npm run qa:preview-media
+      - name: Arquivar evidência do espelho R2
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v19-preview-media
+          path: artifacts/qa-entire-catalog/preview-mirror.json
+          if-no-files-found: ignore
+          retention-days: 7
+  browser-catalog:
+    if: github.repository == 'Mayconxzdev/Ficha-de-Treino' && github.ref == 'refs/heads/feat/evolucao-autonoma-v19'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - start: 0
+            end: 1114
+          - start: 1114
+            end: 2227
+    env:
+      TF_QA_BASE: http://127.0.0.1:4179
+      VITE_ENABLE_ACCOUNT_DELETION: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Iniciar servidor local de auditoria
+        run: |
+          npm run dev -- --port 4179 --strictPort > /tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:4179/qa-catalog.html >/dev/null && exit 0; sleep 2; done
+          tail -n 60 /tmp/qa-vite.log
+          exit 1
+      - name: Validar animação e passo a passo de cada exercício no navegador
+        env:
+          TF_QA_START: ${{ matrix.start }}
+        run: node scripts/qa-browser-exercise-modes.mjs ${{ matrix.end }}
+      - name: Arquivar evidência da auditoria
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v19-browser-catalog-${{ matrix.start }}
+          path: artifacts/qa-entire-catalog/dual-mode-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+  browser-journeys:
+    if: github.repository == 'Mayconxzdev/Ficha-de-Treino' && github.ref == 'refs/heads/feat/evolucao-autonoma-v19'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TF_QA_BASE: http://127.0.0.1:4179
+      VITE_SUPABASE_URL: https://kdjfabewdldvcrharzzp.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bvBlj9mJGy9t8YfDdk968g_jnj83Liv
+      VITE_ENABLE_ACCOUNT_DELETION: 'false'
+      PLAYWRIGHT_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Iniciar servidor local de auditoria
+        run: |
+          npm run dev -- --port 4179 --strictPort > /tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:4179/ >/dev/null && exit 0; sleep 2; done
+          tail -n 60 /tmp/qa-vite.log
+          exit 1
+      - name: Laboratório de jornadas, responsividade e sincronização simulada
+        run: npm run qa:lab
+      - name: Auditoria WCAG automatizada e funcionalidades V19
+        if: always()
+        run: npm run qa:a11y
+      - name: Arquivar relatório sintético
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v19-browser-journeys
+          path: artifacts/qa-lab/report.json
+          if-no-files-found: ignore
+          retention-days: 7
