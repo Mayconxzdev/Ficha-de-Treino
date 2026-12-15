@@ -18,7 +18,7 @@ async function verify(request){
   if(h.alg!=="RS256"||typeof h.kid!=="string")return false;
   if(c.iss!=="https://token.actions.githubusercontent.com"||c.aud!==AUD||c.repository!==REPO||c.ref!==REF||c.workflow_ref!==WF||c.sub!=="repo:"+REPO+":ref:"+REF)return false;
   if(!["push","workflow_dispatch"].includes(c.event_name)||c.runner_environment!=="github-hosted")return false;
-  if(!(c.exp>now&&c.exp<=now+900&&c.iat<=now+60&&c.iat>=now-900)&&!(c.nbf&&c.nbf<=now))return false;
+  if(!(c.exp>now&&c.exp<=now+900&&c.iat<=now+60&&c.iat>=now-900)||(typeof c.nbf==="number"&&c.nbf>now+60))return false;
   if(!keys||Date.now()>keysUntil){
     const r=await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
     if(!r.ok)return false;const v=await r.json();keys=v.keys;keysUntil=Date.now()+600000;
@@ -79,7 +79,7 @@ export default {async fetch(req,env){
   return (await serve(env,key,req))||new Response("Media not uploaded",{status:404,headers:headers(key)});
  }
  if(path.startsWith("/_")||path.includes("..")||path.includes("//"))return new Response("Not found",{status:404});
- const file=path==="/ "?"index.html":path==="/ "?"index.html":path==="/"?"index.html":decodeURIComponent(path.slice(1));
+ const file=path==="/"?"index.html":decodeURIComponent(path.slice(1));
  if(!/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,254}$/.test(file))return new Response("Not found",{status:404});
  const key=target("site/"+file);
  if(key){const r=await serve(env,key,req);if(r)return r;}
