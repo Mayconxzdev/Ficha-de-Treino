@@ -74,3 +74,7 @@ Só depois do diagnóstico aprovado em **computador pessoal autorizado** e com d
 **Estado operacional observado em 10/12/2026:** o equipamento SERVIDOR acessível não tem configurados `SUPABASE_DB_URL`, `TF_BACKUP_STAGE_DIR`, `TF_BACKUP_STAGE_ENCRYPTED`, `TF_STORAGE_REMOTE`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` nem os utilitários `supabase`, `rclone` e `restic`. Portanto, **não existe evidência de backup administrativo completo e restauração real** nesta data; o usuário deve fornecer o destino cifrado e as credenciais no computador pessoal de confiança. Não os envie pelo chat nem coloque em arquivos do repositório.
 
 Referências: https://supabase.com/docs/reference/cli/global-flags e https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore.
+
+## V19 — extensão da cobertura de dump (15/12/2026)
+
+A rotina exige também os cabeçalhos COPY de `user_active_state`, `workout_sessions`, `body_measurements`, `archived_plans`, `trainer_templates`, `student_coach_links` e `treinoficha_private.account_deletions`. A ausência de qualquer uma dessas tabelas bloqueia a aceitação do dump. O ensaio de exclusão no banco descartável utiliza as migrações V19 e duas identidades fictícias. Nem esse ensaio nem a restauração sintética comprovam uma restauração administrativa real. A exclusão efetiva continua condicionada a esse gate.

@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto';
 import {readFile,readdir,stat} from 'node:fs/promises';
 import {join,relative,sep} from 'node:path';
+import {planPreviewUpload} from './preview-upload-plan.mjs';
 
 const BASE='https://meu-treino-v19-preview.meutreino-mayconxzdev.workers.dev';
 const AUDIENCE='meu-treino-v19-preview-upload';
@@ -76,22 +77,31 @@ const files=[...media,...site];
 const bytes=files.reduce((sum,item)=>sum+item.size,0);
 if(bytes>MAX_TOTAL)throw Error('Preview exceeds 180MB safety budget '+bytes);
 console.log('V19_SOURCE_INVENTORY',JSON.stringify({media:media.length,site:site.length,bytes}));
-let next=0,uploaded=0,skipped=0;
-async function runner(){
- while(next<files.length){
-  const item=files[next++];
+let uploaded=0,skipped=0;
+async function publishPhase(batch){
+ let next=0;
+ async function runner(){
+ while(next<batch.length){
+  const item=batch[next++];
   const data=await readFile(item.file);
   if(data.byteLength!==item.size)throw Error('File changed during deploy '+item.key);
   const sha=createHash('sha256').update(data).digest('hex');
   const found=await requestAsset('HEAD',item.key);
   if(found.status===204&&found.headers.get('x-content-sha256')===sha){skipped++;}
-  else{await requestAsset('PUT',item.key,sha,data);uploaded++;}
+  else{const written=await requestAsset('PUT',item.key,sha,data);if(written.headers.get('x-content-sha256')!==sha)throw Error('Upload digest acknowledgement mismatch '+item.key);uploaded++;}
   const total=uploaded+skipped;
   if(total%300===0)console.log('V19_UPLOAD_PROGRESS',total,'/',files.length,'uploaded',uploaded,'skipped',skipped);
  }
 }
-// Concurrent independent files, with SHA checks and safe retries; 24 is bounded.
-await Promise.all(Array.from({length:24},runner));
+ // Concurrent independent files, with SHA checks and safe retries; 24 is bounded.
+ await Promise.all(Array.from({length:Math.min(24,batch.length)},runner));
+}
+// Do not publish HTML referencing resources that have not been uploaded yet.
+// Old hashed assets remain available; this is not a transactional R2 release.
+for(const phase of planPreviewUpload(files)){
+ await publishPhase(phase);
+ console.log('V19_PHASE_COMPLETE',phase.length,phase.length===1?phase[0].key:'assets');
+}
 console.log('V19_R2_COMPLETE',JSON.stringify({media:media.length,site:site.length,uploaded,skipped,bytes}));
 const probes=['/','/manifest.webmanifest','/sw.js','/demonstracoes/gif-v1/abductors/lever-seated-hip-abduction.webp','/demonstracoes/photo-v1/3_4_Sit-Up/0.webp','/demonstracoes/anatomical-v1/assets/ab-wheel/frame-1.svg'];
 for(const path of probes){
