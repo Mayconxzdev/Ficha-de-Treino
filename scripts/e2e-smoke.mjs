@@ -184,7 +184,7 @@ try {
   await load().fill('47,5');await reps().fill('9');
   await app.waitForFunction(async ({id,name})=>{
     const record=await new Promise((resolve,reject)=>{
-      const request=indexedDB.open('treinoficha-local-v10',1);
+      const request=indexedDB.open('treinoficha-local-v10');
       request.onerror=()=>reject(request.error);
       request.onsuccess=()=>{const db=request.result;const tx=db.transaction('diaries','readonly');const q=tx.objectStore('diaries').get(id);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close();};
     });
