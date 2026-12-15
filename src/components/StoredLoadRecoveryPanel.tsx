@@ -2,9 +2,9 @@ import {useEffect,useMemo,useState} from 'react';
 import {Search,ArchiveRestore,Download} from 'lucide-react';
 import type {DiaryDocument} from '../types/diary';
 import {listLocalDiaryRecovery,type LocalDiaryRecord} from '../cloud/localDiaryStore';
-import {collectStoredLoads,type StoredLoad} from '../utils/storedLoadRecovery';
+import {collectStoredLoads,restoreMissingLoads,type StoredLoad} from '../utils/storedLoadRecovery';
 
-export function StoredLoadRecoveryPanel({diary,userId}:{diary:DiaryDocument;userId:string}) {
+export function StoredLoadRecoveryPanel({diary,userId,onRestore}:{diary:DiaryDocument;userId:string;onRestore:(doc:DiaryDocument)=>void}) {
   const [opened,setOpened]=useState(false);
   const [search,setSearch]=useState('');
   const [shown,setShown]=useState(40);
@@ -45,6 +45,13 @@ export function StoredLoadRecoveryPanel({diary,userId}:{diary:DiaryDocument;user
     :r.origin==='arquivada'?'Ficha arquivada · apenas digitado'
     :r.origin==='progresso'?(r.completed?'Série marcada no progresso atual':'Rascunho atual · apenas digitado')
     :(r.completed?'Série registrada':'Sessão · apenas digitado');
+  const selectedSnapshot=snapshots.find(r=>String(r.savedAt)===snapshotChoice);
+  const fill=useMemo(()=>selectedSnapshot?restoreMissingLoads(diary,selectedSnapshot.diary):{document:diary,count:0},[diary,selectedSnapshot]);
+  const applyMissingLoads=()=>{
+    if(fill.count===0||!selectedSnapshot)return;
+    if(!window.confirm('Preencher apenas '+fill.count+' campo(s) de carga vazio(s) da ficha atual com os valores desta cópia? As cargas existentes, séries concluídas, treinos e outras fichas não serão alterados.'))return;
+    onRestore(fill.document);
+  };
   const downloadSnapshot=()=>{
     const selected=snapshots.find(r=>String(r.savedAt)===snapshotChoice);
     if(!selected)return;
@@ -80,6 +87,7 @@ export function StoredLoadRecoveryPanel({diary,userId}:{diary:DiaryDocument;user
             {snapshots.map(s=><option key={s.savedAt} value={String(s.savedAt)}>{new Date(s.savedAt).toLocaleString('pt-BR')}</option>)}
           </select>
         </label>
+        {fill.count>0&&<button type="button" onClick={applyMissingLoads} className="min-h-11 w-full rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-semibold">Recuperar {fill.count} campo(s) vazio(s) da ficha atual</button>}
         <button type="button" onClick={downloadSnapshot} className="min-h-11 w-full rounded-xl border border-neutral-300 dark:border-zinc-700 text-xs font-semibold inline-flex items-center justify-center gap-2"><Download size={15}/> Baixar cópia para revisar e restaurar pelo backup</button>
       </div>}
       <p className="text-[11px] text-neutral-500">A data de arquivamento ou da cópia não comprova quando o treino ocorreu. O histórico local depende dos dados que ainda existem neste navegador.</p>

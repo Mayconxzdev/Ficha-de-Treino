@@ -70,3 +70,33 @@ export function collectStoredLoads(diary:DiaryDocument):StoredLoad[] {
   const score=(r:StoredLoad)=>r.date??'';
   return found.sort((a,b)=>score(b).localeCompare(score(a))||a.name.localeCompare(b.name,'pt-BR')||a.series-b.series);
 }
+
+/** Restore only empty, unfinished load inputs from the SAME exercise ID,
+ *  movement identity and apparatus in a local backup. Keep all completed
+ *  records and all existing nonempty values; never create a fake session.
+ */
+export function restoreMissingLoads(current:DiaryDocument,backup:DiaryDocument):{document:DiaryDocument;count:number} {
+  const source=new Map(backup.plan.splits.flatMap(split=>split.exercises.map(ex=>[ex.id,ex] as const)));
+  let count=0;
+  const progress={...current.progress};
+  for(const split of current.plan.splits){
+    for(const ex of split.exercises){
+      const before=source.get(ex.id);
+      if(!before||before.templateId!==ex.templateId||before.equipment!==ex.equipment||
+         before.name!==ex.name||ex.hideWeightInput)continue;
+      const saved=backup.progress[ex.id];
+      if(!saved)continue;
+      const active=getExerciseProgress(progress,ex);
+      const target=getSetEntries(active,ex);
+      const prior=getSetEntries(getExerciseProgress(backup.progress,before),before);
+      let changed=false;
+      for(let i=0;i<Math.min(target.length,prior.length);i++){
+        if(target[i].completed||target[i].loadKg.trim()||!validLoad(prior[i].loadKg))continue;
+        target[i]={...target[i],loadKg:clean(prior[i].loadKg)};
+        changed=true;count++;
+      }
+      if(changed)progress[ex.id]={...active,setEntries:target};
+    }
+  }
+  return {document:count?{...current,progress}:current,count};
+}

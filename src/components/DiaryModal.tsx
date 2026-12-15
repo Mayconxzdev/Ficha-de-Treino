@@ -495,7 +495,7 @@ export function DiaryModal({
               )}
 
               <ExerciseEvolution sessions={diary.sessions} />
-              <StoredLoadRecoveryPanel diary={diary} userId={userId} />
+              <StoredLoadRecoveryPanel diary={diary} userId={userId} onRestore={onRestore} />
 
               {entries.length === 0 ? (
                 <p className="text-sm text-neutral-500 dark:text-neutral-400 py-8 text-center">
