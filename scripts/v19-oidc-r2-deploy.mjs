@@ -58,7 +58,9 @@ async function requestAsset(method,key,sha,bytes){
  throw Error('Request retries exhausted');
 }
 const media=await walk('public/demonstracoes','media/demonstracoes/');
-const site=await walk('dist','site/');
+// Vite copies public/demonstracoes into dist; never upload that 138 MB a second time.
+// The preview Worker serves /demonstracoes/* directly from the same private R2 bucket.
+const site=(await walk('dist','site/')).filter(item=>!item.key.startsWith('site/demonstracoes/'));
 if(media.length<6178||media.length>MAX_MEDIA||site.length<7)throw Error('Unexpected source files media='+media.length+' site='+site.length);
 const files=[...media,...site];
 const bytes=files.reduce((sum,item)=>sum+item.size,0);
